@@ -1,0 +1,4832 @@
+{
+  "alice": {
+    "name": "Alice",
+    "source": "https://zzz.gachabase.net/agents/1401/alice/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Celestial Overture",
+        "multiplier": 1342.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Starshine Waltz",
+        "multiplier": 2918.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Piercing Dawn",
+        "multiplier": 125.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Aurora Thrust - Northern Cross",
+        "multiplier": 920.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Aurora Thrust - Southern Cross",
+        "multiplier": 1064.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Blade-Dancer's Gale",
+        "multiplier": 151.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Ceremony of Swordlight",
+        "multiplier": 568.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Starfall Intermission",
+        "multiplier": 1332.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Starfall Finale",
+        "multiplier": 4524.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Intertwined Stab",
+        "multiplier": 327.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Parry Guard",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Cross Riposte",
+        "multiplier": 666,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "anby": {
+    "name": "Anby",
+    "source": "https://zzz.gachabase.net/agents/1011/anby/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Turbo Volt",
+        "multiplier": 837.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Thunderbolt",
+        "multiplier": 657.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Fork Lightning",
+        "multiplier": 186.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Lightning Bolt",
+        "multiplier": 1166,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Taser Blast",
+        "multiplier": 113.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Thunderclap",
+        "multiplier": 360.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Electro Engine",
+        "multiplier": 1085.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Overdrive Engine",
+        "multiplier": 3026.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Thunderfall",
+        "multiplier": 124.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Flash",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Lightning Whirl",
+        "multiplier": 670.7,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "anby_soldier_0": {
+    "name": "Anby: Soldier 0",
+    "source": "https://zzz.gachabase.net/agents/1381/soldier-0-anby/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Penetrating Shock",
+        "multiplier": 1238.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Celestial Thunder",
+        "multiplier": 120.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Azure Flash",
+        "multiplier": 421.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Thunder Smite",
+        "multiplier": 376.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Azure Flash - Boundary",
+        "multiplier": 499.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Sundering Bolt",
+        "multiplier": 760.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Torrent",
+        "multiplier": 165,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Ground Flash Counter",
+        "multiplier": 501.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Leaping Thunderstrike",
+        "multiplier": 1128.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Voidstrike",
+        "multiplier": 3470.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Cloud Flash",
+        "multiplier": 217.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Counter Surge",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Conducting Blow",
+        "multiplier": 815.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "anton": {
+    "name": "Anton",
+    "source": "https://zzz.gachabase.net/agents/1111/anton/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Enthusiastic Drills",
+        "multiplier": 999.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enthusiastic Drills (Burst Mode)",
+        "multiplier": 2335.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Spin, Bro!",
+        "multiplier": 89.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Explosive Drill (Burst Mode)",
+        "multiplier": 463.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Smash the Horizon, Bro!",
+        "multiplier": 390.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Fire With Fire",
+        "multiplier": 137.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Retaliation",
+        "multiplier": 542.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Overload Drill (Burst Mode)",
+        "multiplier": 931.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Go Go Go!",
+        "multiplier": 1282,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Go Go Go Go Go!",
+        "multiplier": 3633.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Shoulder-To-Shoulder",
+        "multiplier": 527.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Protective Drill (Burst Mode)",
+        "multiplier": 731.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Iron Wrist",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Limit Burst",
+        "multiplier": 652.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "aria": {
+    "name": "Aria",
+    "source": "https://zzz.gachabase.net/agents/1501/aria/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Sweet Melody",
+        "multiplier": 788.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Perfect Pitch",
+        "multiplier": 3328.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Full-Sugar Electronica",
+        "multiplier": 109.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Full-Sugar Electronica - No Ice",
+        "multiplier": 129.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Fall Into Delusion",
+        "multiplier": 1022.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Instantly Hooked",
+        "multiplier": 1089,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Silky-Smooth Combo",
+        "multiplier": 92,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Slide-Shift Variation",
+        "multiplier": 483.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Dream Collab",
+        "multiplier": 1632.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: 100% Energy",
+        "multiplier": 3245,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Shatter Fantasy",
+        "multiplier": 100.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Clutch Save",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Encore Song",
+        "multiplier": 727.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "astra_yao": {
+    "name": "Astra Yao",
+    "source": "https://zzz.gachabase.net/agents/1311/astra-yao/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: \"Capriccio\"",
+        "multiplier": 990.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Interlude",
+        "multiplier": 550,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Chorus",
+        "multiplier": 110,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Finale",
+        "multiplier": 110,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: \"Windchimes & Oaths\"",
+        "multiplier": 220,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chord",
+        "multiplier": 140.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: \"Lunar Eclipse Melody\"",
+        "multiplier": 162.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: \"Umbrella Waltz\"",
+        "multiplier": 220,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: \"Tipsy Concerto\"",
+        "multiplier": 1343.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: \"Fantasian Sonata\"",
+        "multiplier": 3920,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: \"One Luminous Sky\"",
+        "multiplier": 110,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: \"Three Lifetimes of Fate\"",
+        "multiplier": 609.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "banyue": {
+    "name": "Banyue",
+    "source": "https://zzz.gachabase.net/agents/1471/banyue/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Towering Peaks",
+        "multiplier": 616.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Majestic Summit",
+        "multiplier": 703.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Immolate",
+        "multiplier": 221.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Toppling Mountain",
+        "multiplier": 1739.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Crushing Peaks",
+        "multiplier": 756.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Earth Shaker",
+        "multiplier": 510,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Mountain Tremor",
+        "multiplier": 342.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: One's Path",
+        "multiplier": 325.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Lion's Roar",
+        "multiplier": 307.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Mountain Tremor - Wrath",
+        "multiplier": 650.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Lion's Roar - Wrath",
+        "multiplier": 600.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge: Immovable Mountain",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Scattering Sands",
+        "multiplier": 80.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Stoneburst",
+        "multiplier": 390.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Blazing Wrath",
+        "multiplier": 1121.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: The World Trembles",
+        "multiplier": 3197.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Batholith",
+        "multiplier": 147.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Iron Bastion",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Lofty Ascent",
+        "multiplier": 483.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Pierce Heavens",
+        "multiplier": 443.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "ben": {
+    "name": "Ben",
+    "source": "https://zzz.gachabase.net/agents/1121/ben/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Debt Reconciliation",
+        "multiplier": 1207.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Fiscal Fist",
+        "multiplier": 551.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Cashflow Counter",
+        "multiplier": 3859.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Incoming Expense",
+        "multiplier": 277,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Accounts Settled",
+        "multiplier": 452.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Signed and Sealed",
+        "multiplier": 1255.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Complete Payback",
+        "multiplier": 3286.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Joint Account",
+        "multiplier": 193.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Risk Allocation",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Don't Break Contract",
+        "multiplier": 652.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "billy": {
+    "name": "Billy",
+    "source": "https://zzz.gachabase.net/agents/1081/billy/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Full Firepower",
+        "multiplier": 525.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Stand Still",
+        "multiplier": 252.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Clearance Time",
+        "multiplier": 1088.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Starlight Sanction",
+        "multiplier": 205.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Fair Fight",
+        "multiplier": 443.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Starlight Mirage",
+        "multiplier": 1471.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Starlight, Shine Bright",
+        "multiplier": 3196,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Power of Teamwork",
+        "multiplier": 186.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Fatal Shot",
+        "multiplier": 778.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "billy_starlight": {
+    "name": "Billy - Starlight",
+    "source": "https://zzz.gachabase.net/agents/1531/starlight-billy/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Knight's Technique",
+        "multiplier": 759.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Full-Throttle Starlight",
+        "multiplier": 2087.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Drive Suppression",
+        "multiplier": 104.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Run Wild",
+        "multiplier": 144.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Cool Wheelie",
+        "multiplier": 780.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: High-Traction Wheels",
+        "multiplier": 1860.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Rocking Footwork",
+        "multiplier": 1918.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Starlight Retribution",
+        "multiplier": 90.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Duel King",
+        "multiplier": 239.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Afterfire Spin",
+        "multiplier": 397.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Knight's Swagger",
+        "multiplier": 1326.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Starlight Knight Flying Kick",
+        "multiplier": 3184.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Starlight - Power of Bonds",
+        "multiplier": 184.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Hero's Entrance",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Villain's Exit",
+        "multiplier": 459.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "burnice": {
+    "name": "Burnice",
+    "source": "https://zzz.gachabase.net/agents/1171/burnice/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Direct Flame Blend",
+        "multiplier": 648.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Mixed Flame Blend",
+        "multiplier": 716.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Intense Heat Aging Method",
+        "multiplier": 241.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Intense Heat Stirring Method",
+        "multiplier": 1281.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Intense Heat Stirring Method - Double Shot",
+        "multiplier": 2490.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Intense Heat Tossing Method",
+        "multiplier": 400.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Dangerous Fermentation",
+        "multiplier": 136.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Fluttering Steps",
+        "multiplier": 439.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Fuel-Fed Flame",
+        "multiplier": 1361.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Glorious Inferno",
+        "multiplier": 4025.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Energizing Specialty Drink",
+        "multiplier": 169.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Smoky Cauldron",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Scorching Dew",
+        "multiplier": 655.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "caesar": {
+    "name": "Caesar",
+    "source": "https://zzz.gachabase.net/agents/1071/caesar/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Rampaging Slash",
+        "multiplier": 2067.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Dead End",
+        "multiplier": 252.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Stance Switch",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Shockwave Shield Bash",
+        "multiplier": 107.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Roaring Thrust",
+        "multiplier": 118.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Parry Counter",
+        "multiplier": 1548.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Overpowered Shield Bash",
+        "multiplier": 851.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Hog Rush",
+        "multiplier": 125,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Eye For an Eye",
+        "multiplier": 387.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Road Rage Slam",
+        "multiplier": 1277.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Savage Smash",
+        "multiplier": 4025.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Lane Change",
+        "multiplier": 129.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Aegis Shield",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Aiding Blade",
+        "multiplier": 815.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Counter Assist: Bastion Suppression",
+        "multiplier": 1852.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "cissia": {
+    "name": "Cissia",
+    "source": "https://zzz.gachabase.net/agents/1521/cissia/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Tongue Flick",
+        "multiplier": 1205.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Serpent's Kiss",
+        "multiplier": 1009.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Corrode Bone",
+        "multiplier": 254.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Bared Fangs",
+        "multiplier": 104.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Venomous Bite",
+        "multiplier": 937.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Bite Mark",
+        "multiplier": 294.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Bite Back",
+        "multiplier": 649,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Gang Operation",
+        "multiplier": 1475.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Ophidiophobia",
+        "multiplier": 3622.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Alarm System",
+        "multiplier": 149.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Extra Prison Rations",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Partners in Crime",
+        "multiplier": 1042,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "claret": {
+    "name": "Claret",
+    "source": "https://zzz.gachabase.net/agents/1611/claret/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Bloodforging Four Forms",
+        "multiplier": 1015.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Bloodbloom Oath - Starforging",
+        "multiplier": 2050.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Bloodbloom Oath - Subduing Axe",
+        "multiplier": 656.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Porcelume's First Call",
+        "multiplier": 180.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Bloodbloom Oath - Secret Forging Techniques",
+        "multiplier": 1249.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Bloodbloom Oath - Cleaving Gold and Iron",
+        "multiplier": 329.3,
+        "maimMultiplier": 1625.6
+      },
+      {
+        "name": "Special Attack: Bloodbloom Oath - Blood Burial Assault",
+        "multiplier": 626.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tempering",
+        "multiplier": 106.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Returning Edge",
+        "multiplier": 545.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Bloodbloom Oath - Returning Edge",
+        "multiplier": 660,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Bloodbloom Oath - Resonant Blood Pact",
+        "multiplier": 2116.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Bloodbloom Oath - Trial After Trial",
+        "multiplier": 4504.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Return of the Dire Moon",
+        "multiplier": 106.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Bloodbloom Oath - Return of the Dire Moon",
+        "multiplier": 232.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Unyielding Heart of the Furnace",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Bloodbloom Oath - Pureforged Edge",
+        "multiplier": 892.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Counter Assist: Give Not an Inch of Steel",
+        "multiplier": 2306.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Bloodbloom Oath - Hammer Into Shape",
+        "multiplier": 1713.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "corin": {
+    "name": "Corin",
+    "source": "https://zzz.gachabase.net/agents/1061/corin/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Wipeout",
+        "multiplier": 1986.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Clean Sweep",
+        "multiplier": 260.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Skirt Alert",
+        "multiplier": 3452.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Oopsy-Daisy!",
+        "multiplier": 193.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Nope!",
+        "multiplier": 544,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Sorry...",
+        "multiplier": 1374.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Very, Very Sorry!",
+        "multiplier": 4058.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Emergency Measures",
+        "multiplier": 430.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: P—Please Allow Me!",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Quick Sweep",
+        "multiplier": 1095.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "dialyn": {
+    "name": "Dialyn",
+    "source": "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Happy to Be of Service",
+        "multiplier": 484.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Rock, Paper, Scissors",
+        "multiplier": 816,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Get Lost!",
+        "multiplier": 1099.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Welcome Gesture",
+        "multiplier": 109.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Rock",
+        "multiplier": 808.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Scissors",
+        "multiplier": 1050.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Paper!",
+        "multiplier": 1403.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sudden Call",
+        "multiplier": 121,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Number Unavailable",
+        "multiplier": 534.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Welcome Mat",
+        "multiplier": 1240.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Service Stopped for Number Dialed",
+        "multiplier": 3245,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Forward Call",
+        "multiplier": 242,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Decline Call",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Back-to-Back Calls",
+        "multiplier": 753.7,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "ellen": {
+    "name": "Ellen",
+    "source": "https://zzz.gachabase.net/agents/1191/ellen/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Saw Teeth Trimming",
+        "multiplier": 915.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Flash Freeze Trimming",
+        "multiplier": 1561.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Glacial Blade Wave",
+        "multiplier": 755.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Icy Blade",
+        "multiplier": 415.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Drift",
+        "multiplier": 101.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Tail Swipe",
+        "multiplier": 754.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Sharknami",
+        "multiplier": 1106.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Arctic Ambush",
+        "multiplier": 696.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Monstrous Wave",
+        "multiplier": 154,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Cold Snap",
+        "multiplier": 292,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Reef Rock",
+        "multiplier": 305.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Avalanche",
+        "multiplier": 1589.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Endless Winter",
+        "multiplier": 3781.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Shark Sentinel",
+        "multiplier": 243.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Wavefront Impact",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Shark Cruiser",
+        "multiplier": 876.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "evelyn": {
+    "name": "Evelyn",
+    "source": "https://zzz.gachabase.net/agents/1321/evelyn/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Razor Wire",
+        "multiplier": 1206.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Garrote - First Form",
+        "multiplier": 453,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Garrote - Second Form",
+        "multiplier": 490.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Locked Position",
+        "multiplier": 105.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Binding Sunder - First Form",
+        "multiplier": 149.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Binding Sunder - Final Form",
+        "multiplier": 1202.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Piercing Ambush",
+        "multiplier": 121,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Strangling Reversal",
+        "multiplier": 421.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Lunalux - Snare",
+        "multiplier": 1658.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Lunalux Garrote - Timbre",
+        "multiplier": 3977.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Lunalux Garrote - Shadow",
+        "multiplier": 3977.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Fierce Blade",
+        "multiplier": 155.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Silent Protection",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Course Disruption",
+        "multiplier": 584.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "grace": {
+    "name": "Grace",
+    "source": "https://zzz.gachabase.net/agents/1181/grace/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: High-Pressure Spike",
+        "multiplier": 935.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Obstruction Removal",
+        "multiplier": 85,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Supercharged Obstruction Removal",
+        "multiplier": 334.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Vortex Cluster Grenade Base Multiplier",
+        "multiplier": 175.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Obstruction Removal - Cycle",
+        "multiplier": 1127.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Pulse Grenade Multiplier",
+        "multiplier": 84.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Quick Inspection",
+        "multiplier": 67.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Violation Penalty",
+        "multiplier": 329.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Collaborative Construction",
+        "multiplier": 1143.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Demolition Blast - Beware",
+        "multiplier": 2958.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Incident Management",
+        "multiplier": 91.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Counter Volt Needle",
+        "multiplier": 719,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "harumasa": {
+    "name": "Harumasa",
+    "source": "https://zzz.gachabase.net/agents/1201/harumasa/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Cloud Piercer",
+        "multiplier": 754.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Cloud Piercer - Drift",
+        "multiplier": 139.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Falling Feather",
+        "multiplier": 211,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Ha-Oto no Ya",
+        "multiplier": 32.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Nowhere to Hide",
+        "multiplier": 105.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nowhere to Run",
+        "multiplier": 899.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nowhere to Run - Patrol",
+        "multiplier": 1026.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Hiten no Tsuru",
+        "multiplier": 162.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Hidden Edge",
+        "multiplier": 439.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Hiten no Tsuru - Slash",
+        "multiplier": 1038.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chasing Thunder",
+        "multiplier": 83,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Kai - Hanare",
+        "multiplier": 1035.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Zanshin",
+        "multiplier": 3908.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Zanshin - Scattered Blossoms",
+        "multiplier": 473,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Braced Bow",
+        "multiplier": 169,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Yugamae",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Yugamae - Slash",
+        "multiplier": 615.1,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "hugo": {
+    "name": "Hugo",
+    "source": "https://zzz.gachabase.net/agents/1291/hugo/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Dark Abyss Quartet",
+        "multiplier": 1229.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Dark Abyss Concerto",
+        "multiplier": 803.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Soul Hunter - Judgment",
+        "multiplier": 171.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Soul Hunter - Punishment",
+        "multiplier": 747.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Phantasm - Shatter",
+        "multiplier": 187,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Phantasm - Slash",
+        "multiplier": 1241.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Trick of Fate",
+        "multiplier": 1402.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Blaspheme",
+        "multiplier": 3055,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Elegy",
+        "multiplier": 786.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: The End Has Not Come",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Ace Reversal",
+        "multiplier": 584.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "jane_doe": {
+    "name": "Jane Doe",
+    "source": "https://zzz.gachabase.net/agents/1261/jane/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Dancing Blades",
+        "multiplier": 1472.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Salchow Jump",
+        "multiplier": 1890.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Aerial Sweep",
+        "multiplier": 116.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Aerial Sweep - Clearout",
+        "multiplier": 1150,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Aerial Sweep - Onslaught",
+        "multiplier": 1190.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Edge Jump",
+        "multiplier": 286,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Phantom Thrust",
+        "multiplier": 209,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Swift Shadow",
+        "multiplier": 1366.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Swift Shadow Dance",
+        "multiplier": 774.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Flowers of Sin",
+        "multiplier": 1266.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Final Curtain",
+        "multiplier": 2941.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Dark Thorn",
+        "multiplier": 239.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Lutz Jump",
+        "multiplier": 275,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Last Defense",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Gale Sweep",
+        "multiplier": 692,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "ju_fufu": {
+    "name": "Ju Fufu",
+    "source": "https://zzz.gachabase.net/agents/1391/ju-fufu/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Tiger Seven Forms - Flaming Claw",
+        "multiplier": 677.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Hu Wei",
+        "multiplier": 184.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Tiger Seven Forms - Mountain-Descending Tiger",
+        "multiplier": 133.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Tiger Seven Forms Alt - Mountain-Descending Savage Tiger",
+        "multiplier": 1053.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tiger Seven Forms - Tiger Charge",
+        "multiplier": 74.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game",
+        "multiplier": 37.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game - Momentum",
+        "multiplier": 39,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tiger Seven Forms - Mountain King's Game - Hu Wei",
+        "multiplier": 184.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Tiger Seven Forms - Reignited Mountain",
+        "multiplier": 415.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Tiger Cauldron Collapse",
+        "multiplier": 1336.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Suppressing Tiger Cauldron",
+        "multiplier": 709.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Tiger Seven Forms - Raging Tiger Explosion",
+        "multiplier": 3328.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Decisive Stomp",
+        "multiplier": 151.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Steadfast Crouching Tiger",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Feral Blazing Maw",
+        "multiplier": 815.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "kafka": {
+    "name": "Kafka",
+    "source": "https://zzz.gachabase.net/agents/1651/kafka/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Torture",
+        "multiplier": 1445.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Discordant Echo",
+        "multiplier": 2147,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Nocturne Hunt",
+        "multiplier": 65.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Nocturne Hunt - Delirium",
+        "multiplier": 206.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nocturne Hunt - Recitative",
+        "multiplier": 1962.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nocturne Hunt - Aria",
+        "multiplier": 1232.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Plunder",
+        "multiplier": 201.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Ephemeral",
+        "multiplier": 650.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Moonlight Concerto",
+        "multiplier": 2139.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Requiem for Yesterday",
+        "multiplier": 3990.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Caress",
+        "multiplier": 142.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Dominance",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Monologue",
+        "multiplier": 866.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "koleda": {
+    "name": "Koleda",
+    "source": "https://zzz.gachabase.net/agents/1101/koleda/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Smash 'n' Bash",
+        "multiplier": 3309.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Hammer Time",
+        "multiplier": 431.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Boiling Furnace",
+        "multiplier": 2850.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Tremble!",
+        "multiplier": 112.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Don't Look Down on Me",
+        "multiplier": 688.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Natural Disaster",
+        "multiplier": 1272.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Hammerquake",
+        "multiplier": 6485.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Coming Thru!",
+        "multiplier": 368.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Protective Hammer",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Hammer Bell",
+        "multiplier": 718.9,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "lighter": {
+    "name": "Lighter",
+    "source": "https://zzz.gachabase.net/agents/1161/lighter/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: L-Form Thundering Fist",
+        "multiplier": 4054.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: V-Form Sunrise Uppercut",
+        "multiplier": 72.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: V-Form Sunrise Uppercut - Full Distance",
+        "multiplier": 1560,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Charging Slam",
+        "multiplier": 180.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Blazing Flash",
+        "multiplier": 373.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: V-Form Scorching Sun",
+        "multiplier": 1424.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: W-Form Crowned Inferno",
+        "multiplier": 3016.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Blazing Flash - Guard",
+        "multiplier": 140.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Swift Break",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Charging Slam - Stab",
+        "multiplier": 439.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "lucia": {
+    "name": "Lucia",
+    "source": "https://zzz.gachabase.net/agents/1451/lucia/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Orbital Combo",
+        "multiplier": 2738.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Symphony of the Reaper - Storm",
+        "multiplier": 1559.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Symphony of the Reaper - Daybreak",
+        "multiplier": 1277.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Refraction",
+        "multiplier": 173.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Stardust Echo",
+        "multiplier": 1268.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Stage of Brilliance",
+        "multiplier": 1233.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Charge, Great Armor!",
+        "multiplier": 3992.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Crushing Mist",
+        "multiplier": 1801.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Voice of Illusory Dreams",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Harmony of Painted Dreams",
+        "multiplier": 655.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "lucy": {
+    "name": "Lucy",
+    "source": "https://zzz.gachabase.net/agents/1151/lucy/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Lady's Bat",
+        "multiplier": 1617,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Guard Boars: To Arms!",
+        "multiplier": 792.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Guard Boars: Spinning Swing!",
+        "multiplier": 500.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Cheer On!",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Solid Hit!",
+        "multiplier": 262.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Home Run!",
+        "multiplier": 2090.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Fearless Boar!",
+        "multiplier": 157.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Returning Tusk!",
+        "multiplier": 616,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Grand Slam!",
+        "multiplier": 985.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Walk-Off Home Run!",
+        "multiplier": 3437.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Hit By Pitch!",
+        "multiplier": 320.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Safe on Base!",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Scored a Run!",
+        "multiplier": 698.9,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "lycaon": {
+    "name": "Lycaon",
+    "source": "https://zzz.gachabase.net/agents/1141/lycaon/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Moon Hunter",
+        "multiplier": 2991.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Time to Hunt",
+        "multiplier": 422.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Thrill of the Hunt",
+        "multiplier": 2650.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Keep it Clean",
+        "multiplier": 94.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Etiquette Manual",
+        "multiplier": 374,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: As You Wish",
+        "multiplier": 1275.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Mission Complete",
+        "multiplier": 3389.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Wolf Pack",
+        "multiplier": 126.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Disrupted Hunt",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Vengeful Counterattack",
+        "multiplier": 577.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Vengeful Counterattack - Glacial Waltz",
+        "multiplier": 822.1,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "manato": {
+    "name": "Manato",
+    "source": "https://zzz.gachabase.net/agents/1441/manato/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Blazing Wind Slash",
+        "multiplier": 1102.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Blazing Wind - Misty Slash",
+        "multiplier": 1116.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Return to Ashes",
+        "multiplier": 364,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Return to Ashes - Fall",
+        "multiplier": 1306,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Radiant Blade - Zanshin",
+        "multiplier": 118.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Radiant Blade - Battle Sweep",
+        "multiplier": 396,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Blazing Eruption",
+        "multiplier": 967.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Musou Aratama",
+        "multiplier": 3125.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Lone Shadow - Regroup",
+        "multiplier": 182,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Lone Shadow - Mountain Stand",
+        "multiplier": 80.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Lone Shadow - Breaking Fang",
+        "multiplier": 1474.9,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "miyabi": {
+    "name": "Miyabi",
+    "source": "https://zzz.gachabase.net/agents/1091/miyabi/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Kazahana",
+        "multiplier": 692.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Shimotsuki",
+        "multiplier": 6910.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Miyuki",
+        "multiplier": 72.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Hisetsu",
+        "multiplier": 1755.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Fuyubachi",
+        "multiplier": 52.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Kan Suzume",
+        "multiplier": 492.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Spring's Call",
+        "multiplier": 1258.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Lingering Snow",
+        "multiplier": 4776.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Dancing Petals",
+        "multiplier": 209,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Drifting Petals",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Falling Petals",
+        "multiplier": 676.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "nangong_yu": {
+    "name": "Nangong Yu",
+    "source": "https://zzz.gachabase.net/agents/1511/nangong-yu/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Shooting Star Step",
+        "multiplier": 1032.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Adorable Explosive Impact",
+        "multiplier": 3015.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: The Weight of Love",
+        "multiplier": 167.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: The Unbearable Weight of Love",
+        "multiplier": 1066.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Spinning Meteor",
+        "multiplier": 382.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Asteroid Waltz",
+        "multiplier": 710.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Comet Gravity",
+        "multiplier": 1596.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Meteor Shower",
+        "multiplier": 4203.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Emergency Save",
+        "multiplier": 149.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Perfected Choreography",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Improvised Performance",
+        "multiplier": 1072.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "nekomata": {
+    "name": "Nekomata",
+    "source": "https://zzz.gachabase.net/agents/1021/nekomata/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Kitty Slash",
+        "multiplier": 971.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Crimson Blade",
+        "multiplier": 144.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Surprise Attack",
+        "multiplier": 94.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Super Surprise Attack!",
+        "multiplier": 1079.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Over Here!",
+        "multiplier": 70.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Phantom Claws",
+        "multiplier": 456.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Fluffy Piercing Claw",
+        "multiplier": 2527.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Claw Swipe",
+        "multiplier": 1073,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Claw Smash",
+        "multiplier": 3143,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Cat's Paw",
+        "multiplier": 189.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Desperate Defense",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Shadow Strike",
+        "multiplier": 601.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "nicole": {
+    "name": "Nicole",
+    "source": "https://zzz.gachabase.net/agents/1031/nicole/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Cunning Combo",
+        "multiplier": 886.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Do As I Please",
+        "multiplier": 1288.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Sugarcoated Bullet",
+        "multiplier": 105.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Stuffed Sugarcoated Bullet",
+        "multiplier": 1635.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Jack in the Box",
+        "multiplier": 438.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Do As I Please",
+        "multiplier": 318,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Diverted Bombard",
+        "multiplier": 365,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Ether Shellacking",
+        "multiplier": 987.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Ether Grenade",
+        "multiplier": 3040.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Emergency Bombard",
+        "multiplier": 127.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: The Hare Strikes Back!",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Window of Opportunity",
+        "multiplier": 754.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "norma": {
+    "name": "Norma",
+    "source": "https://zzz.gachabase.net/agents/1571/norma/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Engineering Insurance",
+        "multiplier": 558.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Hat Trick",
+        "multiplier": 114.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Thermal Shutdown",
+        "multiplier": 30.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: En-Nah Barrage",
+        "multiplier": 2798.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Target Practice",
+        "multiplier": 390.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Explosive Experiment",
+        "multiplier": 351.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Deadline Rush",
+        "multiplier": 164.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Compliance Testing",
+        "multiplier": 626.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Impact Drill",
+        "multiplier": 1506.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Doctrine of Superior Firepower",
+        "multiplier": 3873.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Roaring Backup",
+        "multiplier": 142,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Technological Bastion",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Technological Suppression",
+        "multiplier": 901.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "orphie_magus": {
+    "name": "Orphie & Magus",
+    "source": "https://zzz.gachabase.net/agents/1301/orphie-magus/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: High-Pressure Flamethrower",
+        "multiplier": 1057.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Blazing Chamber",
+        "multiplier": 79.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Corrosive Flash",
+        "multiplier": 990,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Watch Your Step",
+        "multiplier": 562.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Crimson Vortex",
+        "multiplier": 1357.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Heat Charge",
+        "multiplier": 778.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Fiery Eruption",
+        "multiplier": 519.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Rush Command",
+        "multiplier": 125,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Counter Strike Opportunity",
+        "multiplier": 516.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Overheated Barrel",
+        "multiplier": 1253.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Dance With Fire",
+        "multiplier": 2330.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Searing Slash",
+        "multiplier": 228.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Blazing Gunblade",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Boiling Pierce",
+        "multiplier": 722.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "pan_yinhu": {
+    "name": "Pan Yinhu",
+    "source": "https://zzz.gachabase.net/agents/1421/pan-yinhu/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Unyielding Strikes",
+        "multiplier": 843.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Sonic Pressure-Point Strike",
+        "multiplier": 125.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Touch of Death",
+        "multiplier": 585.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Mountainous Pulse Strike",
+        "multiplier": 769.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sizzling Oil Supreme",
+        "multiplier": 167,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Moving Mountains and Seas",
+        "multiplier": 439.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Anointed with Wok Steam",
+        "multiplier": 1264.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: A Feast Fit for an Emperor!",
+        "multiplier": 3255.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Lift Your Gaze to Good Fortune",
+        "multiplier": 184.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Intimidating Presence",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Ride the Momentum",
+        "multiplier": 675.1,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "phoenix": {
+    "name": "Phoenix",
+    "source": "https://zzz.gachabase.net/agents/1641/phoenix/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Sever Life",
+        "multiplier": 1302.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Purifying Flame",
+        "multiplier": 1095.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Meltdown",
+        "multiplier": 356.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Fire Sweep",
+        "multiplier": 91.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Blazing Slash",
+        "multiplier": 761.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Dazzling Flare",
+        "multiplier": 915.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Falling Sun",
+        "multiplier": 1246.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Lunge",
+        "multiplier": 208.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Twin Passage of Karmic Fire",
+        "multiplier": 593.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Last-Minute Salvation",
+        "multiplier": 1766,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Perpetual Resurrection",
+        "multiplier": 3627.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Soul-Searching Blaze",
+        "multiplier": 191.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Emergency Aid",
+        "multiplier": 191.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Patient Turned Doctor",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Regeneration Therapy",
+        "multiplier": 853.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "piper": {
+    "name": "Piper",
+    "source": "https://zzz.gachabase.net/agents/1281/piper/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Load Up and Roll Out",
+        "multiplier": 1219,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Tire Spin",
+        "multiplier": 543.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: One Trillion Tons",
+        "multiplier": 864.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Engine Spin",
+        "multiplier": 375.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Really Heavy",
+        "multiplier": 1226.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Pedal to the Metal",
+        "multiplier": 180.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Power Drift",
+        "multiplier": 538.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Buckle Up",
+        "multiplier": 1304.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Hold~ On~ Tight~",
+        "multiplier": 3321.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Brake Tap",
+        "multiplier": 260.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Emergency Brake",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Overtaking Maneuver",
+        "multiplier": 802,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "promeia": {
+    "name": "Promeia",
+    "source": "https://zzz.gachabase.net/agents/1541/promeia/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Sweeping Edge",
+        "multiplier": 1622.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Whirling Blade",
+        "multiplier": 351.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Execution - Cold Flash",
+        "multiplier": 256.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Execution - Glacial Death",
+        "multiplier": 159.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Execution - Descending Frost",
+        "multiplier": 767.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Execution - Layered Frost",
+        "multiplier": 1240.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Execution - Merciless Judgment",
+        "multiplier": 1024.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Grim Reap",
+        "multiplier": 113.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Soaring Bat",
+        "multiplier": 672.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Hanging Judgment",
+        "multiplier": 1662.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Glaciating Impalement",
+        "multiplier": 3077.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Ambushing Strike",
+        "multiplier": 158.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Injunction",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Intercepting Strike",
+        "multiplier": 938.7,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "pulchra": {
+    "name": "Pulchra",
+    "source": "https://zzz.gachabase.net/agents/1351/pulchra/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Swift Strike",
+        "multiplier": 596.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Leaping Strike",
+        "multiplier": 270.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Rending Claw",
+        "multiplier": 50.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Rending Claw - Nightmare Shadow",
+        "multiplier": 201,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Rending Claw - Flashstep",
+        "multiplier": 696.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: First Strike Advantage",
+        "multiplier": 96.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Relentless Retribution",
+        "multiplier": 404.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Hey, Didn't Expect That, Right?",
+        "multiplier": 1068.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Oh, Time to Play?",
+        "multiplier": 2788.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Contract - Bodyguard",
+        "multiplier": 157.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Independent Pricing",
+        "multiplier": 615.1,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "pyrois": {
+    "name": "Pyrois",
+    "source": "https://zzz.gachabase.net/agents/1551/pyrois/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Emberglow",
+        "multiplier": 774.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Celestial Light",
+        "multiplier": 2884,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Fading Rays",
+        "multiplier": 104.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Sun's Halo",
+        "multiplier": 1475.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Assault Directive",
+        "multiplier": 166.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sunrise",
+        "multiplier": 191,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: First Light",
+        "multiplier": 457.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Ceremonial March",
+        "multiplier": 2117.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Total Annihilation",
+        "multiplier": 1733,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Triumphant Return",
+        "multiplier": 1071.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Unbound Swordstorm",
+        "multiplier": 1946.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Eternal Imprisonment",
+        "multiplier": 1994.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Duskguard",
+        "multiplier": 83,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Ironhide Behemoth",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Return to Daylight",
+        "multiplier": 677.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "qingyi": {
+    "name": "Qingyi",
+    "source": "https://zzz.gachabase.net/agents/1251/qingyi/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Penultimate",
+        "multiplier": 1278.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enchanted Blossoms",
+        "multiplier": 171.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enchanted Moonlit Blossoms",
+        "multiplier": 1686.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Sunlit Glory",
+        "multiplier": 125.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Moonlit Begonia",
+        "multiplier": 1206.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Breach",
+        "multiplier": 99,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Lingering Sentiments",
+        "multiplier": 568.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Tranquil Serenade",
+        "multiplier": 1295.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Eight Sounds of Ganzhou",
+        "multiplier": 3341.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Wind Through the Pines",
+        "multiplier": 268.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Graceful Embellishment",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Song of the Clear River",
+        "multiplier": 753.7,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "remielle": {
+    "name": "Remielle",
+    "source": "https://zzz.gachabase.net/agents/1581/remielle/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Leap",
+        "multiplier": 843.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Solo Dance",
+        "multiplier": 193.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Rainbow's End",
+        "multiplier": 390.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Fleeting Grace",
+        "multiplier": 1194.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Sliver of Light",
+        "multiplier": 100.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Ode to Dawn - Radiant Turn",
+        "multiplier": 329.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Ode to Dawn",
+        "multiplier": 1443.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Keen Light",
+        "multiplier": 78.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Mirrored Shadow",
+        "multiplier": 429,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Interwoven Dance Steps",
+        "multiplier": 1570.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Dazzling Curtain Call",
+        "multiplier": 4019.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Featherglow Rebirth",
+        "multiplier": 65.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Fleeting Light",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Awakening Glimmer",
+        "multiplier": 762.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist: Flower & Feather Dance",
+        "multiplier": 907.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "rina": {
+    "name": "Rina",
+    "source": "https://zzz.gachabase.net/agents/1211/rina/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Whack the Dimwit",
+        "multiplier": 915.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Shoo the Fool",
+        "multiplier": 630.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Morning Cleanup",
+        "multiplier": 315.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Midnight Cleanup",
+        "multiplier": 420.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Beat the Blockhead",
+        "multiplier": 122.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Dimwit Disappearing Trick",
+        "multiplier": 1092.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sudden Surprise",
+        "multiplier": 210.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Bangboo Callback",
+        "multiplier": 455.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Code of Conduct",
+        "multiplier": 2026.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: The Queen's Attendants",
+        "multiplier": 4234.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Duple Meter Allemande",
+        "multiplier": 245.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Quadruple Meter Gavotte",
+        "multiplier": 699.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "robin": {
+    "name": "Robin",
+    "source": "https://zzz.gachabase.net/agents/1661/robin/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Gentle Notes",
+        "multiplier": 394.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: All Voices Sing With Me",
+        "multiplier": 338.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Songs in Harmony",
+        "multiplier": 280.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Seismic Chorus",
+        "multiplier": 1036.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Musical Featherstep",
+        "multiplier": 252.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Twinkling Rhythm",
+        "multiplier": 663.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Booming Beat",
+        "multiplier": 1379,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Stellar Concerto",
+        "multiplier": 4564.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Entry Skill: Moment of Starglow",
+        "multiplier": 2969,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Last-Minute Entrance",
+        "multiplier": 74.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Soundwave Reverb",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Shining Aid",
+        "multiplier": 919.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Counter Assist: Neverending Harmony",
+        "multiplier": 2423.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Perfect Rhythm",
+        "multiplier": 318.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "roxy": {
+    "name": "Roxy",
+    "source": "https://zzz.gachabase.net/agents/1621/roxy/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Do Stay a While",
+        "multiplier": 1052.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Much Obliged",
+        "multiplier": 102.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Forgive Me for Not Seeing You Off",
+        "multiplier": 500.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Don't Catch a Chill",
+        "multiplier": 2636.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Kindly Rest in Peace",
+        "multiplier": 116.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Eye of the Storm",
+        "multiplier": 627.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Forgive My Rudeness",
+        "multiplier": 71.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Returned Courtesy",
+        "multiplier": 784.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Gale-Burial Great Hammer",
+        "multiplier": 1805.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Requiem for the Night-Burial",
+        "multiplier": 4263.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist: More Overtime?",
+        "multiplier": 78.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: At Your Service",
+        "multiplier": 202,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Allow Me to Assist",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Midnight Code",
+        "multiplier": 1223.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "seed": {
+    "name": "Seed",
+    "source": "https://zzz.gachabase.net/agents/1461/seed/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Chrysanthemum Wheel Dance",
+        "multiplier": 1203.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Falling Petals - Slaughter",
+        "multiplier": 333.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Falling Petals - Downfall First Form",
+        "multiplier": 1057.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Falling Petals - Downfall Second Form",
+        "multiplier": 1979.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Withered in Frost",
+        "multiplier": 96.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Raining Iron Petals",
+        "multiplier": 1367.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Raining Iron Petals - Away",
+        "multiplier": 37.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Magnetic Wheel Dance",
+        "multiplier": 129.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Blossom Burst",
+        "multiplier": 640.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Tempest of Frosty Petals",
+        "multiplier": 1469,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Clockwork Garden - Bloom!",
+        "multiplier": 6500.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Barrage of Raining Flowers",
+        "multiplier": 308,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Sprouting Barrier",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Crimson Core Burst",
+        "multiplier": 912.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "seth": {
+    "name": "Seth",
+    "source": "https://zzz.gachabase.net/agents/1271/seth/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Lightning Strike",
+        "multiplier": 768.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Lightning Strike - Electrified",
+        "multiplier": 1614.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Thunder Shield Rush",
+        "multiplier": 138.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Thunder Shield Rush - High Voltage",
+        "multiplier": 3292.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Thunder Assault",
+        "multiplier": 220,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Retreat to Advance",
+        "multiplier": 461,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Final Judgment",
+        "multiplier": 1409.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Justice Prevails",
+        "multiplier": 4049.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Armed Support",
+        "multiplier": 200.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Thundershield",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Public Security Ruling",
+        "multiplier": 857.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Counter Assist: Thunderclap Suppressor",
+        "multiplier": 1684.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "severian": {
+    "name": "Severian",
+    "source": "https://zzz.gachabase.net/agents/1631/severian/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Swift Edge",
+        "multiplier": 1861.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Raging Whirlwind",
+        "multiplier": 677,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Azure Wind's Shadowhunt",
+        "multiplier": 4056.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Gale Rend",
+        "multiplier": 117.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Swiftwind Rupture",
+        "multiplier": 1950.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sheer Assault",
+        "multiplier": 215.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Fatal End",
+        "multiplier": 613.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Coldblade Reap",
+        "multiplier": 1743.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Annihilating Windstorm",
+        "multiplier": 5353.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Field Orders",
+        "multiplier": 129.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Provocation Prohibited",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Fight Force with Force",
+        "multiplier": 729.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Entry Skill: Clear Out",
+        "multiplier": 309.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "sigrid": {
+    "name": "Sigrid",
+    "source": "https://zzz.gachabase.net/agents/1591/sigrid/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Frost-Tipped Spear",
+        "multiplier": 1087.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Converging Spear 1st Stage",
+        "multiplier": 716.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Converging Spear 2nd Stage",
+        "multiplier": 1218.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Converging Spear 3rd Stage",
+        "multiplier": 1629.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Frostflower",
+        "multiplier": 107.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Scattered Jade",
+        "multiplier": 877.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Shattered Jade",
+        "multiplier": 2096.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Windchase",
+        "multiplier": 238.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Counterthrust",
+        "multiplier": 486.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Encroaching Ice",
+        "multiplier": 1887.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Frozen Heavens",
+        "multiplier": 4379.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Iron Sentinel",
+        "multiplier": 80.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Dauntless Cold",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Devouring Frost",
+        "multiplier": 1030.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "soldier_11": {
+    "name": "Soldier 11",
+    "source": "https://zzz.gachabase.net/agents/1041/soldier-11/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Warmup Sparks",
+        "multiplier": 785.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Fire Suppression",
+        "multiplier": 3105.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Fire Assault",
+        "multiplier": 188.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Raging Fire",
+        "multiplier": 105.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Fervent Fire",
+        "multiplier": 1350.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Blazing Fire",
+        "multiplier": 137.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Fire Suppression",
+        "multiplier": 158,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Backdraft",
+        "multiplier": 524.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Uplifting Flame",
+        "multiplier": 1265,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Bellowing Flame",
+        "multiplier": 4206.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Covering Fire",
+        "multiplier": 241.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Hold the Line",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Reignition",
+        "multiplier": 767.6,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "soukaku": {
+    "name": "Soukaku",
+    "source": "https://zzz.gachabase.net/agents/1131/soukaku/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Making Rice Cakes",
+        "multiplier": 1153.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Making Rice Cakes (Frosted Banner)",
+        "multiplier": 1633.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Cooling Bento",
+        "multiplier": 257.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Fanning Mosquitoes",
+        "multiplier": 729.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Rally!",
+        "multiplier": 1272.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: 50/50",
+        "multiplier": 153.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: 50/50 (Frosted Banner)",
+        "multiplier": 263.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Away From My Snacks",
+        "multiplier": 494.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Pudding Slash",
+        "multiplier": 1491.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Jumbo Pudding Slash",
+        "multiplier": 3979.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: A Set for Two",
+        "multiplier": 227.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Guarding Tactics",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Sweeping Strike",
+        "multiplier": 754.5,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "sunbringer": {
+    "name": "Sunbringer",
+    "source": "https://zzz.gachabase.net/agents/1601/sunbringer/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Thornbreak",
+        "multiplier": 1320,
+        "maimMultiplier": 161.9
+      },
+      {
+        "name": "Basic Attack: Flagbearer",
+        "multiplier": 877.5,
+        "maimMultiplier": 161.9
+      },
+      {
+        "name": "Basic Attack: Flagbearer - Gathering Blades",
+        "multiplier": 1961.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Hurled Light",
+        "multiplier": 165,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Nightburn",
+        "multiplier": 109.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nightburn - Dawnrise",
+        "multiplier": 1404.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nightburn - Dawnrise (Modified)",
+        "multiplier": 1524.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Nightburn - Eternal Darkness's Demise",
+        "multiplier": 1924,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Kindled Light",
+        "multiplier": 111.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Kindled Light - Fading Darkness",
+        "multiplier": 1383,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Kindled Light - Fading Darkness (Modified)",
+        "multiplier": 1423.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Kindled Light - Torch of Eternal Day",
+        "multiplier": 1683,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Void Cleave",
+        "multiplier": 69.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Rising Embers",
+        "multiplier": 743.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Reality Reversal",
+        "multiplier": 73.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Frostflame Edge",
+        "multiplier": 679.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Expedition - Shadowrealm Assault",
+        "multiplier": 261.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: \"A Dream for All\"",
+        "multiplier": 1792,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: \"Face the Road Ahead, Together\"",
+        "multiplier": 2835.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: \"In the Name of Sunbringer\"",
+        "multiplier": 1792,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: \"This Wish, Shall Reshape the World\"",
+        "multiplier": 2307.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Fearless Aid",
+        "multiplier": 197.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Unfaltering Zeal",
+        "multiplier": 1055.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Blade's Path",
+        "multiplier": 173.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Unwavering Devotion",
+        "multiplier": 964.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Vow of Protection",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Counter Assist: Bastion of Hope",
+        "multiplier": 1684.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Lighthouse in the Sky",
+        "multiplier": 338.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "sunna": {
+    "name": "Sunna",
+    "source": "https://zzz.gachabase.net/agents/1491/1491/beta/2.6.2/13283603?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Ghostly Meteor Hammer",
+        "multiplier": 1613.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Bad Kitty on the Prowl",
+        "multiplier": 390,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Star Launcher",
+        "multiplier": 113.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Bubblegum Blitz",
+        "multiplier": 2219.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Special Camera Technique",
+        "multiplier": 1653.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Sky Hammer",
+        "multiplier": 199.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Triplex Delusion",
+        "multiplier": 637.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Don't Mess with the Cat",
+        "multiplier": 1623.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Smash It All!",
+        "multiplier": 4182,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Wild Beat Barrage",
+        "multiplier": 146.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Stage Fright",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Bounce Drills",
+        "multiplier": 1071.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "trigger": {
+    "name": "Trigger",
+    "source": "https://zzz.gachabase.net/agents/1361/trigger/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Cold-Bore Shot",
+        "multiplier": 891.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Silenced Shot",
+        "multiplier": 827.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Harmonizing Shot",
+        "multiplier": 96.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Harmonizing Shot - Tartarus",
+        "multiplier": 137.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Spectral Flash",
+        "multiplier": 143,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Flash Burial",
+        "multiplier": 1269.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Vengeful Specter",
+        "multiplier": 103.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Condemned Soul",
+        "multiplier": 439.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Stygian Guide",
+        "multiplier": 1150,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Underworld Requiem",
+        "multiplier": 2961.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Cold-Bore Cover Fire",
+        "multiplier": 169.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Delaying Demise",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Piercing Thunder",
+        "multiplier": 866.3,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "velina": {
+    "name": "Velina",
+    "source": "https://zzz.gachabase.net/agents/1561/1561/beta/3.0.2/15586210",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Fan Dance",
+        "multiplier": 1242.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Wind Shear - Turbulence",
+        "multiplier": 118,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Wind Shear - Rising Clarity",
+        "multiplier": 851.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Wind Shear - Triple Severance",
+        "multiplier": 1451.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Wind Shear - Eye of the Storm",
+        "multiplier": 450.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Wide-Area Cyclone",
+        "multiplier": 274,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Micro Cyclone",
+        "multiplier": 65.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Wind Step",
+        "multiplier": 199.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Cloud Breaker",
+        "multiplier": 789.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Whirling Sonata",
+        "multiplier": 1601.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Heed the Howl",
+        "multiplier": 4366.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Emergency Protocol",
+        "multiplier": 408.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Judgment Call",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Negotiation Technique",
+        "multiplier": 1205.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "vivian": {
+    "name": "Vivian",
+    "source": "https://zzz.gachabase.net/agents/1331/vivian/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Feathered Strike",
+        "multiplier": 527.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Noblewoman - Waltz",
+        "multiplier": 96.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Fluttering Frock - Suspension",
+        "multiplier": 160.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Featherbloom",
+        "multiplier": 440,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Song of Silver Wings",
+        "multiplier": 114.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Violet Requiem",
+        "multiplier": 1185.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Fluttering Frock - Plunge",
+        "multiplier": 1057.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Noblewoman - Twirl",
+        "multiplier": 440,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Silver Thorned Melody",
+        "multiplier": 100.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Wingblade Reverb",
+        "multiplier": 472.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Chorus of Celestial Wings",
+        "multiplier": 1317.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Soaring Bird's Song",
+        "multiplier": 3374.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Frostwing Guard",
+        "multiplier": 195.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Silver Umbrella Formation",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Featherblade Execution",
+        "multiplier": 747.9,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "yanagi": {
+    "name": "Yanagi",
+    "source": "https://zzz.gachabase.net/agents/1221/yanagi/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Stance: Jougen",
+        "multiplier": 1268.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Stance: Kagen",
+        "multiplier": 1392,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Ruten",
+        "multiplier": 235.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Gekka Ruten",
+        "multiplier": 1083.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Fleeting Flight",
+        "multiplier": 101,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Rapid Retaliation",
+        "multiplier": 463.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Celestial Harmony",
+        "multiplier": 1187.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Raiei Tenge",
+        "multiplier": 3024.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Blade of Elegance",
+        "multiplier": 188.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Radiant Reversal",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Weeping Willow Stab",
+        "multiplier": 815.2,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "ye_shunguang": {
+    "name": "Ye Shunguang",
+    "source": "https://zzz.gachabase.net/agents/1431/ye-shunguang/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Swiftedge",
+        "multiplier": 1634.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Cloudstream Sword Will",
+        "multiplier": 234.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enlightened Mind - Splitting Currents",
+        "multiplier": 971.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enlightened Mind - Skyward Ascent",
+        "multiplier": 182.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enlightened Mind - Sunderlight Maximum",
+        "multiplier": 1209.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enlightened Mind - Sunderlight",
+        "multiplier": 555.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Enlightened Mind - Sunderlight Annihilation",
+        "multiplier": 2103.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Guiding Tides",
+        "multiplier": 830.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Gale Suppression",
+        "multiplier": 2357.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Enlightened Mind - Clean Exit",
+        "multiplier": 142.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Enlightened Mind - Soaring Light",
+        "multiplier": 4232.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Enlightened Mind - Return to Dust",
+        "multiplier": 2322.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Phantasm Dash",
+        "multiplier": 210.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Swallow Strike",
+        "multiplier": 692.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Smite the Wicked",
+        "multiplier": 1743.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Chasing Storms",
+        "multiplier": 3850,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Enlightened Mind - Lure Thunder",
+        "multiplier": 1817.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Cleaving Heavens",
+        "multiplier": 6168.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Entry Skill: Illuminating Darkness",
+        "multiplier": 800.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Support Guard",
+        "multiplier": 161.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Cease Hostility",
+        "multiplier": 828.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: When I Return",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Enlightened Mind - Tactical Support",
+        "multiplier": 135.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Enlightened Mind - Unification",
+        "multiplier": 860.1,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "yidhari": {
+    "name": "Yidhari",
+    "source": "https://zzz.gachabase.net/agents/1051/yidhari/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Crushing Strike",
+        "multiplier": 836,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Frostbite Embrace",
+        "multiplier": 1996,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Frost's Crushing Weight",
+        "multiplier": 98.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Cease Thoughts",
+        "multiplier": 79.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Frost Coil",
+        "multiplier": 1020.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Surging Cold, Crushing Pursuit",
+        "multiplier": 168.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Glacial Crush",
+        "multiplier": 2173.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Frostbloom Impact",
+        "multiplier": 142,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Icehaul Reverb",
+        "multiplier": 371.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Frostbound Oath",
+        "multiplier": 2406,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Final Act - Crossing the River of Regret",
+        "multiplier": 3044.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Frostshock Reinforcement",
+        "multiplier": 164.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Flashquake Rejection",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Glacial Onslaught",
+        "multiplier": 626.9,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "yixuan": {
+    "name": "Yixuan",
+    "source": "https://zzz.gachabase.net/agents/1371/yixuan/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Cirrus Strike",
+        "multiplier": 837.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Ink‐Veil Cloud Coalescence",
+        "multiplier": 470.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Auric Array",
+        "multiplier": 611,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Qingming Eruption",
+        "multiplier": 221.7,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Shadow-Ignition",
+        "multiplier": 104.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Ink Manifestation",
+        "multiplier": 2494.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Cloud-Shaper",
+        "multiplier": 1343.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Ashen Ink Becomes Shadows",
+        "multiplier": 468.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Skybreaker",
+        "multiplier": 100.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Banishing Blow",
+        "multiplier": 439.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Auric Ink Rush",
+        "multiplier": 1066.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Qingming Skyshade",
+        "multiplier": 3706.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Endless Talisman Suppression",
+        "multiplier": 2932.5,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Cloudstream Shadow",
+        "multiplier": 202.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Clear Sky Surge",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Celestial Cloud Blitz",
+        "multiplier": 594,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "yuzuha": {
+    "name": "Yuzuha",
+    "source": "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Tanuki Claws",
+        "multiplier": 850.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Tanuki Cloak",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Hard Candy Shot",
+        "multiplier": 264,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Sugarburst Sparkles",
+        "multiplier": 55,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Sugarburst Sparkles - Max",
+        "multiplier": 616,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Tanuki Helper",
+        "multiplier": 440,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Gummy Bombardment",
+        "multiplier": 101.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Cavity Alert",
+        "multiplier": 842.3,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Cavity Alert, Right Now!",
+        "multiplier": 483.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Sweet Scare",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: You're Outta Luck!",
+        "multiplier": 140.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Time for Payback~",
+        "multiplier": 554.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Prank Assault",
+        "multiplier": 1198.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Surrender or Suffer the Mischief",
+        "multiplier": 2886.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Dessert Time",
+        "multiplier": 246.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Replenish Your Fun",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: We Have Cookies",
+        "multiplier": 589.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Stuffed Hard Candy Shot",
+        "multiplier": 927.8,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "zhao": {
+    "name": "Zhao",
+    "source": "https://zzz.gachabase.net/agents/1341/zhao/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Glacial Judgment",
+        "multiplier": 1656.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Final Verdict",
+        "multiplier": 140.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Shatterfrost Surge",
+        "multiplier": 114.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Frostflow Tundra",
+        "multiplier": 2421.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Bouncing Dash",
+        "multiplier": 173.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Swift Blink",
+        "multiplier": 677.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Temporary Alliance",
+        "multiplier": 1541.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Bunny Barrage",
+        "multiplier": 4375.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Entry Skill: Burst of Frost",
+        "multiplier": 1361.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Patch the Gaps",
+        "multiplier": 352,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Defensive Assist: Frostveil Suppression",
+        "multiplier": 0,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Frostlight Reflection",
+        "multiplier": 732.4,
+        "maimMultiplier": 0
+      }
+    ]
+  },
+  "zhu_yuan": {
+    "name": "Zhu Yuan",
+    "source": "https://zzz.gachabase.net/agents/1241/zhu-yuan/release?lang=en",
+    "skillLevel": 12,
+    "moves": [
+      {
+        "name": "Basic Attack: Don't Move!",
+        "multiplier": 1242.6,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Basic Attack: Please Do Not Resist",
+        "multiplier": 1898.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Special Attack: Buckshot Blast",
+        "multiplier": 37.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "EX Special Attack: Full Barrage",
+        "multiplier": 1174.8,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Firepower Offensive",
+        "multiplier": 111.2,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dash Attack: Overwhelming Firepower",
+        "multiplier": 379.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Dodge Counter: Fire Blast",
+        "multiplier": 353.9,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Chain Attack: Eradication Mode",
+        "multiplier": 1176,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Ultimate: Max Eradication Mode",
+        "multiplier": 3955.4,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Quick Assist: Covering Shot",
+        "multiplier": 103.1,
+        "maimMultiplier": 0
+      },
+      {
+        "name": "Assist Follow-Up: Defensive Counter",
+        "multiplier": 712.2,
+        "maimMultiplier": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,5680 @@
+
+"use client";
+
+import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type InputHTMLAttributes } from "react";
+import {
+  agents,
+  createCustomAgent,
+  type Agent,
+  type AgentClass,
+  type CustomAbilityBuff,
+  type CustomAdditionalAbility,
+  type CustomAbilityIfThen,
+  type CustomAbilityTrigger,
+} from "../data/agents";
+import agentMovesData from "../data/agentMoves.json";
+import wEnginePassives from "../data/wenginePassives.json";
+import { wEngines, type WEngine } from "../data/wengines";
+import { discDrives, type DiscDriveSet } from "../data/discDrives";
+
+const navigation = [
+  { name: "Damage Calculator", icon: "⌗" },
+  { name: "Build Import", icon: "⇧" },
+  { name: "Team Builder", icon: "♙" },
+  { name: "Agent Database", icon: "▦" },
+  { name: "W-Engines", icon: "⚔" },
+  { name: "Disc Drives", icon: "◉" },
+  { name: "Favorites", icon: "☆" },
+  { name: "Rotations", icon: "↻" },
+  { name: "Build Comparison", icon: "⇄" },
+  { name: "Batch Delete", icon: "⌫" },
+  { name: "Appearance", icon: "◐" },
+];
+
+type GradientStyle = "linear" | "circle";
+type GradientControlSettings = { enabled: boolean; colors: string[]; style: GradientStyle; angle: number; radius: number; x: number; y: number };
+const gradientControl = (color: string): GradientControlSettings => ({ enabled: false, colors: [color, color], style: "linear", angle: 135, radius: 75, x: 50, y: 50 });
+type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string };
+const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "" };
+type ComparisonImageAppearance = Pick<AppearanceSettings, "accent" | "background" | "gradient" | "gradientColors" | "gradientStyle" | "gradientAngle" | "gradientRadius" | "gradientX" | "gradientY" | "panel" | "panelGradient" | "text" | "textOutline" | "textOutlineColor" | "textOutlineWidth"> & { panelBorder: string };
+const imageAppearanceFromSite = (appearance: AppearanceSettings): ComparisonImageAppearance => ({ accent: appearance.accent, background: appearance.background, gradient: appearance.gradient, gradientColors: [...appearance.gradientColors], gradientStyle: appearance.gradientStyle, gradientAngle: appearance.gradientAngle, gradientRadius: appearance.gradientRadius, gradientX: appearance.gradientX, gradientY: appearance.gradientY, panel: appearance.panel, panelGradient: { ...appearance.panelGradient, colors: [...appearance.panelGradient.colors] }, panelBorder: appearance.border, text: appearance.text, textOutline: appearance.textOutline, textOutlineColor: appearance.textOutlineColor, textOutlineWidth: appearance.textOutlineWidth });
+const appearanceGradient = (colors: string[], style: GradientStyle, angle = 135, radius = 75, x = 50, y = 50) => {
+  const stops = colors.length > 1 ? colors : [colors[0] ?? "#080b09", "#14251a"];
+  const colorList = stops.join(", ");
+  if (style === "circle") return `radial-gradient(circle ${radius}vmin at ${x}% ${y}%, ${colorList})`;
+  return `linear-gradient(${angle}deg, ${colorList})`;
+};
+const gradientStyles: Array<{ id: GradientStyle; label: string }> = [{ id: "linear", label: "Line" }, { id: "circle", label: "Circle" }];
+const parseGradientStyle = (value: unknown): GradientStyle => value === "circle" || value === "radial" || value === "radial-light" ? "circle" : "linear";
+const parseGradientAngle = (value: unknown, legacyStyle: unknown, fallback = 135) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(360, value)) : legacyStyle === "horizontal" ? 90 : legacyStyle === "vertical" ? 180 : fallback;
+const parseGradientControl = (value: unknown, color: string): GradientControlSettings => {
+  const saved = value && typeof value === "object" ? value as Partial<GradientControlSettings> : {};
+  const colors = Array.isArray(saved.colors) ? saved.colors.filter((item): item is string => typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item)).slice(0, 4) : [];
+  return { enabled: Boolean(saved.enabled), colors: colors.length > 1 ? colors : [color, color], style: parseGradientStyle(saved.style), angle: parseGradientAngle(saved.angle, saved.style), radius: typeof saved.radius === "number" ? Math.max(10, Math.min(200, saved.radius)) : 75, x: typeof saved.x === "number" ? Math.max(0, Math.min(100, saved.x)) : 50, y: typeof saved.y === "number" ? Math.max(0, Math.min(100, saved.y)) : 50 };
+};
+let quicksandSvgFontPromise: Promise<string> | null = null;
+function loadQuicksandSvgFont(): Promise<string> {
+  if (!quicksandSvgFontPromise) quicksandSvgFontPromise = (async () => {
+    try {
+      const cssResponse = await fetch("https://fonts.googleapis.com/css2?family=Quicksand:wght@600&display=swap");
+      if (!cssResponse.ok) return "";
+      const css = await cssResponse.text();
+      const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/g)].map((match) => match[1]);
+      const latinFace = faces.find((face) => /unicode-range:\s*[^;]*U\+0000-00FF/i.test(face)) ?? faces[faces.length - 1];
+      const fontUrl = latinFace && /src:\s*url\(([^)]+)\)\s*format\(['"]?woff2['"]?\)/i.exec(latinFace)?.[1].replace(/^['"]|['"]$/g, "");
+      if (!fontUrl) return "";
+      const fontResponse = await fetch(fontUrl);
+      if (!fontResponse.ok) return "";
+      const fontBuffer = await fontResponse.arrayBuffer();
+      const reader = new FileReader();
+      const dataUrl = await new Promise<string>((resolve, reject) => { reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Font read failed")); reader.onerror = () => reject(reader.error); reader.readAsDataURL(new Blob([fontBuffer], { type: "font/woff2" })); });
+      return `@font-face{font-family:'ZZZComparisonQuicksand';font-style:normal;font-weight:600;src:url('${dataUrl}') format('woff2');}`;
+    } catch { return ""; }
+  })();
+  return quicksandSvgFontPromise;
+}
+
+function hexToHsv(hex: string) {
+  const normalized = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "ffffff";
+  const r = parseInt(normalized.slice(0, 2), 16) / 255, g = parseInt(normalized.slice(2, 4), 16) / 255, b = parseInt(normalized.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  let h = 0;
+  if (delta) h = max === r ? 60 * (((g - b) / delta) % 6) : max === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+  return { h: (h + 360) % 360, s: max ? delta / max : 0, v: max };
+}
+function hsvToHex(h: number, s: number, v: number) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return `#${[r, g, b].map((n) => Math.round((n + m) * 255).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function DraggableColorPicker({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  const pickerId = useId();
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [hsv, setHsv] = useState(() => hexToHsv(value));
+  const [hexDraft, setHexDraft] = useState(value.toUpperCase());
+  const [dragMode, setDragMode] = useState<"sv" | "hue" | null>(null);
+  useEffect(() => { const closeOtherPickers = (event: Event) => { if ((event as CustomEvent<string>).detail !== pickerId) setOpen(false); }; window.addEventListener("zzz-color-picker-open", closeOtherPickers); return () => window.removeEventListener("zzz-color-picker-open", closeOtherPickers); }, [pickerId]);
+  useEffect(() => { const handleOutside = (event: PointerEvent) => { if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setOpen(false); }; document.addEventListener("pointerdown", handleOutside); return () => document.removeEventListener("pointerdown", handleOutside); }, []);
+  useEffect(() => { const next = hexToHsv(value); setHsv(next); setHexDraft(value.toUpperCase()); }, [value]);
+  const apply = (next: { h: number; s: number; v: number }) => { setHsv(next); const hex = hsvToHex(next.h, next.s, next.v); setHexDraft(hex.toUpperCase()); onChange(hex); };
+  const updateSV = (event: React.PointerEvent<HTMLDivElement>) => { const rect = event.currentTarget.getBoundingClientRect(); apply({ ...hsv, s: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), v: 1 - Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) }); };
+  const updateHue = (event: React.PointerEvent<HTMLDivElement>) => { const rect = event.currentTarget.getBoundingClientRect(); apply({ ...hsv, h: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * 360 }); };
+  return <div className="draggable-color-picker" ref={pickerRef}>
+    <button type="button" className="color-picker-trigger" aria-label={`Choose ${label} color`} aria-expanded={open} onClick={() => setOpen((v) => { if (!v) window.dispatchEvent(new CustomEvent("zzz-color-picker-open", { detail: pickerId })); return !v; })}><span style={{ backgroundColor: value }} /></button>
+    {open && <div className="color-picker-popover" role="dialog" aria-label={`${label} color picker`}>
+      <div className="color-picker-sv" style={{ backgroundColor: `hsl(${hsv.h} 100% 50%)` }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDragMode("sv"); updateSV(e); }} onPointerMove={(e) => { if (dragMode === "sv") updateSV(e); }} onPointerUp={() => setDragMode(null)} onPointerCancel={() => setDragMode(null)}><span className="color-picker-crosshair-v" style={{ left: `${hsv.s * 100}%` }} /><span className="color-picker-crosshair-h" style={{ top: `${(1 - hsv.v) * 100}%` }} /><span className="color-picker-knob" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%` }} /></div>
+      <div className="color-picker-hue" role="slider" aria-label={`${label} hue`} aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(hsv.h)} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDragMode("hue"); updateHue(e); }} onPointerMove={(e) => { if (dragMode === "hue") updateHue(e); }} onPointerUp={() => setDragMode(null)} onPointerCancel={() => setDragMode(null)}><span style={{ left: `${hsv.h / 360 * 100}%` }} /></div>
+      <div className="color-picker-hex-row"><span style={{ backgroundColor: value }} /><input aria-label={`${label} hex color`} value={hexDraft} onChange={(e) => { const next = e.target.value; setHexDraft(next); if (/^#[0-9a-f]{6}$/i.test(next)) { const parsed = hexToHsv(next); setHsv(parsed); onChange(next.toLowerCase()); } }} onBlur={() => setHexDraft(value.toUpperCase())} maxLength={7} /><button type="button" onClick={() => setOpen(false)}>Done</button></div>
+    </div>}
+  </div>;
+}
+
+function AppearanceColorPicker({ label, solidColor, gradientColors, gradient, gradientStyle, gradientAngle, gradientRadius, gradientX, gradientY, onSolidChange, onGradientChange, onGradientColorsChange, onGradientStyleChange, onGradientAngleChange, onGradientRadiusChange, onGradientPositionChange }: {
+  label: string; solidColor: string; gradientColors: string[]; gradient: boolean; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number;
+  onSolidChange: (value: string) => void; onGradientChange: (value: boolean) => void;
+  onGradientColorsChange: (value: string[]) => void; onGradientStyleChange: (value: GradientStyle) => void; onGradientAngleChange: (value: number) => void; onGradientRadiusChange: (value: number) => void; onGradientPositionChange: (axis: "x" | "y", value: number) => void;
+}) {
+  const pickerAnchorRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"solid" | "gradient">(gradient ? "gradient" : "solid");
+  const [draggedStopIndex, setDraggedStopIndex] = useState<number | null>(null);
+  const [dragOverStopIndex, setDragOverStopIndex] = useState<number | null>(null);
+  useEffect(() => { const handleOutside = (event: PointerEvent) => { if (pickerAnchorRef.current && !pickerAnchorRef.current.contains(event.target as Node)) setOpen(false); }; document.addEventListener("pointerdown", handleOutside); return () => document.removeEventListener("pointerdown", handleOutside); }, []);
+  const safeColors = gradientColors.length > 1 ? gradientColors : [solidColor, "#14251a"];
+  const updateColor = (index: number, value: string) => onGradientColorsChange(safeColors.map((color, colorIndex) => colorIndex === index ? value : color));
+  return <div className="appearance-color-control"><span>{label}</span><div className="background-picker-anchor" ref={pickerAnchorRef}>
+    <button type="button" className="background-picker-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((previous) => !previous)}><span className="background-picker-swatch" style={{ background: gradient ? appearanceGradient(safeColors, gradientStyle, gradientAngle, gradientRadius, gradientX, gradientY) : solidColor }} />{gradient ? "Gradient" : "Solid color"}<strong>EDIT</strong></button>
+    {open && <section className="background-picker-popup" role="dialog" aria-label={`${label.toLowerCase()} color settings`}>
+      <div className="background-picker-popup-heading"><strong>{label === "BACKGROUND" ? "Background" : "Sidebar"}</strong><button type="button" aria-label="Close color settings" onClick={() => setOpen(false)}>×</button></div>
+      <div className="background-picker-tabs"><button type="button" className={mode === "solid" ? "selected" : ""} onClick={() => { setMode("solid"); onGradientChange(false); }}>Solid color</button><button type="button" className={mode === "gradient" ? "selected" : ""} onClick={() => { setMode("gradient"); onGradientChange(true); }}>Gradient</button></div>
+      {mode === "solid" ? <div className="background-popup-solid"><DraggableColorPicker value={solidColor} onChange={onSolidChange} label={label} /><span>Solid color</span><code>{solidColor.toUpperCase()}</code></div> : <>
+        <strong className="background-popup-section-title">Gradient colors</strong>
+        <div className="background-gradient-stops">{safeColors.map((color, index) => <div className={`background-gradient-stop ${draggedStopIndex === index ? "dragging" : ""} ${dragOverStopIndex === index ? "drop-target" : ""}`} key={index} onDragEnter={() => setDragOverStopIndex(index)} onDragOver={(event) => { event.preventDefault(); setDragOverStopIndex(index); }} onDrop={(event) => { event.preventDefault(); const sourceIndex = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(sourceIndex) && sourceIndex !== index) { const colors = [...safeColors]; const [movedColor] = colors.splice(sourceIndex, 1); colors.splice(index, 0, movedColor); onGradientColorsChange(colors); } setDraggedStopIndex(null); setDragOverStopIndex(null); }}><button type="button" className="background-stop-drag" draggable aria-label={`Drag gradient color ${index + 1} to reorder`} title="Drag to reorder" onDragStart={(event) => { setDraggedStopIndex(index); setDragOverStopIndex(null); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }} onDragEnd={() => { setDraggedStopIndex(null); setDragOverStopIndex(null); }}>⠿</button><DraggableColorPicker value={color} onChange={(value) => updateColor(index, value)} label={`gradient color ${index + 1}`} />{safeColors.length > 2 && <button type="button" className="background-stop-remove" aria-label={`Remove gradient color ${index + 1}`} onClick={() => onGradientColorsChange(safeColors.filter((_, colorIndex) => colorIndex !== index))}>×</button>}</div>)}{safeColors.length < 4 && <button type="button" className="background-gradient-add" aria-label="Add gradient color" onClick={() => onGradientColorsChange([...safeColors, safeColors[safeColors.length - 1] ?? "#ffffff"])}>+</button>}</div>
+        <strong className="background-popup-section-title">Style</strong>
+        <div className="background-gradient-styles">{gradientStyles.map((style) => <button type="button" key={style.id} title={style.label} aria-label={style.label} aria-pressed={gradientStyle === style.id} className={gradientStyle === style.id ? "selected" : ""} onClick={() => { onGradientStyleChange(style.id); onGradientChange(true); }}><span style={{ background: appearanceGradient(safeColors, style.id, gradientAngle, gradientRadius, gradientX, gradientY) }} />{style.label}</button>)}</div>
+        {gradientStyle === "linear" && <label className="gradient-angle-control"><span>Angle</span><input type="range" min="0" max="360" value={gradientAngle} onChange={(event) => onGradientAngleChange(Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient angle`} type="number" min="0" max="360" value={gradientAngle} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientAngleChange(Math.max(0, Math.min(360, value))); }} />°</span></label>}
+        {gradientStyle === "circle" && <><label className="gradient-angle-control"><span>Circle size</span><input type="range" min="10" max="200" value={gradientRadius} onChange={(event) => onGradientRadiusChange(Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient circle size`} type="number" min="10" max="200" value={gradientRadius} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientRadiusChange(Math.max(10, Math.min(200, value))); }} />%</span></label>{(["x", "y"] as const).map((axis) => { const position = axis === "x" ? gradientX : gradientY; return <label className="gradient-angle-control" key={axis}><span>{axis === "x" ? "Circle position X" : "Circle position Y"}</span><input type="range" min="0" max="100" value={position} onChange={(event) => onGradientPositionChange(axis, Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient circle ${axis === "x" ? "horizontal" : "vertical"} position`} type="number" min="0" max="100" value={position} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientPositionChange(axis, Math.max(0, Math.min(100, value))); }} />%</span></label>; })}</>}
+      </>}
+    </section>}
+  </div></div>;
+}
+
+function ThemeColorPicker({ label, color, settings, onColorChange, onSettingsChange }: { label: string; color: string; settings: GradientControlSettings; onColorChange: (value: string) => void; onSettingsChange: (patch: Partial<GradientControlSettings>) => void }) {
+  return <AppearanceColorPicker label={label} solidColor={color} gradientColors={settings.colors} gradient={settings.enabled} gradientStyle={settings.style} gradientAngle={settings.angle} gradientRadius={settings.radius} gradientX={settings.x} gradientY={settings.y} onSolidChange={(value) => { onColorChange(value); onSettingsChange({ colors: [value, ...settings.colors.slice(1)] }); }} onGradientChange={(enabled) => onSettingsChange({ enabled })} onGradientColorsChange={(colors) => onSettingsChange({ colors })} onGradientStyleChange={(style) => onSettingsChange({ style, enabled: true })} onGradientAngleChange={(angle) => onSettingsChange({ angle, enabled: true })} onGradientRadiusChange={(radius) => onSettingsChange({ radius, enabled: true })} onGradientPositionChange={(axis, value) => onSettingsChange({ [axis]: value, enabled: true })} />;
+}
+
+function NumberStepper({ value, onChange, step, min, max, disabled, readOnly, ...inputProps }: InputHTMLAttributes<HTMLInputElement>) {
+  const adjust = (direction: -1 | 1) => {
+    if (!onChange || disabled || readOnly) return;
+    const increment = step && step !== "any" ? Number(step) : 1;
+    const current = Number(value);
+    const next = Math.min(max === undefined ? Infinity : Number(max), Math.max(min === undefined ? -Infinity : Number(min), (Number.isFinite(current) ? current : Number(min) || 0) + direction * increment));
+    onChange({ target: { value: String(Number(next.toFixed(6))) } } as ChangeEvent<HTMLInputElement>);
+  };
+  return <div className="number-stepper"><input {...inputProps} type="number" value={value} step={step} min={min} max={max} disabled={disabled} readOnly={readOnly} onChange={onChange} /><div className="number-stepper-buttons"><button type="button" className="disc-roll-button" aria-label="Decrease value" title="Decrease value" disabled={disabled || readOnly} onClick={() => adjust(-1)}>↓</button><button type="button" className="disc-roll-button" aria-label="Increase value" title="Increase value" disabled={disabled || readOnly} onClick={() => adjust(1)}>↑</button></div></div>;
+}
+
+function readCatalogIcon(file: File, onRead: (dataUrl: string) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result !== "string") return;
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 320 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      onRead(canvas.toDataURL("image/webp", 0.82));
+    };
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+
+type RotationStep = { id: number; ability: string; multiplier: string; hits: string; maimMultiplier: string; maimInstances: string; skillLevel?: string; anomalyProc?: boolean; anomalyType?: string; apMultiplier?: string; polaritySkillLevel?: string; originalDisorderShare?: string; sourceAnomalyAp?: string; sourceAnomalyElement?: string; sunnasCatGaze?: "Attack" | "Anomaly"; isMaimAction?: boolean; isEmberburst?: boolean; embermark?: string; isAftershock?: boolean; aftershockProvider?: string; fangedMetalActive?: boolean; cissiaVenomGain?: string; cissiaExtraEnergy?: string; kitStackGain?: string; kitStackSpend?: string; inStun?: boolean; inEtherVeil?: boolean };
+const anomalyProcTypes = [
+  { name: "Assault", multiplier: 713 },
+  { name: "Shatter", multiplier: 500 },
+  { name: "Burn", multiplier: 250 },
+  { name: "Shock", multiplier: 375 },
+  { name: "Corruption", multiplier: 312.5 },
+  { name: "Vortex", multiplier: 750 },
+  { name: "Frostbite", multiplier: 700 },
+  { name: "Disorder", multiplier: 525 },
+  { name: "Polarized Assault", multiplier: 713 },
+  { name: "Polarity Disorder", multiplier: 100 },
+  { name: "Abloom", multiplier: 0 },
+];
+const abloomApRates: Record<string, number> = { Physical: 0.00075, Ice: 0.00108, Fire: 0.008, Electric: 0.0032, Ether: 0.00615 };
+function defaultAnomalyType(element: string) {
+  return ({ Physical: "Assault", Fire: "Burn", Electric: "Shock", Ether: "Corruption", Ice: "Shatter", Wind: "Vortex" } as Record<string, string>)[element] ?? "Assault";
+}
+function anomalyProcMultiplier(type: string) { return anomalyProcTypes.find((item) => item.name === type)?.multiplier ?? 713; }
+function defaultAbloomElement() { return "Physical"; }
+function configureAnomalyProcStep(step: RotationStep, type: string, element: string, agentName: string, mindscape: string): RotationStep {
+  return {
+    ...step,
+    ability: "Anomaly Proc",
+    anomalyProc: true,
+    anomalyType: type,
+    multiplier: type === "Polarity Disorder" ? (step.anomalyType === type ? step.multiplier : "100") : type === "Abloom" ? (step.anomalyType === type ? step.multiplier : "713") : String(anomalyProcMultiplier(type)),
+    apMultiplier: type === "Polarity Disorder" ? step.apMultiplier ?? String(725 + 225 * Number(step.polaritySkillLevel ?? 12)) : step.apMultiplier,
+    polaritySkillLevel: type === "Polarity Disorder" ? step.polaritySkillLevel ?? "12" : step.polaritySkillLevel,
+    originalDisorderShare: type === "Polarity Disorder" ? step.originalDisorderShare ?? (agentName === "Yanagi" ? (Number(mindscape.replace("M", "")) >= 6 ? "80" : Number(mindscape.replace("M", "")) >= 2 ? "50" : "15") : "15") : step.originalDisorderShare,
+    sourceAnomalyAp: type === "Abloom" ? step.sourceAnomalyAp ?? "" : step.sourceAnomalyAp,
+    sourceAnomalyElement: type === "Abloom" ? step.sourceAnomalyElement ?? defaultAbloomElement() : step.sourceAnomalyElement,
+    maimMultiplier: "0",
+    maimInstances: "0",
+  };
+}
+type SavedRotation = { id: string; name: string; agent: string; steps: RotationStep[]; buildId?: string; mindscape?: string; durationSeconds?: string };
+
+type AgentMove = { name: string; multiplier: number; maimMultiplier: number };
+type AgentMoveCatalogEntry = { name: string; source: string; skillLevel: number; moves: AgentMove[] };
+const agentMoveCatalog = agentMovesData as Record<string, AgentMoveCatalogEntry>;
+const wEnginePassiveDescriptions = wEnginePassives as Record<string, string>;
+const hasConditionalEnginePassive = (description: string) => /\b(when|whenever|while|upon|after|if|once|for every)\b/i.test(description);
+type ParsedEnginePassiveEffect = { stat: string; value: number; conditional: boolean };
+function parseEnginePassiveEffects(description: string, refinement: string): ParsedEnginePassiveEffect[] {
+  const rankIndex = Number(normalizeEngineRefinement(refinement).slice(1)) - 1;
+  const statPattern = "ATK|DEF|HP|CRIT Rate|CRIT DMG|Anomaly Proficiency|Anomaly Mastery|Impact|Physical DMG|Ice DMG|Fire DMG|Electric DMG|Ether DMG|Wind DMG|DMG dealt|DMG";
+  const patterns = [
+    new RegExp(`(?:increases?\\s+(?:(?:the equipper|their|all squad members|the whole squad)(?:'s)?\\s+)?(${statPattern})|(${statPattern}))\\s+(?:is\\s+)?increased\\s+by\\s+(\\d+(?:\\.\\d+)?(?:\\/\\d+(?:\\.\\d+)?)*)\\s*(%)?`, "gi"),
+    new RegExp(`increases?\\s+(?:(?:the equipper|their|all squad members|the whole squad)(?:'s)?\\s+)?(${statPattern})\\s+by\\s+(\\d+(?:\\.\\d+)?(?:\\/\\d+(?:\\.\\d+)?)*)\\s*(%)?`, "gi"),
+    new RegExp(`(${statPattern})\\s+(?:dealt\\s+)?increases\\s+by\\s+(\\d+(?:\\.\\d+)?(?:\\/\\d+(?:\\.\\d+)?)*)\\s*(%)?`, "gi"),
+  ];
+  const effects: ParsedEnginePassiveEffect[] = [];
+  const seen = new Set<string>();
+  for (const [patternIndex, pattern] of patterns.entries()) {
+    for (const match of description.matchAll(pattern)) {
+      const rawStat = (match[1] || match[2] || "").trim();
+      const values = (patternIndex === 0 ? match[3] : match[2])?.split("/").map(Number) ?? [];
+      const value = values[Math.min(rankIndex, values.length - 1)];
+      if (!rawStat || !Number.isFinite(value)) continue;
+      const statKey = rawStat.toLowerCase();
+      const stat = statKey === "atk" ? "ATK%" : statKey === "def" ? "DEF%" : statKey === "hp" ? "HP%" : statKey === "crit rate" ? "Crit Rate" : statKey === "crit dmg" ? "Crit DMG" : statKey === "dmg" || statKey === "dmg dealt" ? "DMG%" : rawStat;
+      const sentenceStart = Math.max(description.lastIndexOf(".", match.index), description.lastIndexOf(";", match.index)) + 1;
+      const sentence = description.slice(sentenceStart, match.index);
+      const conditional = /\b(when|whenever|while|upon|after|if|once|for every|at \d+ stacks?)\b/i.test(sentence);
+      const uniqueKey = `${stat}:${value}:${conditional}`;
+      if (!seen.has(uniqueKey)) effects.push({ stat, value, conditional });
+      seen.add(uniqueKey);
+    }
+  }
+  return effects;
+}
+const agentMoveCatalogByName = new Map(Object.values(agentMoveCatalog).map((entry) => [entry.name, entry]));
+const emptyAgentSelection: Agent = { ...agents[0], id: "", name: "Choose an Agent", element: "", faction: "", specialty: "Attack", group: "DPS", specialtyStats: undefined, baseStats: { hp: 0, atk: 0, def: 0, impact: 0, critRate: 0, critDamage: 0, anomalyProficiency: 0, anomalyMastery: 0 }, portrait: "", corePassive: "", mindscapes: ["M0", "M1", "M2", "M3", "M4", "M5", "M6"] };
+const gachabaseSkillSections = ["Basic Attack", "Dodge Counter", "Dash Attack", "Quick Assist", "Assist Follow-Up", "Special Attack", "EX Special Attack", "Chain Attack", "Ultimate"];
+const aftershockMoveByAgent: Record<string, string> = {
+  "Anby: Soldier 0": "Chain Attack: Leaping Thunderstrike",
+  Trigger: "Basic Attack: Harmonizing Shot",
+  Pulchra: "Special Attack: Rending Claw - Nightmare Shadow",
+  Lucia: "EX Special Attack: Symphony of the Reaper - Daybreak",
+  "Orphie & Magus": "EX Special Attack: Fiery Eruption",
+  "Ju Fufu": "Chain Attack: Suppressing Tiger Cauldron",
+  Yuzuha: "Basic Attack: Hard Candy Shot",
+  Robin: "Assist Follow-Up: Perfect Rhythm",
+};
+const aftershockAgentNames = new Set(Object.keys(aftershockMoveByAgent));
+const voidHunterAgentNames = new Set(["Miyabi", "Remielle", "Ye Shunguang", "Sunbringer"]);
+const grandmasterAgentNames = new Set(["Yixuan"]);
+const factionTagColors: Record<string, string> = {
+  "Angels of Delusion": "#e6a8ff",
+  "Belobog Heavy Industries": "#b6c7e8",
+  "Cunning Hares": "#f3c66b",
+  "Covenant of Dayat": "#a9d5d8",
+  "Hollow Special Operations Section 6": "#83c8ff",
+  Krampus: "#e2a6c8",
+  Mockingbird: "#c7a7ed",
+  "New Eridu Public Security": "#86d7bb",
+  "Obol Squad": "#f09783",
+  Phaethon: "#a8d4ef",
+  Roscaelifer: "#9fe4c2",
+  "Sons of Calydon": "#f0a46e",
+  "Spook Shack": "#b5a4ed",
+  "Stars of Lyra": "#f0d889",
+  "Unknown Realm": "#a7b3c4",
+  "Victoria Housekeeping Co.": "#b8d9e8",
+  "Yunkui Summit": "#e99b9b",
+  Unknown: "#83918a",
+};
+const factionDisplayName = (faction: string) => faction === "Roscaelifer" ? "Rosacelfier" : faction === "New Eridu Public Security" ? "Pubsec" : faction === "Krampus Compliance Authority" ? "Krampus" : faction;
+const aftershockMultiplierOverrides: Record<string, string> = { Lucia: "1100" };
+function rotationAbilityOptions(agentName: string, includeSunnaCatGaze = false, includeEmberburst = false, includeAftershock = false) { const moves = agentMoveCatalogByName.get(agentName)?.moves.map((move) => move.name) ?? gachabaseSkillSections; return [...moves, ...(agentName === "Cissia" ? ["Venom Count"] : []), ...(includeSunnaCatGaze ? ["Cat’s Gaze"] : []), ...(includeEmberburst ? ["Emberburst"] : []), ...(includeAftershock ? ["Aftershock"] : [])]; }
+function level12AbilityDamage(agentName: string, ability: string) {
+  const move = agentMoveCatalogByName.get(agentName)?.moves.find((entry) => entry.name === ability);
+  return move ? { multiplier: String(move.multiplier), maimMultiplier: String(move.maimMultiplier) } : undefined;
+}
+function aftershockMultiplierFor(agentName: string) { const override = aftershockMultiplierOverrides[agentName]; if (override) return override; const moveName = aftershockMoveByAgent[agentName]; return moveName ? level12AbilityDamage(agentName, moveName)?.multiplier ?? "0" : "0"; }
+function skillLevelCap(mindscape: string) { const level = Number(mindscape.replace("M", "")) || 0; return 12 + (level >= 3 ? 2 : 0) + (level >= 5 ? 2 : 0); }
+const multiplierGrowthPerLevel = 0.046;
+function scaleMoveMultiplier(value: string, fromLevel: number, toLevel: number) {
+  const multiplier = Number(value);
+  if (!Number.isFinite(multiplier)) return value;
+  return (multiplier * (1 + multiplierGrowthPerLevel * (toLevel - fromLevel))).toFixed(1);
+}
+function newRotationStep(ability: string, agentName = "", maxLevel = 12): RotationStep { const level12 = level12AbilityDamage(agentName, ability); return { id: Date.now() + Math.random(), ability, multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, maxLevel), hits: "1", maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, maxLevel), maimInstances: Number(level12?.maimMultiplier) > 0 ? "1" : "0", skillLevel: String(maxLevel) }; }
+
+type AdditionalAbilityRule = {
+  requirement: string;
+  specialties?: AgentClass[];
+  sameFaction?: boolean;
+  sameElement?: boolean;
+  anyTeammate?: boolean;
+  alwaysActive?: boolean;
+  triggers?: CustomAbilityTrigger[];
+  source: string;
+};
+const customAbilityTriggerLabel = (trigger: CustomAbilityTrigger) => trigger.condition === "specialty"
+  ? `Another ${trigger.specialty ?? "selected specialty"} agent`
+  : trigger.condition === "sameFaction" ? "Another agent shares this faction"
+    : trigger.condition === "sameElement" ? "Another agent shares this element"
+      : trigger.condition === "always" ? "Always active"
+        : "Another agent is on the team";
+const newCustomAbilityBuff = (): CustomAbilityBuff => ({ id: `${Date.now()}-${Math.random()}`, name: "", stat: "ATK%", value: "" });
+
+type TeamBuffSetting = { enabled: boolean; stat: string; value: string };
+type TeamBuffToggleState = Record<string, TeamBuffSetting>;
+type TeamBuffPreset = { label: string; stat: string; value: string; refinementValues?: [number, number, number, number, number]; source: string; mindscape?: number; selfOnly?: boolean; appliesWhileUnstunned?: boolean; requiresEtherVeil?: boolean; requiresEtherVeilFrom?: string; dynamicValue?: boolean; conditionMet?: boolean };
+type DriveSetGroup = { name: string; pieces: number };
+type TeamShowcaseLoadout = { agent: string; engine: string; refinement?: string; driveSetGroups: DriveSetGroup[]; buildId?: string };
+type SavedCharacterBuild = { id: string; name: string; sourceLabel?: string; agent: string; engine: string; engineRefinement?: string; engineEffectEnabled?: boolean; driveSets: string[]; stats: Record<string, string>; damage: number; mindscape: string; discSetAssignmentMode: "Preset" | "Manual"; manualDiscSelections: string[]; discSetMode: "4+2" | "2+2+2"; discSetChoices: string[]; discMainStats: Array<{ stat: string; value: string }>; discSubstats: Array<Array<{ stat: string; rolls: number }>>; manualStatDrafts: Record<string, string>; buffs: Record<string, string> };
+type SavedTeamPreset = { id: string; name: string; team: string[]; groups: Array<"DPS" | "Support">; specialties: Array<AgentClass | "All">; mindscapes: string[]; engineSelections: string[]; engineRefinements: string[]; buildSelections: string[] };
+type FavoriteEntry = { type: "agent" | "wengine" | "disc" | "rotation"; id: string; label: string };
+const isEnkaImportedBuild = (build: SavedCharacterBuild) => Boolean(build.sourceLabel) || build.name.startsWith("Enka ") || build.name.includes(" Enka:");
+const getImportedBuildAccountLabel = (build: SavedCharacterBuild) => {
+  const source = build.sourceLabel ?? build.name;
+  const match = source.match(/^(.*?)\s*(?:\|\s*)?Enka:\s*(\d{9,10})/i);
+  if (match) return `${match[1].trim()} | ${match[2]}`;
+  const legacyMatch = source.match(/Enka\s+(\d{9,10})/i);
+  return legacyMatch ? `UID ${legacyMatch[1]} | ${legacyMatch[1]}` : "Unknown account | Unknown UID";
+};
+const wEngineTeamPassives: Record<string, TeamBuffPreset[]> = {
+  "Elegant Vanity": [{ label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "20", refinementValues: [20, 25, 30, 35, 40], source: "https://www.zzz-build.com/w-engines/elegant-vanity" }],
+  "Bashful Demon": [{ label: "Passive: Squad ATK (4 stacks)", stat: "ATK%", value: "8", refinementValues: [8, 10, 12, 14, 16], source: "https://www.zzz-build.com/w-engines/bashful-demon" }],
+  "Kaboom the Cannon": [{ label: "Passive: Squad ATK (4 stacks)", stat: "ATK%", value: "10", refinementValues: [10, 12.52, 15, 17.52, 20], source: "https://www.zzz-build.com/w-engines/kaboom-the-cannon" }],
+  "The Vault": [{ label: "Passive: Squad DMG vs target", stat: "DMG Taken%", value: "15", refinementValues: [15, 18.75, 22.5, 26.25, 30], source: "https://www.zzz-build.com/w-engines/the-vault" }],
+  "Roaring Fur-Nace": [{ label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "20", refinementValues: [20, 25, 30, 35, 40], source: "https://www.zzz-build.com/w-engines/roaring-furnace" }],
+  "Neon Fantasies": [{ label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "30", refinementValues: [30, 37.5, 45, 52.5, 60], source: "https://www.zzz-build.com/w-engines/neon-fantasies" }],
+  Thoughtbop: [
+    { label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "25", refinementValues: [25, 31.26, 37.5, 43.76, 50], source: "https://www.zzz-build.com/w-engines/thoughtbop" },
+    { label: "Passive: Squad ATK (2 stacks)", stat: "ATK%", value: "20", refinementValues: [20, 25, 30, 35, 40], source: "https://www.zzz-build.com/w-engines/thoughtbop" },
+  ],
+  "Chief Sidekick": [{ label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "25", refinementValues: [25, 28.8, 32.6, 36.2, 40], source: "https://www.zzz-build.com/w-engines/chief-sidekick" }],
+  "Iridescent Starsong": [
+    { label: "Passive: Squad Laceration DMG", stat: "Laceration DMG", value: "15", refinementValues: [15, 17.3, 19.5, 21.8, 24], source: "https://www.zzz-build.com/w-engines/iridescent-starsong" },
+    { label: "Passive: Squad DMG (2 stacks)", stat: "DMG%", value: "17", refinementValues: [17, 19.6, 22, 24.6, 27.2], source: "https://www.zzz-build.com/w-engines/iridescent-starsong" },
+  ],
+};
+const normalizeEngineRefinement = (value?: string) => {
+  const match = value?.match(/^[RW]([1-5])$/i);
+  return match ? `W${match[1]}` : "W1";
+};
+const refinementIndex = (value?: string) => Number(normalizeEngineRefinement(value).slice(1)) - 1;
+const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
+  "Astra Yao": [
+    { label: "Squad DMG +20%", stat: "DMG%", value: "20", source: "https://zzz.gachabase.net/agents/1311/astra-yao/release?branch=release&lang=en" },
+    { label: "Squad CRIT DMG +25%", stat: "Crit DMG", value: "25", source: "https://zzz.gachabase.net/agents/1311/astra-yao/release?branch=release&lang=en" },
+    { label: "Active agent ATK +1,200", stat: "ATK", value: "1200", source: "https://zzz.gachabase.net/agents/1311/astra-yao/release?branch=release&lang=en" },
+  ],
+  Caesar: [
+    { label: "Shield bearer ATK +1,000", stat: "ATK", value: "1000", source: "https://zzz.gachabase.net/agents/1071/caesar/release?lang=en-us" },
+    { label: "Additional Ability: enemy takes +25% DMG", stat: "DMG Taken%", value: "25", source: "https://zzz.gachabase.net/agents/1071/caesar/release?lang=en-us" },
+  ],
+  Ben: [
+    { label: "Additional Ability: Shielded agent CRIT Rate +16%", stat: "Crit Rate", value: "16", source: "https://zzz.gachabase.net/agents/1121/ben/release?branch=release&lang=en" },
+  ],
+  Koleda: [
+    { label: "Furnace Fire consumed: Squad DMG +35%", stat: "DMG%", value: "35", source: "https://zzz.gachabase.net/agents/1101/koleda/release?branch=release&lang=en" },
+    { label: "Additional Ability: +35% Chain Attack DMG vs stunned target", stat: "Stunned Chain Attack DMG%", value: "35", source: "https://zzz.gachabase.net/agents/1101/koleda/release?branch=release&lang=en" },
+  ],
+  Lucy: [
+    { label: "Squad ATK +600 (maximum)", stat: "ATK", value: "600", source: "https://zzz.gachabase.net/agents/1151/lucy/release?branch=release&lang=en" },
+  ],
+  Nicole: [
+    { label: "Core Passive: Target DEF −40%", stat: "Target DEF Reduction%", value: "40", source: "https://zzz.gachabase.net/agents/1031/nicole/release/1.6.0/7036823?lang=en-cn" },
+    { label: "Additional Ability: Ether DMG +25%", stat: "Ether DMG", value: "25", source: "https://zzz.gachabase.net/agents/1031/nicole/release/1.6.0/7036823?lang=en-cn" },
+  ],
+  Lighter: [
+    { label: "Fire RES −15%", stat: "Fire RES Reduction%", value: "15", source: "https://zzz.gachabase.net/agents/1161/lighter/release" },
+    { label: "Ice RES −15%", stat: "Ice RES Reduction%", value: "15", source: "https://zzz.gachabase.net/agents/1161/lighter/release" },
+    { label: "Elation: Fire DMG +25% (20 stacks)", stat: "Fire DMG", value: "25", source: "https://zzz.gachabase.net/agents/1161/lighter/release" },
+    { label: "Elation: Ice DMG +25% (20 stacks)", stat: "Ice DMG", value: "25", source: "https://zzz.gachabase.net/agents/1161/lighter/release" },
+    { label: "M2 Red Scarf: Target Stun DMG Multiplier +25%", stat: "Stun DMG Multiplier%", value: "25", source: "https://www.prydwen.gg/zenless/characters/lighter", mindscape: 2 },
+  ],
+  Lucia: [
+    { label: "Additional Ability: CRIT DMG +30%", stat: "Crit DMG", value: "30", source: "https://zzz.gachabase.net/agents/1451/lucia/release/2.3.0/10706805?lang=en" },
+    { label: "Dreamer's Nursery Rhyme: Squad DMG +20%", stat: "DMG%", value: "20", source: "https://zzz.gachabase.net/agents/1451/lucia/release/3.4.0/20966653?lang=en" },
+  ],
+  Ellen: [
+    { label: "M1 Flash Freeze: CRIT Rate +12% (6 stacks)", stat: "Crit Rate", value: "12", source: "https://zzz.gachabase.net/agents/1191/ellen/release?lang=en", mindscape: 1, selfOnly: true },
+  ],
+  "Jane Doe": [
+    { label: "M6 Passion State: CRIT Rate +20%", stat: "Crit Rate", value: "20", source: "https://zzz.gachabase.net/agents/1261/jane/release/1.1.0/4073383?lang=en", mindscape: 6, selfOnly: true },
+    { label: "M6 Passion State: CRIT DMG +40%", stat: "Crit DMG", value: "40", source: "https://zzz.gachabase.net/agents/1261/jane/release/1.1.0/4073383?lang=en", mindscape: 6, selfOnly: true },
+  ],
+  Lycaon: [
+    { label: "Additional Ability: Stun DMG Multiplier +35%", stat: "Stun DMG Multiplier%", value: "35", source: "https://zzz.gachabase.net/agents/1141/lycaon/creator/2.6.12/13707906?branch=release&lang=en" },
+    { label: "Core Passive: Ice RES −25%", stat: "Ice RES Reduction%", value: "25", source: "https://zzz.gachabase.net/agents/1141/lycaon/creator/2.6.12/13707906?branch=release&lang=en" },
+    { label: "Core Passive: Other Attribute DMG taken +30%", stat: "Other Attribute DMG Taken%", value: "30", source: "https://zzz.gachabase.net/agents/1141/lycaon/creator/2.6.12/13707906?branch=release&lang=en" },
+  ],
+  Roxy: [
+    { label: "M2 Clocking Out Myth: Target Stun DMG Multiplier +30%", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1621/roxy/release/3.2.0/18761130?lang=en", mindscape: 2 },
+  ],
+  Qingyi: [
+    { label: "Core Passive: Stun DMG Multiplier +80% (20 stacks)", stat: "Stun DMG Multiplier%", value: "80", source: "https://zzz.gachabase.net/agents/1251/qingyi/release?lang=en-US" },
+    { label: "M2: Core Passive Stun Multiplier +28% (20 stacks)", stat: "Stun DMG Multiplier%", value: "28", source: "https://zzz.gachabase.net/agents/1251/qingyi/release?lang=en-US", mindscape: 2 },
+  ],
+  Norma: [
+    { label: "Additional Ability: Stun DMG Multiplier +30% (10 stacks)", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1571/norma/release/3.0.0?lang=en" },
+    { label: "M2: Stun DMG Multiplier +30% more (10 stacks)", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1571/norma/release/3.0.0?lang=en", mindscape: 2 },
+  ],
+  "Ju Fufu": [
+    { label: "Chain Attack: Stun DMG Multiplier +35% (30s)", stat: "Stun DMG Multiplier%", value: "35", source: "https://zzz.gachabase.net/agents/1391/ju-fufu/release/3.4.0/20966653?lang=en" },
+  ],
+  Rina: [
+    { label: "Squad PEN Ratio +15.6% (base build estimate)", stat: "PEN Ratio", value: "15.6", source: "https://zzz.gachabase.net/agents/1211/rina/release/3.2.0/18404427?lang=en" },
+    { label: "Additional Ability: Electric DMG +10%", stat: "Electric DMG", value: "10", source: "https://zzz.gachabase.net/agents/1211/rina/release/3.2.0/18404427?lang=en" },
+  ],
+  "Nangong Yu": [
+    { label: "Squad ATK +50", stat: "ATK", value: "50", source: "https://zzz.gachabase.net/agents/1511/nangong-yu/release?branch=release&lang=en" },
+  ],
+  Dialyn: [
+    { label: "Additional Ability: Squad DMG +40%", stat: "DMG%", value: "40", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en" },
+    { label: "Core Passive: Stun DMG Multiplier +30%", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en" },
+  ],
+  Soukaku: [
+    { label: "Quick Assist ATK +1,000 (maximum)", stat: "ATK", value: "1000", source: "https://zzz.gachabase.net/agents/1131/soukaku/release/3.4.0/20966653?lang=en" },
+    { label: "Additional Ability: Ice DMG +20%", stat: "Ice DMG", value: "20", source: "https://zzz.gachabase.net/agents/1131/soukaku/release/3.4.0/20966653?lang=en" },
+  ],
+  Zhao: [
+    { label: "Squad ATK +1,000", stat: "ATK", value: "1000", source: "https://zzz.gachabase.net/agents/1341/zhao/release?lang=en" },
+    { label: "Additional Ability: Squad DMG +10% base", stat: "DMG%", value: "10", source: "https://zzz.gachabase.net/agents/1341/zhao/release?lang=en" },
+  ],
+  Sunna: [
+    { label: "Squad ATK +1,050 (maximum)", stat: "ATK", value: "1050", source: "https://zzz.gachabase.net/agents/1491/sunna/release?branch=release&lang=en" },
+    { label: "Additional Ability: Stun DMG Multiplier +30% (Ether Veil)", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1491/sunna/release?branch=release&lang=en", requiresEtherVeil: true, requiresEtherVeilFrom: "Sunna" },
+    { label: "M2: Squad ATK +10% during Ether Veil", stat: "ATK%", value: "10", source: "https://zzz.gachabase.net/agents/1491/sunna/release?branch=release&lang=en", mindscape: 2, requiresEtherVeil: true, requiresEtherVeilFrom: "Sunna" },
+    { label: "M4: Squad DMG +18% after Ultimate", stat: "DMG%", value: "18", source: "https://zzz.gachabase.net/agents/1491/sunna/release?branch=release&lang=en", mindscape: 4 },
+  ],
+  Cissia: [
+    { label: "Additional Ability: Squad CRIT DMG +40%", stat: "Crit DMG", value: "40", source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18404427?lang=en-us" },
+  ],
+  Seth: [
+    { label: "Shielded agent Anomaly Proficiency +100", stat: "Anomaly Proficiency", value: "100", source: "https://zzz.gachabase.net/agents/1271/seth/release/2.7.0/14634631" },
+  ],
+  Trigger: [
+    { label: "Core Passive: Stun DMG Multiplier +35% (works while unstunned)", stat: "Stun DMG Multiplier%", value: "35", source: "https://zzz.gachabase.net/agents/1361/trigger/release?lang=eng", appliesWhileUnstunned: true },
+    { label: "M1 Sharpened Senses: Stun DMG Multiplier +20% (works while unstunned)", stat: "Stun DMG Multiplier%", value: "20", source: "https://www.prydwen.gg/zenless/characters/trigger", mindscape: 1, appliesWhileUnstunned: true },
+  ],
+  Robin: [
+    { label: "Guardian Aria: Squad DMG +20%", stat: "DMG%", value: "20", source: "https://zzz.gachabase.net/agents/1661/robin/release?lang=en" },
+    { label: "Additional Ability: Stun agent ATK +800", stat: "ATK", value: "800", source: "https://zzz.gachabase.net/agents/1661/robin/release?lang=en" },
+  ],
+  Yuzuha: [
+    { label: "Squad ATK +1,200 (maximum)", stat: "ATK", value: "1200", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us" },
+    { label: "Tanuki Wish: Squad DMG +15%", stat: "DMG%", value: "15", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us" },
+  ],
+  "Pan Yinhu": [
+    { label: "Quick Assist: Sheer Force +540 (maximum)", stat: "Sheer Force", value: "540", source: "https://zzz.gachabase.net/agents/1421/pan-yinhu/release?lang=zh" },
+    { label: "Additional Ability: Target takes +20% DMG", stat: "DMG Taken%", value: "20", source: "https://zzz.gachabase.net/agents/1421/pan-yinhu/release?lang=zh" },
+  ],
+};
+
+const additionalAbilityRules: Record<string, AdditionalAbilityRule> = {
+  Alice: { requirement: "Another Anomaly or Support agent", specialties: ["Anomaly", "Support"], source: "https://zzz.gachabase.net/agents/1401/alice/release/3.4.0/20966653?lang=en" },
+  Anby: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1011/anby/beta" },
+  "Anby: Soldier 0": { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1381/soldier-0-anby/creator/2.3.12/10853573?lang=en" },
+  Anton: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1111/anton/release/3.2.0/18761130" },
+  Aria: { requirement: "Another Stun, Support, or Anomaly agent, or an agent from the same faction", specialties: ["Stun", "Support", "Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/diff/agents/1501/aria?cur=release_3.1.0_17833330&prev=release_3.0.0_17756109" },
+  "Astra Yao": { requirement: "Another Attack, Anomaly, or Rupture agent", specialties: ["Attack", "Anomaly", "Rupture"], source: "https://zzz.gachabase.net/agents/1311/astra-yao/beta/3.5.0/20863416?lang=en" },
+  Banyue: { requirement: "Another Support or Stun agent", specialties: ["Support", "Stun"], source: "https://zzz.gachabase.net/agents/1471/banyue/creator/2.4.12/11871755?lang=en-us" },
+  Ben: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1121/ben/beta" },
+  Billy: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1081/billy/release?branch=release&lang=en" },
+  "Billy - Starlight": { requirement: "Another Stun, Defense, or Support agent", specialties: ["Stun", "Defense", "Support"], source: "https://zzz.gachabase.net/agents/1531/starlight-billy/release?lang=en" },
+  Burnice: { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1171/burnice/release/1.2.0/4082247?branch=release&lang=en-US" },
+  Caesar: { requirement: "Another agent who can activate Defensive Assist, or an agent from the same faction", anyTeammate: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1071/caesar/release?lang=en-us" },
+  Cissia: { requirement: "Another Stun agent or an agent with the same element", specialties: ["Stun"], sameElement: true, source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18761130" },
+  Claret: { requirement: "Another Stun or Armorer agent, or an agent with the same element", specialties: ["Stun", "Armorer"], sameElement: true, source: "https://zzz.gachabase.net/diff/agents/1611/claret?cur=release_3.2.0_18761130&lang=en&prev=creator_3.2.12_18461906" },
+  Corin: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1061/corin/release?lang=en-US" },
+  Dialyn: { requirement: "Another Attack or Rupture agent", specialties: ["Attack", "Rupture"], source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en" },
+  Ellen: { requirement: "Another Stun agent, or an agent with the same element or faction", specialties: ["Stun"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1191/ellen/release/2.4.0/11588599" },
+  Evelyn: { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1321/evelyn/release/1.5.0/6485932" },
+  Grace: { requirement: "Another Anomaly agent, or an agent with the same element or faction", specialties: ["Anomaly"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1181/grace/beta/3.0.4/16012339" },
+  Harumasa: { requirement: "Another Stun or Anomaly agent", specialties: ["Stun", "Anomaly"], source: "https://zzz.gachabase.net/agents/1201/harumasa/release/3.3.0/20245314?lang=en-gb" },
+  Hugo: { requirement: "Another Stun agent or an agent with the same element", specialties: ["Stun"], sameElement: true, source: "https://zzz.gachabase.net/agents/1291/hugo/beta" },
+  "Jane Doe": { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1261/jane/release/1.7.0/7403777?lang=en-us" },
+  "Ju Fufu": { requirement: "Another Attack or Rupture agent", specialties: ["Attack", "Rupture"], source: "https://zzz.gachabase.net/agents/1391/ju-fufu/release/3.4.0/20966653?lang=en" },
+  Kafka: { requirement: "Another Support or Anomaly agent", specialties: ["Support", "Anomaly"], source: "https://zzz.gachabase.net/diff/agents/1651/kafka?branch=creator&cur=creator_3.4.12_20779791&lang=en" },
+  Koleda: { requirement: "Another Rupture or Armorer agent, or an agent with the same element or faction", specialties: ["Rupture", "Armorer"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1101/koleda/release?branch=release&lang=en" },
+  Lighter: { requirement: "Another Attack agent or an agent from the same faction", specialties: ["Attack"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1161/lighter/release" },
+  Lucia: { requirement: "Another Rupture or Stun agent", specialties: ["Rupture", "Stun"], source: "https://zzz.gachabase.net/agents/1451/lucia/release/2.3.0/10989858?lang=en-US" },
+  Lucy: { requirement: "Another Rupture agent, or an agent with the same element or faction", specialties: ["Rupture"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1151/lucy/creator" },
+  Lycaon: { requirement: "Another Anomaly agent, or an agent with the same element or faction", specialties: ["Anomaly"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1141/lycaon/creator/2.6.12/13707906" },
+  Manato: { requirement: "Another Support or Stun agent", specialties: ["Support", "Stun"], source: "https://zzz.gachabase.net/agents/1441/manato/release/2.3.0/10989858?lang=en" },
+  Miyabi: { requirement: "Another Support or Anomaly agent, or an agent from the same faction", specialties: ["Support", "Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1091/miyabi/release?lang=eng" },
+  "Nangong Yu": { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1511/nangong-yu/beta/3.0.3/15825894?lang=en" },
+  Nekomata: { requirement: "Another Support agent, or an agent with the same element or faction", specialties: ["Support"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1021/nekomata/release/3.2.0/18404427?lang=en" },
+  Nicole: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1031/nicole/beta?lang=eng" },
+  Norma: { requirement: "Another Attack or Rupture agent, or an agent from the same faction", specialties: ["Attack", "Rupture"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1571/norma/release/3.0.0?lang=en" },
+  "Orphie & Magus": { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1301/orphie-magus/release/3.2.0/18404427?lang=en-us" },
+  "Pan Yinhu": { requirement: "Another Rupture agent or an agent from the same faction", specialties: ["Rupture"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1421/pan-yinhu/release/2.5.0/12706998?lang=en" },
+  Phoenix: { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/diff/agents/1641/phoenix?cur=beta_3.3.4_19281144&lang=en" },
+  Piper: { requirement: "Another Anomaly agent, or an agent with the same element or faction", specialties: ["Anomaly"], sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1281/piper/release" },
+  Promeia: { requirement: "Another Anomaly or Support agent", specialties: ["Anomaly", "Support"], source: "https://zzz.gachabase.net/agents/1541/promeia/release?branch=release&lang=en" },
+  Pulchra: { requirement: "Another Attack or Rupture agent, or an agent from the same faction", specialties: ["Attack", "Rupture"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1351/pulchra/release/2.6.0/14028417?lang=en" },
+  Pyrois: { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1551/pyrois/beta/3.0.4/16012339" },
+  Qingyi: { requirement: "Another Attack agent or an agent from the same faction", specialties: ["Attack"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1251/qingyi/release/1.2.0/4082247?lang=en-US" },
+  Remielle: { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1581/remielle/release/3.1.0/18626312?lang=en" },
+  Rina: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1211/rina/beta/2.8.2/14741525" },
+  Robin: { requirement: "Another Armorer or Stun agent", specialties: ["Armorer", "Stun"], source: "https://zzz.gachabase.net/agents/1661/robin/beta/3.4.1/19834130?lang=eng" },
+  Roxy: { requirement: "Another Attack, Rupture, or Armorer agent", specialties: ["Attack", "Rupture", "Armorer"], source: "https://zzz.gachabase.net/agents/1621/roxy/creator?lang=en" },
+  Seed: { requirement: "Another Attack agent", specialties: ["Attack"], source: "https://zzz.gachabase.net/agents/1461/seed/beta/2.2.2/9531444?lang=en-us" },
+  Seth: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1271/seth/release/3.0.0/16229018" },
+  Severian: { requirement: "Another Support or Stun agent, or an agent from the same faction", specialties: ["Support", "Stun"], sameFaction: true, source: "https://zzz.gachabase.net/diff/agents/1631/severian?cur=release_3.3.0_19696643&lang=en&prev=creator_3.3.12_19634983" },
+  Sigrid: { requirement: "Another Support or Stun agent", specialties: ["Support", "Stun"], source: "https://zzz.gachabase.net/diff/agents/1591/sigrid?cur=beta_3.2.0_17775226&prev=beta_3.1.5_17516165" },
+  "Soldier 11": { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1041/soldier-11/release/1.6.0/6898738?branch=release&lang=en" },
+  Soukaku: { requirement: "Another agent with the same element or faction", sameElement: true, sameFaction: true, source: "https://zzz.gachabase.net/agents/1131/soukaku/release/3.4.0/20966653?lang=en" },
+  Sunbringer: { requirement: "Another Stun, Defense, or Armorer agent", specialties: ["Stun", "Defense", "Armorer"], source: "https://zzz.gachabase.net/agents/1601/sunbringer/beta/3.4.4/20528983?lang=en-gb" },
+  Sunna: { requirement: "Another Attack agent or an agent from the same faction", specialties: ["Attack"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1491/1491/beta/2.6.2/13283603?lang=en" },
+  Trigger: { requirement: "Another Attack agent or an agent with the same element", specialties: ["Attack"], sameElement: true, source: "https://zzz.gachabase.net/agents/1361/trigger/beta/2.5.2/12323125?lang=en" },
+  Velina: { requirement: "Another Anomaly agent or an agent with the same element", specialties: ["Anomaly"], sameElement: true, source: "https://zzz.gachabase.net/agents/1561/1561/beta/3.0.2/15586210" },
+  Vivian: { requirement: "Another Anomaly agent or an agent with the same element", specialties: ["Anomaly"], sameElement: true, source: "https://zzz.gachabase.net/diff/agents/1331/vivian?cur=beta_3.4.3_20266797&prev=beta_3.4.3_20233037" },
+  Yanagi: { requirement: "Another Anomaly agent or an agent with the same element", specialties: ["Anomaly"], sameElement: true, source: "https://zzz.gachabase.net/agents/1221/yanagi/release" },
+  "Ye Shunguang": { requirement: "Another Support or Defense agent", specialties: ["Support", "Defense"], source: "https://zzz.gachabase.net/agents/1431/ye-shunguang/beta/2.5.4/12625204?lang=en" },
+  Yidhari: { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1051/yidhari/beta" },
+  Yixuan: { requirement: "Another Stun or Support agent", specialties: ["Stun", "Support"], source: "https://zzz.gachabase.net/agents/1371/yixuan/beta/2.0.4/8354157?lang=en" },
+  Yuzuha: { requirement: "Another Anomaly agent or an agent from the same faction", specialties: ["Anomaly"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=eng" },
+  Zhao: { requirement: "Another Attack, Anomaly, or Support agent", specialties: ["Attack", "Anomaly", "Support"], source: "https://zzz.gachabase.net/agents/1341/zhao/beta/2.8.3/14894963?lang=en" },
+  "Zhu Yuan": { requirement: "Another Support agent or an agent from the same faction", specialties: ["Support"], sameFaction: true, source: "https://zzz.gachabase.net/agents/1241/zhu-yuan/release/1.3.0/4626751?lang=en" },
+};
+
+// These agents are affiliated with Roscaelifer's departments or city factions.
+// Faction-based Additional Abilities treat those branches as one shared faction.
+const roscaeliferFactionGroup = new Set(["Sunbringer", "Velina", "Norma", "Sigrid", "Claret", "Roxy"]);
+
+const standardStatNames = [
+  "HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG",
+  "Anomaly Proficiency", "Anomaly Mastery", "Anomaly Mastery%", "Energy Regen", "Impact%", "PEN", "PEN Ratio",
+];
+const customBuffStatOptions = [
+  "HP", "HP%", "ATK", "ATK%", "DEF", "DEF%", "Impact", "Crit Rate", "Crit DMG",
+  "Anomaly Proficiency", "Anomaly Mastery", "Energy Regen", "PEN", "PEN Ratio",
+  "DMG%", "Basic DMG%", "Physical DMG", "Fire DMG", "Ice DMG", "Electric DMG", "Ether DMG", "Wind DMG",
+  "Sheer Force", "Laceration DMG", "Stun DMG Multiplier%",
+];
+const driveTwoPieceCategoryEffects: Record<string, { description: string; stat?: string; value?: string }> = {
+  "ATK": { description: "ATK +10%", stat: "ATK%", value: "10" },
+  "HP": { description: "HP +10%", stat: "HP%", value: "10" },
+  "DEF": { description: "DEF +16%", stat: "DEF%", value: "16" },
+  "CRIT Rate": { description: "CRIT Rate +8%", stat: "Crit Rate", value: "8" },
+  "CRIT DMG": { description: "CRIT DMG +16%", stat: "Crit DMG", value: "16" },
+  "Anomaly Proficiency": { description: "Anomaly Proficiency +30", stat: "Anomaly Proficiency", value: "30" },
+  "Anomaly Mastery": { description: "Anomaly Mastery +8%", stat: "Anomaly Mastery%", value: "8" },
+  "PEN Ratio": { description: "PEN Ratio +8%", stat: "PEN Ratio", value: "8" },
+  "Energy Regen": { description: "Energy Regen +20%", stat: "Energy Regen", value: "20" },
+  "Impact": { description: "Impact +6%", stat: "Impact%", value: "6" },
+  "Physical DMG": { description: "Physical DMG +10%", stat: "Physical DMG", value: "10" },
+  "Fire DMG": { description: "Fire DMG +10%", stat: "Fire DMG", value: "10" },
+  "Ice DMG": { description: "Ice DMG +10%", stat: "Ice DMG", value: "10" },
+  "Electric DMG": { description: "Electric DMG +10%", stat: "Electric DMG", value: "10" },
+  "Ether DMG": { description: "Ether DMG +10%", stat: "Ether DMG", value: "10" },
+  "Wind DMG": { description: "Wind DMG +10%", stat: "Wind DMG", value: "10" },
+  "Basic Attack DMG": { description: "Basic Attack DMG +15%" },
+  "Aftershock / Dash Attack DMG": { description: "Aftershock and Dash Attack DMG +15%" },
+  "Daze": { description: "Daze +6%" },
+  "Shield Effect": { description: "Shield Effect +15%" },
+};
+const driveSubstatOptions = [
+  "", "HP", "HP%", "ATK", "ATK%", "DEF", "DEF%",
+  "Crit Rate", "Crit DMG", "Anomaly Proficiency", "PEN",
+];
+const driveSubstatBaseValues: Record<string, number> = {
+  HP: 112, "HP%": 3, ATK: 19, "ATK%": 3, DEF: 15, "DEF%": 4.8,
+  "Crit Rate": 2.4, "Crit DMG": 4.8, "Anomaly Proficiency": 9, PEN: 9,
+};
+const percentageDriveSubstats = new Set(["HP%", "ATK%", "DEF%", "Crit Rate", "Crit DMG"]);
+const baseElementBySpecialAttribute: Record<string, string> = {
+  "Genesis Flare": "Fire",
+  "Honed Edge": "Physical",
+  "Auric Ink": "Ether",
+};
+const baseElementForAttribute = (element: string) => baseElementBySpecialAttribute[element] ?? element;
+const elementDamageStatAliases = (stat: string) => {
+  const element = stat.endsWith(" DMG") ? stat.slice(0, -4) : "";
+  const baseElement = baseElementForAttribute(element);
+  return element ? [...new Set([stat, ...Object.entries(baseElementBySpecialAttribute).filter(([, base]) => base === baseElement).map(([alias]) => `${alias} DMG`)])] : [stat];
+};
+const driveElementNames = ["Physical", "Fire", "Ice", "Electric", "Ether", "Wind"];
+const driveMainStatOptions: Record<number, string[]> = {
+  0: ["HP"],
+  1: ["ATK"],
+  2: ["DEF"],
+  3: ["HP%", "ATK%", "DEF%", "Crit Rate", "Crit DMG", "Anomaly Proficiency"],
+  4: ["HP%", "ATK%", "DEF%", "PEN Ratio", "Elemental DMG%"],
+  5: ["HP%", "ATK%", "DEF%", "Anomaly Mastery", "Energy Regen", "Impact%"],
+};
+const driveMainStatValues: Record<string, number> = {
+  HP: 2200, ATK: 316, DEF: 184,
+  "HP%": 30, "ATK%": 30, "DEF%": 48,
+  "Crit Rate": 24, "Crit DMG": 48, "Anomaly Proficiency": 92,
+  "PEN Ratio": 24, "Anomaly Mastery": 30, "Energy Regen": 60, "Impact%": 18,
+};
+
+const damageTypes = [
+  "Direct DMG", "Critical DMG", "Anomaly DMG", "Disorder DMG",
+  "Vortex DMG", "Sheer Force", "Laceration DMG", "Additional DMG",
+];
+
+const buffInputDefinitions = [
+  { stat: "HP", label: "Flat HP", unit: "" }, { stat: "HP%", label: "HP%", unit: "%" },
+  { stat: "ATK", label: "Flat ATK", unit: "" }, { stat: "ATK%", label: "ATK%", unit: "%" },
+  { stat: "DEF", label: "Flat DEF", unit: "" }, { stat: "DEF%", label: "DEF%", unit: "%" },
+  { stat: "Impact", label: "Impact", unit: "" }, { stat: "Crit Rate", label: "Crit Rate", unit: "%" },
+  { stat: "Crit DMG", label: "Crit DMG", unit: "%" },
+  { stat: "Anomaly Proficiency", label: "Anomaly Proficiency", unit: "" },
+  { stat: "Anomaly Mastery", label: "Anomaly Mastery", unit: "" },
+  { stat: "Energy Regen", label: "Energy Regen", unit: "%" },
+  { stat: "PEN", label: "PEN", unit: "" }, { stat: "PEN Ratio", label: "PEN Ratio", unit: "%" },
+];
+
+const dpsClasses: AgentClass[] = [
+  "Attack", "Anomaly", "Rupture", "Armorer",
+];
+
+const supportClasses: AgentClass[] = [
+  "Support", "Defense", "Stun",
+];
+
+function formatStatValue(value: string | number): string {
+  if (value === "") return "";
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? String(Number(Math.max(0, numericValue).toFixed(1))) : "";
+}
+
+function formatEnergyRegen(value: string | number): string {
+  if (value === "") return "";
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue)) return "";
+  const truncatedValue = Math.trunc((Math.max(0, numericValue) + Number.EPSILON) * 100) / 100;
+  return truncatedValue.toFixed(2);
+}
+
+function statUnit(stat: string): string {
+  return ["HP", "ATK", "DEF", "Impact", "Anomaly Proficiency", "PEN", "Sheer Force"].includes(stat) ? "" : "%";
+}
+
+export default function Home() {
+  const [activePage, setActivePage] = useState("Damage Calculator");
+  const [mainAgentGroup, setMainAgentGroup] = useState<"DPS" | "Support">("DPS");
+  const [mainAgentSpecialty, setMainAgentSpecialty] = useState<AgentClass | "All">("All");
+  const [teamGroups, setTeamGroups] = useState<Array<"DPS" | "Support">>(["DPS", "Support", "Support"]);
+  const [teamSpecialties, setTeamSpecialties] = useState<Array<AgentClass | "All">>(["All", "All", "All"]);
+  const [agentDatabaseGroup, setAgentDatabaseGroup] = useState<"All" | "DPS" | "Support">("All");
+  const [selectedAgent, setSelectedAgent] = useState("");
+  const [mainAgentSearch, setMainAgentSearch] = useState("");
+  const [mainAgentDropdownOpen, setMainAgentDropdownOpen] = useState(false);
+  const [selectedClass, setSelectedClass] = useState<AgentClass | "All">("All");
+  const [agentFactionFilter, setAgentFactionFilter] = useState("All");
+  const [agentRankFilter, setAgentRankFilter] = useState<"All" | "S" | "A" | "Unranked">("All");
+  const [team, setTeam] = useState(["", "", ""]);
+  const [teamMindscapes, setTeamMindscapes] = useState(["M0", "M0", "M0"]);
+  const [teamEngineRefinements, setTeamEngineRefinements] = useState(["W1", "W1", "W1"]);
+  const [teamEngineSelections, setTeamEngineSelections] = useState(["", "", ""]);
+  const [savedCharacterBuilds, setSavedCharacterBuilds] = useState<SavedCharacterBuild[]>([]);
+  const [savedBuildsReady, setSavedBuildsReady] = useState(false);
+  const [currentSavedBuildId, setCurrentSavedBuildId] = useState("");
+  const [showcaseImportInput, setShowcaseImportInput] = useState("");
+  const [showcaseImportStatus, setShowcaseImportStatus] = useState("");
+  const [showcaseImportLoading, setShowcaseImportLoading] = useState(false);
+  const [showcaseImportConflicts, setShowcaseImportConflicts] = useState<Array<{ incoming: SavedCharacterBuild; existing: SavedCharacterBuild }>>([]);
+  const [showcaseImportConflictIndex, setShowcaseImportConflictIndex] = useState(0);
+  const [showcaseImportReviewStage, setShowcaseImportReviewStage] = useState<"duplicate" | "name" | null>(null);
+  const [showcaseImportChoice, setShowcaseImportChoice] = useState<"update" | "separate" | "batch-copy" | "single-copy" | null>(null);
+  const [showcaseImportBuildName, setShowcaseImportBuildName] = useState("");
+  const [importTeamSlotsByBuild, setImportTeamSlotsByBuild] = useState<Record<string, string>>({});
+  const [selectedImportedBuildIds, setSelectedImportedBuildIds] = useState<string[]>([]);
+  const [isRemovingImportedBuilds, setIsRemovingImportedBuilds] = useState(false);
+  const [isBatchSavingImportedBuilds, setIsBatchSavingImportedBuilds] = useState(false);
+  const [importAccountFilter, setImportAccountFilter] = useState("ALL_ACCOUNTS");
+  const [importedBuildSearch, setImportedBuildSearch] = useState("");
+  const [appearance, setAppearance] = useState<AppearanceSettings>(defaultAppearance);
+  const [appearanceReady, setAppearanceReady] = useState(false);
+  const [fontUploadStatus, setFontUploadStatus] = useState("");
+  const [teamBuildSelections, setTeamBuildSelections] = useState(["", "", ""]);
+  const [savedTeamPresets, setSavedTeamPresets] = useState<SavedTeamPreset[]>([]);
+  const [savedTeamPresetsReady, setSavedTeamPresetsReady] = useState(false);
+  const [teamPresetName, setTeamPresetName] = useState("");
+  const [selectedTeamPresetId, setSelectedTeamPresetId] = useState("");
+  const [favoriteEntries, setFavoriteEntries] = useState<FavoriteEntry[]>([]);
+  const [favoritesReady, setFavoritesReady] = useState(false);
+  const [actionToast, setActionToast] = useState("");
+  const actionToastTimer = useRef<number | null>(null);
+  const [teamAgentSearch, setTeamAgentSearch] = useState(["", "", ""]);
+  const [mainTeamAgentSearch, setMainTeamAgentSearch] = useState(["", "", ""]);
+  const [mindscape, setMindscape] = useState("M0");
+  const [engine, setEngine] = useState("Select W-Engine");
+  const [engineRefinement, setEngineRefinement] = useState("W1");
+  const [engineEffectEnabled, setEngineEffectEnabled] = useState(false);
+  const [engineGroup, setEngineGroup] = useState<"DPS" | "Support">("DPS");
+  const [mainEngineSpecialty, setMainEngineSpecialty] = useState<AgentClass | "All">("All");
+  const [engineSearch, setEngineSearch] = useState("");
+  const [engineRank, setEngineRank] = useState<"All" | "S" | "A" | "B">("All");
+  const [engineSpecialty, setEngineSpecialty] = useState("All");
+  const [customWEngines, setCustomWEngines] = useState<WEngine[]>([]);
+  const [pendingDeleteCustomWEngine, setPendingDeleteCustomWEngine] = useState<WEngine | null>(null);
+  const [customCatalogsReady, setCustomCatalogsReady] = useState(false);
+  const [showCustomWEngineForm, setShowCustomWEngineForm] = useState(false);
+  const [customWEngineDraft, setCustomWEngineDraft] = useState({ name: "", rank: "A" as WEngine["rank"], specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] as Array<{ stat: string; value: string }> });
+  const [editingCustomWEngineId, setEditingCustomWEngineId] = useState<string | null>(null);
+  const [discSetAssignmentMode, setDiscSetAssignmentMode] = useState<"Preset" | "Manual">("Preset");
+  const [manualDiscSelections, setManualDiscSelections] = useState<string[]>(["", "", "", "", "", ""]);
+  const [discSetMode, setDiscSetMode] = useState<"4+2" | "2+2+2">("4+2");
+  const [discSetChoices, setDiscSetChoices] = useState<string[]>(["", "", ""]);
+  const [discMainStats, setDiscMainStats] = useState<Array<{ stat: string; value: string }>>(
+    Array.from({ length: 6 }, (_, slot) => {
+      const stat = ["HP", "ATK", "DEF"][slot] ?? "";
+      return { stat, value: stat ? String(driveMainStatValues[stat]) : "" };
+    })
+  );
+  const [discSubstats, setDiscSubstats] = useState<Array<Array<{ stat: string; rolls: number }>>>(
+    Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => ({ stat: "", rolls: 0 })))
+  );
+  const [activeDiscSetGroup, setActiveDiscSetGroup] = useState(0);
+  const [discSearch, setDiscSearch] = useState("");
+  const [discCategory, setDiscCategory] = useState("All");
+  const [customDiscDrives, setCustomDiscDrives] = useState<DiscDriveSet[]>([]);
+  const [showCustomDiscDriveForm, setShowCustomDiscDriveForm] = useState(false);
+  const [customDiscDriveDraft, setCustomDiscDriveDraft] = useState({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [] as Array<{ stat: string; value: string }>, fourPieceBuffs: [] as Array<{ stat: string; value: string }> });
+  const [editingCustomDiscDriveId, setEditingCustomDiscDriveId] = useState<string | null>(null);
+  const [buildName, setBuildName] = useState("My Build");
+  const [characterBuildName, setCharacterBuildName] = useState("Character Build");
+  const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
+  const [customRotationMovesByAgent, setCustomRotationMovesByAgent] = useState<Record<string, string[]>>({});
+  const [customRotationMoveScalings, setCustomRotationMoveScalings] = useState<Record<string, Record<string, string>>>({});
+  const [customRotationMovesReady, setCustomRotationMovesReady] = useState(false);
+  const [customRotationMoveName, setCustomRotationMoveName] = useState("");
+  const [customRotationMoveType, setCustomRotationMoveType] = useState("Basic atk");
+  const [customRotationMoveScaling, setCustomRotationMoveScaling] = useState("0");
+  const [showCustomRotationMoveForm, setShowCustomRotationMoveForm] = useState(false);
+  const [showCustomMoveLibrary, setShowCustomMoveLibrary] = useState(true);
+  const [showTeamRotationOrder, setShowTeamRotationOrder] = useState(true);
+  const [cissiaStartingVenomByAgent, setCissiaStartingVenomByAgent] = useState<Record<string, string>>({});
+  const [kitStartingStacksByAgent, setKitStartingStacksByAgent] = useState<Record<string, string>>({});
+  const [kitStartingStacksReady, setKitStartingStacksReady] = useState(false);
+  const [kitStackResourceNamesByAgent, setKitStackResourceNamesByAgent] = useState<Record<string, string>>({});
+  const [kitStackResourceVisibleByAgent, setKitStackResourceVisibleByAgent] = useState<Record<string, boolean>>({});
+  const [cissiaStartingVenomReady, setCissiaStartingVenomReady] = useState(false);
+  const [rotationDurationByAgent, setRotationDurationByAgent] = useState<Record<string, string>>({});
+  const [rotationAgentOrder, setRotationAgentOrder] = useState<string[]>([]);
+  const [rotationAgentOrderReady, setRotationAgentOrderReady] = useState(false);
+  const [sunbringerEmbermark, setSunbringerEmbermark] = useState("0");
+  const [rotationDataReady, setRotationDataReady] = useState(false);
+  const [savedRotations, setSavedRotations] = useState<SavedRotation[]>([]);
+  const [savedRotationsReady, setSavedRotationsReady] = useState(false);
+  const [rotationName, setRotationName] = useState("My Rotation");
+  const [selectedRotationId, setSelectedRotationId] = useState("");
+  const [comparisonBuilds, setComparisonBuilds] = useState<Array<{ name: string; notes?: string; agent: string; mindscape?: string; element: string; specialty: string; engine: string; engineRefinement?: string; engineEffect?: string; team: string[]; teamMindscapes?: string[]; teamLoadouts?: TeamShowcaseLoadout[]; teamRotationContributions?: Array<{ agent: string; damage: number }>; rotationOrder?: string[]; driveSets: string[]; driveSetGroups?: DriveSetGroup[]; stats: Record<string, string>; selectedSubstats?: Array<{ stat: string; value: string }>; damage: number; rotationName: string; rotationDamage: number; rotationDurationSeconds: number; damageBasis: string; anomalyCanCrit?: boolean; skillMultiplier: string; damageTarget: string } | null>>([null, null]);
+  const [comparisonBuildNames, setComparisonBuildNames] = useState(["Build A", "Build B"]);
+  const [comparisonBuildNotes, setComparisonBuildNotes] = useState(["", ""]);
+  const [comparisonBaselineIndex, setComparisonBaselineIndex] = useState(0);
+  const [comparisonPreviewUrl, setComparisonPreviewUrl] = useState("");
+  const [showComparisonPreview, setShowComparisonPreview] = useState(false);
+  const [comparisonPreviewLoading, setComparisonPreviewLoading] = useState(false);
+  const [comparisonPreviewDirty, setComparisonPreviewDirty] = useState(false);
+  const [comparisonPreviewTitle, setComparisonPreviewTitle] = useState("BUILD DAMAGE COMPARISON");
+  const [comparisonPreviewDescription, setComparisonPreviewDescription] = useState("");
+  const [comparisonImageAppearance, setComparisonImageAppearance] = useState<ComparisonImageAppearance>(imageAppearanceFromSite(defaultAppearance));
+  const comparisonPanelColor = comparisonImageAppearance.panel ?? appearance.panel ?? defaultAppearance.panel;
+  const comparisonPanelGradient = comparisonImageAppearance.panelGradient ?? gradientControl(comparisonPanelColor);
+  const comparisonPanelBorder = comparisonImageAppearance.panelBorder ?? appearance.border ?? defaultAppearance.border;
+  const [stats, setStats] = useState<Record<string, string>>({});
+  const [manualStatDrafts, setManualStatDrafts] = useState<Record<string, string>>({});
+  const [buffs, setBuffs] = useState<Record<string, string>>({});
+  const [teamBuffSettings, setTeamBuffSettings] = useState<TeamBuffToggleState>({});
+  const [customTeamBuffRows, setCustomTeamBuffRows] = useState<Record<string, string[]>>({});
+  const [enemyLevel, setEnemyLevel] = useState("60");
+  const [enemyElement, setEnemyElement] = useState("Physical");
+  const [enemyResistance, setEnemyResistance] = useState("0");
+  const [enemyDefense, setEnemyDefense] = useState("952.8");
+  const [skillMultiplier, setSkillMultiplier] = useState("100");
+  const [attackType, setAttackType] = useState("Basic Attack");
+  const [extraDamageBonus, setExtraDamageBonus] = useState("0");
+  const [stunDamageMultiplier, setStunDamageMultiplier] = useState("150");
+  const [damageBasis, setDamageBasis] = useState<"ATK" | "Sheer Force" | "Anomaly" | "Sharp">("Anomaly");
+  const [sharpDamageBonus, setSharpDamageBonus] = useState("0");
+  const [maimMultiplier, setMaimMultiplier] = useState("");
+  const [maimInstances, setMaimInstances] = useState("0");
+  const [anomalyMultiplier, setAnomalyMultiplier] = useState("");
+  const [anomalyLevelMultiplier, setAnomalyLevelMultiplier] = useState("2");
+  const [anomalyDamageBonus, setAnomalyDamageBonus] = useState("0");
+  const [anomalyCanCrit, setAnomalyCanCrit] = useState(false);
+  const [critMode, setCritMode] = useState<"Expected" | "Non-critical" | "Critical">("Expected");
+  const [enemyState, setEnemyState] = useState("Normal");
+  const [yeEnlightenedMindActive, setYeEnlightenedMindActive] = useState(false);
+  const [etherVeilActive, setEtherVeilActive] = useState(false);
+  const [etherVeilProvider, setEtherVeilProvider] = useState("");
+  const [customAgent, setCustomAgent] = useState("");
+  const [customAgentSpecialty, setCustomAgentSpecialty] = useState<AgentClass>("Attack");
+  const [customAgentElement, setCustomAgentElement] = useState("Physical");
+  const [customAgentFaction, setCustomAgentFaction] = useState("Unknown");
+  const [customAgentFactionName, setCustomAgentFactionName] = useState("");
+  const [customAgentHasAdditionalAbility, setCustomAgentHasAdditionalAbility] = useState(false);
+  const [customAgentAbilityTriggers, setCustomAgentAbilityTriggers] = useState<CustomAbilityTrigger[]>([{ condition: "anyTeammate" }]);
+  const [customAgentAbilityEffectName, setCustomAgentAbilityEffectName] = useState("");
+  const [customAgentAbilityBuffs, setCustomAgentAbilityBuffs] = useState<CustomAbilityBuff[]>(() => [newCustomAbilityBuff()]);
+  const [customAgentAbilitySelfOnly, setCustomAgentAbilitySelfOnly] = useState(true);
+  const [customAgentRank, setCustomAgentRank] = useState<"S" | "A">("S");
+  const [customAgentPortrait, setCustomAgentPortrait] = useState("");
+  const [customAgentHasAftershock, setCustomAgentHasAftershock] = useState(false);
+  const [customAgentHasEtherVeil, setCustomAgentHasEtherVeil] = useState(false);
+  const [customAgentEtherVeilDescription, setCustomAgentEtherVeilDescription] = useState("");
+  const [customAgentEtherVeilBuffs, setCustomAgentEtherVeilBuffs] = useState<CustomAbilityBuff[]>([]);
+  const [customAgentIsVoidHunter, setCustomAgentIsVoidHunter] = useState(false);
+  const [customAgentSpecialElementName, setCustomAgentSpecialElementName] = useState("");
+  const [editingCustomAgentId, setEditingCustomAgentId] = useState<string | null>(null);
+  const [showCustomAgent, setShowCustomAgent] = useState(false);
+  const [customAgents, setCustomAgents] = useState<Agent[]>([]);
+  const [agentPortraitOverrides, setAgentPortraitOverrides] = useState<Record<string, string>>({});
+  const [agentPortraitOverridesReady, setAgentPortraitOverridesReady] = useState(false);
+  const [pendingDeleteCustomAgent, setPendingDeleteCustomAgent] = useState<Agent | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-agent-portraits");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setAgentPortraitOverrides(Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[0] === "string" && typeof entry[1] === "string" && entry[1].startsWith("data:image/"))));
+        }
+      }
+    } catch { /* Keep catalog portraits when saved uploads cannot be read. */ }
+    setAgentPortraitOverridesReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!agentPortraitOverridesReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-agent-portraits", JSON.stringify(agentPortraitOverrides)); }
+    catch { /* Uploaded portraits remain active for this session if storage is full. */ }
+  }, [agentPortraitOverrides, agentPortraitOverridesReady]);
+
+  useEffect(() => {
+    try {
+      const savedEngines = window.localStorage.getItem("zzz-damage-lab-custom-wengines");
+      const savedDiscs = window.localStorage.getItem("zzz-damage-lab-custom-disc-drives");
+      const savedAgents = window.localStorage.getItem("zzz-damage-lab-custom-agents");
+      if (savedAgents) {
+        const parsed: unknown = JSON.parse(savedAgents);
+        if (Array.isArray(parsed)) setCustomAgents(parsed.filter((item): item is Agent => Boolean(item) && typeof item === "object" && typeof item.id === "string" && item.id.startsWith("custom-") && typeof item.name === "string" && typeof item.specialty === "string" && typeof item.group === "string" && Boolean(item.baseStats) && Array.isArray(item.mindscapes)));
+      }
+      if (savedEngines) {
+        const parsed: unknown = JSON.parse(savedEngines);
+        if (Array.isArray(parsed)) setCustomWEngines(parsed.filter((item): item is WEngine => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.name === "string"));
+      }
+      if (savedDiscs) {
+        const parsed: unknown = JSON.parse(savedDiscs);
+        if (Array.isArray(parsed)) setCustomDiscDrives(parsed.filter((item): item is DiscDriveSet => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.name === "string").map((item) => {
+          if (!item.id.startsWith("custom-")) return item;
+          const automaticTwoPiece = driveTwoPieceCategoryEffects[item.category];
+          return automaticTwoPiece ? {
+            ...item,
+            twoPieceBonus: automaticTwoPiece.description,
+            twoPieceEffect: automaticTwoPiece.description,
+            twoPieceBuffs: automaticTwoPiece.stat && automaticTwoPiece.value ? [{ stat: automaticTwoPiece.stat, value: automaticTwoPiece.value }] : [],
+          } : item;
+        }));
+      }
+    } catch { /* Start with the built-in catalogs if saved custom entries are unavailable. */ }
+    setCustomCatalogsReady(true);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-appearance");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<AppearanceSettings>;
+        const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+        const background = validColor(parsed.background, defaultAppearance.background);
+        const gradientEnd = validColor(parsed.gradientEnd, defaultAppearance.gradientEnd);
+        const gradientColors = Array.isArray(parsed.gradientColors) ? parsed.gradientColors.filter((value): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)).slice(0, 4) : [];
+        const sidebar = validColor(parsed.sidebar, defaultAppearance.sidebar);
+        const sidebarGradientEnd = validColor(parsed.sidebarGradientEnd, defaultAppearance.sidebarGradientEnd);
+        const sidebarGradientColors = Array.isArray(parsed.sidebarGradientColors) ? parsed.sidebarGradientColors.filter((value): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)).slice(0, 4) : [];
+        setAppearance({
+          accent: validColor(parsed.accent, defaultAppearance.accent),
+          panel: validColor(parsed.panel, defaultAppearance.panel),
+          panelGradient: parseGradientControl(parsed.panelGradient, validColor(parsed.panel, defaultAppearance.panel)),
+          control: validColor(parsed.control, defaultAppearance.control),
+          border: validColor(parsed.border, defaultAppearance.border),
+          fontScale: typeof parsed.fontScale === "number" ? Math.max(0.75, Math.min(1.5, parsed.fontScale)) : defaultAppearance.fontScale,
+          sidebarFontScale: typeof parsed.sidebarFontScale === "number" ? Math.max(0.75, Math.min(1.5, parsed.sidebarFontScale <= 1.25 ? 1.4 : parsed.sidebarFontScale)) : defaultAppearance.sidebarFontScale,
+          labelAccent: validColor(parsed.labelAccent, defaultAppearance.labelAccent),
+          labelAccentGradient: parseGradientControl(parsed.labelAccentGradient, validColor(parsed.labelAccent, defaultAppearance.labelAccent)),
+          sidebarActiveBackground: validColor(parsed.sidebarActiveBackground, defaultAppearance.sidebarActiveBackground),
+          sidebarActiveBackgroundGradient: parseGradientControl(parsed.sidebarActiveBackgroundGradient, validColor(parsed.sidebarActiveBackground, defaultAppearance.sidebarActiveBackground)),
+          sidebarActiveText: validColor(parsed.sidebarActiveText, defaultAppearance.sidebarActiveText),
+          sidebarActiveTextGradient: parseGradientControl(parsed.sidebarActiveTextGradient, validColor(parsed.sidebarActiveText, defaultAppearance.sidebarActiveText)),
+          background,
+          gradientEnd,
+          gradient: typeof parsed.gradient === "boolean" ? parsed.gradient : defaultAppearance.gradient,
+          gradientColors: gradientColors.length > 1 ? gradientColors : [background, gradientEnd],
+          gradientStyle: parseGradientStyle(parsed.gradientStyle),
+          gradientAngle: parseGradientAngle(parsed.gradientAngle, parsed.gradientStyle, defaultAppearance.gradientAngle),
+          gradientRadius: typeof parsed.gradientRadius === "number" ? Math.max(10, Math.min(200, parsed.gradientRadius)) : defaultAppearance.gradientRadius,
+          gradientX: typeof parsed.gradientX === "number" ? Math.max(0, Math.min(100, parsed.gradientX)) : defaultAppearance.gradientX,
+          gradientY: typeof parsed.gradientY === "number" ? Math.max(0, Math.min(100, parsed.gradientY)) : defaultAppearance.gradientY,
+          sidebar,
+          sidebarGradient: typeof parsed.sidebarGradient === "boolean" ? parsed.sidebarGradient : defaultAppearance.sidebarGradient,
+          sidebarGradientEnd,
+          sidebarGradientColors: sidebarGradientColors.length > 1 ? sidebarGradientColors : [sidebar, sidebarGradientEnd],
+          sidebarGradientStyle: parseGradientStyle(parsed.sidebarGradientStyle),
+          sidebarGradientAngle: parseGradientAngle(parsed.sidebarGradientAngle, parsed.sidebarGradientStyle, defaultAppearance.sidebarGradientAngle),
+          sidebarGradientRadius: typeof parsed.sidebarGradientRadius === "number" ? Math.max(10, Math.min(200, parsed.sidebarGradientRadius)) : defaultAppearance.sidebarGradientRadius,
+          sidebarGradientX: typeof parsed.sidebarGradientX === "number" ? Math.max(0, Math.min(100, parsed.sidebarGradientX)) : defaultAppearance.sidebarGradientX,
+          sidebarGradientY: typeof parsed.sidebarGradientY === "number" ? Math.max(0, Math.min(100, parsed.sidebarGradientY)) : defaultAppearance.sidebarGradientY,
+          text: validColor(parsed.text, defaultAppearance.text),
+          textOutline: typeof parsed.textOutline === "boolean" ? parsed.textOutline : defaultAppearance.textOutline,
+          textOutlineColor: validColor(parsed.textOutlineColor, defaultAppearance.textOutlineColor),
+          textOutlineWidth: typeof parsed.textOutlineWidth === "number" && Number.isFinite(parsed.textOutlineWidth) ? Math.min(3, Math.max(0.5, parsed.textOutlineWidth)) : defaultAppearance.textOutlineWidth,
+          fontDataUrl: typeof parsed.fontDataUrl === "string" && parsed.fontDataUrl.startsWith("data:") ? parsed.fontDataUrl : "",
+          fontFormat: typeof parsed.fontFormat === "string" ? parsed.fontFormat : "",
+          fontName: typeof parsed.fontName === "string" ? parsed.fontName : "",
+        });
+      }
+    } catch { /* Keep the default appearance if a saved preference cannot be read. */ }
+    setAppearanceReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!appearanceReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-appearance", JSON.stringify(appearance)); }
+    catch { /* Appearance remains active for this session if storage is unavailable. */ }
+  }, [appearance, appearanceReady]);
+
+  useEffect(() => {
+    if (!appearance.fontDataUrl || typeof FontFace === "undefined") return;
+    let active = true;
+    const fontFace = new FontFace("ZZZUserUploadedFont", `url(${appearance.fontDataUrl})`);
+    fontFace.load().then((loadedFont) => { if (active) document.fonts.add(loadedFont); }).catch(() => { if (active) setFontUploadStatus("That font could not be loaded. Try a WOFF2, WOFF, TTF, or OTF file."); });
+    return () => { active = false; };
+  }, [appearance.fontDataUrl]);
+
+  useEffect(() => {
+    if (!appearanceReady) return;
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-comparison-preview");
+      if (saved) {
+        const parsed = JSON.parse(saved) as { title?: unknown; description?: unknown; imageAppearance?: Partial<ComparisonImageAppearance> };
+        if (typeof parsed.title === "string") setComparisonPreviewTitle(parsed.title);
+        if (typeof parsed.description === "string") setComparisonPreviewDescription(parsed.description);
+        const savedTheme = parsed.imageAppearance;
+        const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+        if (savedTheme) {
+          const background = validColor(savedTheme.background, appearance.background);
+          const panel = validColor(savedTheme.panel, appearance.panel);
+          const panelGradient = parseGradientControl(savedTheme.panelGradient, panel);
+          const gradientColors = Array.isArray(savedTheme.gradientColors) ? savedTheme.gradientColors.filter((value): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)).slice(0, 4) : [];
+          setComparisonImageAppearance({
+            accent: validColor(savedTheme.accent, appearance.accent), background, panel, panelGradient,
+            panelBorder: validColor(savedTheme.panelBorder, appearance.border),
+            gradient: typeof savedTheme.gradient === "boolean" ? savedTheme.gradient : appearance.gradient,
+            gradientColors: gradientColors.length > 1 ? gradientColors : [background, appearance.gradientEnd],
+            gradientStyle: parseGradientStyle(savedTheme.gradientStyle),
+            gradientAngle: parseGradientAngle(savedTheme.gradientAngle, savedTheme.gradientStyle, appearance.gradientAngle),
+            gradientRadius: typeof savedTheme.gradientRadius === "number" ? Math.max(10, Math.min(200, savedTheme.gradientRadius)) : appearance.gradientRadius,
+            gradientX: typeof savedTheme.gradientX === "number" ? Math.max(0, Math.min(100, savedTheme.gradientX)) : appearance.gradientX,
+            gradientY: typeof savedTheme.gradientY === "number" ? Math.max(0, Math.min(100, savedTheme.gradientY)) : appearance.gradientY,
+            text: validColor(savedTheme.text, appearance.text),
+            textOutline: typeof savedTheme.textOutline === "boolean" ? savedTheme.textOutline : appearance.textOutline,
+            textOutlineColor: validColor(savedTheme.textOutlineColor, appearance.textOutlineColor),
+            textOutlineWidth: typeof savedTheme.textOutlineWidth === "number" && Number.isFinite(savedTheme.textOutlineWidth) ? Math.min(3, Math.max(0.5, savedTheme.textOutlineWidth)) : appearance.textOutlineWidth,
+          });
+        } else {
+          setComparisonImageAppearance(imageAppearanceFromSite(appearance));
+        }
+      } else {
+        setComparisonImageAppearance(imageAppearanceFromSite(appearance));
+      }
+    } catch { /* Preview text can be re-entered if local storage is unavailable. */ }
+  }, [appearanceReady]);
+
+  useEffect(() => () => { if (comparisonPreviewUrl) URL.revokeObjectURL(comparisonPreviewUrl); }, [comparisonPreviewUrl]);
+
+  useEffect(() => {
+    if (!customCatalogsReady) return;
+    try {
+      window.localStorage.setItem("zzz-damage-lab-custom-wengines", JSON.stringify(customWEngines));
+      window.localStorage.setItem("zzz-damage-lab-custom-disc-drives", JSON.stringify(customDiscDrives));
+      window.localStorage.setItem("zzz-damage-lab-custom-agents", JSON.stringify(customAgents));
+    } catch { /* Custom catalog entries remain available for this session. */ }
+  }, [customCatalogsReady, customWEngines, customDiscDrives, customAgents]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-character-builds");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setSavedCharacterBuilds(parsed.filter((item): item is SavedCharacterBuild => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.agent === "string"));
+      }
+    } catch { /* Ignore unavailable or malformed saved builds. */ }
+    setSavedBuildsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!savedBuildsReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-character-builds", JSON.stringify(savedCharacterBuilds)); }
+    catch { /* Saved builds remain usable for this session if storage is unavailable. */ }
+  }, [savedBuildsReady, savedCharacterBuilds]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-team-presets");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setSavedTeamPresets(parsed.filter((preset): preset is SavedTeamPreset => Boolean(preset) && typeof preset === "object" && typeof preset.id === "string" && typeof preset.name === "string" && Array.isArray(preset.team)));
+      }
+    } catch { /* Ignore malformed team presets. */ }
+    setSavedTeamPresetsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!savedTeamPresetsReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-team-presets", JSON.stringify(savedTeamPresets)); }
+    catch { /* Presets remain available for this session if storage is unavailable. */ }
+  }, [savedTeamPresetsReady, savedTeamPresets]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-favorites");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setFavoriteEntries(parsed.filter((entry): entry is FavoriteEntry => Boolean(entry) && typeof entry === "object" && ["agent", "wengine", "disc", "rotation"].includes((entry as FavoriteEntry).type) && typeof (entry as FavoriteEntry).id === "string" && typeof (entry as FavoriteEntry).label === "string"));
+      }
+    } catch { /* Ignore malformed favorite data. */ }
+    setFavoritesReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!favoritesReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-favorites", JSON.stringify(favoriteEntries)); }
+    catch { /* Favorites remain available for this session if storage is unavailable. */ }
+  }, [favoritesReady, favoriteEntries]);
+
+  useEffect(() => () => { if (actionToastTimer.current !== null) window.clearTimeout(actionToastTimer.current); }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-cissia-starting-venom");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setCissiaStartingVenomByAgent(parsed as Record<string, string>);
+      }
+    } catch { /* Use the Mindscape default if saved starting Venom is unavailable. */ }
+    setCissiaStartingVenomReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!cissiaStartingVenomReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-cissia-starting-venom", JSON.stringify(cissiaStartingVenomByAgent)); }
+    catch { /* The manual starting Venom remains available for the current session. */ }
+  }, [cissiaStartingVenomReady, cissiaStartingVenomByAgent]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-kit-starting-stacks");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setKitStartingStacksByAgent(parsed as Record<string, string>);
+      }
+    } catch { /* Start kit counters at zero if saved values are unavailable. */ }
+    setKitStartingStacksReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!kitStartingStacksReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-kit-starting-stacks", JSON.stringify(kitStartingStacksByAgent)); }
+    catch { /* Starting kit stacks remain available for the current session. */ }
+  }, [kitStartingStacksReady, kitStartingStacksByAgent]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-kit-stack-resource-names");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setKitStackResourceNamesByAgent(parsed as Record<string, string>);
+      }
+    } catch { /* Use the generic resource label if saved names are unavailable. */ }
+  }, []);
+
+  useEffect(() => {
+    try { window.localStorage.setItem("zzz-damage-lab-kit-stack-resource-names", JSON.stringify(kitStackResourceNamesByAgent)); }
+    catch { /* Resource names remain available for the current session. */ }
+  }, [kitStackResourceNamesByAgent]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-kit-stack-resource-visibility");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) setKitStackResourceVisibleByAgent(parsed as Record<string, boolean>);
+      }
+    } catch { /* Show resource counters by default if saved preferences are unavailable. */ }
+  }, []);
+
+  useEffect(() => {
+    try { window.localStorage.setItem("zzz-damage-lab-kit-stack-resource-visibility", JSON.stringify(kitStackResourceVisibleByAgent)); }
+    catch { /* Visibility preferences remain available for the current session. */ }
+  }, [kitStackResourceVisibleByAgent]);
+
+  useEffect(() => {
+    try {
+      const savedCustomMoves = window.localStorage.getItem("zzz-damage-lab-custom-rotation-moves");
+      if (savedCustomMoves) {
+        const parsed: unknown = JSON.parse(savedCustomMoves);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setCustomRotationMovesByAgent(Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].every((move) => typeof move === "string"))));
+        }
+      }
+      const savedCustomMoveScalings = window.localStorage.getItem("zzz-damage-lab-custom-rotation-move-scalings");
+      if (savedCustomMoveScalings) {
+        const parsed: unknown = JSON.parse(savedCustomMoveScalings);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const restored: Record<string, Record<string, string>> = {};
+          for (const [agentName, rawScalings] of Object.entries(parsed)) {
+            if (!rawScalings || typeof rawScalings !== "object" || Array.isArray(rawScalings)) continue;
+            restored[agentName] = Object.fromEntries(Object.entries(rawScalings).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+          }
+          setCustomRotationMoveScalings(restored);
+        }
+      }
+      const savedRotations = window.localStorage.getItem("zzz-damage-lab-rotations");
+      if (savedRotations) {
+        const parsed: unknown = JSON.parse(savedRotations);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const restored: Record<string, RotationStep[]> = {};
+          for (const [agentName, rawSteps] of Object.entries(parsed)) {
+            if (!Array.isArray(rawSteps)) continue;
+            const steps = rawSteps.filter((step): step is RotationStep => Boolean(step) && typeof step === "object" && typeof step.ability === "string");
+            restored[agentName] = steps.map((step) => {
+              const defaults = level12AbilityDamage(agentName, step.ability);
+              if (!defaults) return step;
+              const needsMultiplier = !step.multiplier || step.multiplier === "0";
+              const needsMaimMultiplier = !step.maimMultiplier || step.maimMultiplier === "0";
+              const maimMultiplier = needsMaimMultiplier ? defaults.maimMultiplier : step.maimMultiplier;
+              return {
+                ...step,
+                multiplier: needsMultiplier ? defaults.multiplier : step.multiplier,
+                maimMultiplier,
+                maimInstances: Number(maimMultiplier) > 0 && step.maimInstances === "0" ? "1" : step.maimInstances,
+              };
+            });
+          }
+          setRotationStepsByAgent(restored);
+        }
+      }
+    } catch {
+      // Ignore malformed or unavailable local storage and start with empty rotations.
+    }
+    setCustomRotationMovesReady(true);
+    setRotationDataReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!customRotationMovesReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-custom-rotation-moves", JSON.stringify(customRotationMovesByAgent)); }
+    catch { /* Custom move names remain available for the current session. */ }
+    try { window.localStorage.setItem("zzz-damage-lab-custom-rotation-move-scalings", JSON.stringify(customRotationMoveScalings)); }
+    catch { /* Custom move scaling remains available for the current session. */ }
+  }, [customRotationMovesReady, customRotationMovesByAgent, customRotationMoveScalings]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-rotation-agent-order");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setRotationAgentOrder(parsed.filter((name): name is string => typeof name === "string"));
+      }
+    } catch { /* Use the default team order if saved order data is unavailable. */ }
+    setRotationAgentOrderReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!rotationAgentOrderReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-rotation-agent-order", JSON.stringify(rotationAgentOrder)); }
+    catch { /* Rotation order remains available for the current session. */ }
+  }, [rotationAgentOrderReady, rotationAgentOrder]);
+
+  useEffect(() => {
+    if (!rotationDataReady) return;
+    try {
+      window.localStorage.setItem("zzz-damage-lab-rotations", JSON.stringify(rotationStepsByAgent));
+    } catch {
+      // The rotation editor remains usable when browser storage is unavailable.
+    }
+  }, [rotationDataReady, rotationStepsByAgent]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("zzz-damage-lab-saved-rotations");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setSavedRotations(parsed.filter((item): item is SavedRotation => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.name === "string" && typeof item.agent === "string" && Array.isArray(item.steps)));
+      }
+    } catch { /* Ignore malformed or unavailable saved rotations. */ }
+    setSavedRotationsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!savedRotationsReady) return;
+    try { window.localStorage.setItem("zzz-damage-lab-saved-rotations", JSON.stringify(savedRotations)); }
+    catch { /* Saved rotations remain usable for this session if storage is unavailable. */ }
+  }, [savedRotationsReady, savedRotations]);
+
+  const allAgents = [...customAgents, ...agents].map((agent) => agentPortraitOverrides[agent.id] ? { ...agent, portrait: agentPortraitOverrides[agent.id] } : agent);
+  const factionOptions = Array.from(new Set(allAgents.map((agent) => agent.faction).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const allWEngines = [...wEngines, ...customWEngines];
+  const allDiscDrives = [...discDrives, ...customDiscDrives];
+  const discSelections = discSetAssignmentMode === "Manual"
+    ? manualDiscSelections
+    : discSetMode === "4+2"
+      ? Array.from({ length: 6 }, (_, slot) => discSetChoices[slot < 4 ? 0 : 1] ?? "")
+      : Array.from({ length: 6 }, (_, slot) => discSetChoices[Math.floor(slot / 2)] ?? "");
+  const discSetGroupCount = discSetAssignmentMode === "Manual" ? 6 : discSetMode === "4+2" ? 2 : 3;
+  const activeDiscGroupPieces = discSetAssignmentMode === "Manual" ? 1 : discSetMode === "4+2" && activeDiscSetGroup === 0 ? 4 : 2;
+  const whiteWaterBalladPieces = discSelections.filter((setName) => setName === "White Water Ballad").length;
+  const currentAgentFangedMetalPieces = discSelections.filter((setName) => setName === "Fanged Metal").length;
+  const mainAgentOptions = allAgents.filter(
+    (agent) => agent.group === mainAgentGroup &&
+      (mainAgentSpecialty === "All" || agent.specialty === mainAgentSpecialty) &&
+      agent.name !== selectedAgent &&
+      agent.name.toLowerCase().includes(mainAgentSearch.trim().toLowerCase())
+  );
+
+  const visibleAgents = allAgents.filter(
+    (agent) =>
+      (agentDatabaseGroup === "All" || agent.group === agentDatabaseGroup) &&
+      (selectedClass === "All" || agent.specialty === selectedClass) &&
+      (agentFactionFilter === "All" || agent.faction === agentFactionFilter) &&
+      (agentRankFilter === "All" || (agentRankFilter === "Unranked" ? !agent.rank : agent.rank === agentRankFilter))
+  ).sort((left, right) => {
+    const order = (agent: Agent) => agent.isCustom ? 0 : favoriteEntries.some((favorite) => favorite.type === "agent" && favorite.id === agent.id) ? 1 : 2;
+    return order(left) - order(right);
+  });
+
+  const currentAgent =
+    allAgents.find((agent) => agent.name === selectedAgent) ?? emptyAgentSelection;
+  const rotationOrderCandidates = [...new Set([currentAgent.name, ...team.filter(Boolean)].filter((name) => name && name !== "Choose an Agent"))];
+  const orderedRotationAgents = [
+    ...rotationAgentOrder.filter((name) => rotationOrderCandidates.includes(name)),
+    ...rotationOrderCandidates.filter((name) => !rotationAgentOrder.includes(name)),
+  ];
+  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia"]);
+  const isEtherVeilProvider = (agentName: string) => etherVeilCapableAgents.has(agentName) || Boolean(allAgents.find((agent) => agent.name === agentName)?.hasEtherVeil);
+  const partyEtherVeilProviders = [...new Set([currentAgent.name, ...team].filter((name) => name && name !== "Choose an Agent"))].filter(isEtherVeilProvider);
+  const etherVeilToggleAvailable = partyEtherVeilProviders.length > 0;
+  const activeEtherVeilProvider = partyEtherVeilProviders.includes(etherVeilProvider) ? etherVeilProvider : partyEtherVeilProviders[0] ?? "";
+  const isEtherVeilPresetActive = (effect: TeamBuffPreset) => etherVeilActive && (!effect.requiresEtherVeilFrom || activeEtherVeilProvider === effect.requiresEtherVeilFrom);
+  const currentAgentMoveData = agentMoveCatalog[currentAgent.id];
+  const specialtyStat = currentAgent.specialty === "Armorer"
+    ? "Laceration DMG"
+    : currentAgent.specialty === "Rupture"
+      ? "Sheer Force"
+      : undefined;
+  const damageElement = baseElementForAttribute(currentAgent.element);
+  const elementDamageStat = driveElementNames.includes(damageElement)
+    ? `${damageElement} DMG`
+    : undefined;
+  const buffDefinitions = [
+    ...buffInputDefinitions,
+    ...(elementDamageStat ? [{ stat: elementDamageStat, label: `${damageElement} DMG`, unit: "%" }] : []),
+    ...(currentAgent.specialty === "Armorer" ? [{ stat: "Laceration DMG", label: "Laceration DMG", unit: "%" }] : []),
+  ];
+  const teamBuffStatOptions = [...buffInputDefinitions.map((item) => item.stat), ...driveElementNames.map((element) => `${element} DMG`), "Laceration DMG", "DMG%", "Basic DMG%", "DMG Taken%", "Other Attribute DMG Taken%", "Stun DMG Multiplier%", "Stunned Chain Attack DMG%", "Target DEF Reduction%", "Target RES Reduction%", "Fire RES Reduction%", "Ice RES Reduction%"];
+  const getAdditionalAbilityRule = (agentName: string): AdditionalAbilityRule | undefined => {
+    const existing = additionalAbilityRules[agentName];
+    if (existing) return existing;
+    const custom = allAgents.find((agent) => agent.name === agentName)?.additionalAbility;
+    if (!custom) return undefined;
+    return {
+      requirement: custom.requirement,
+      triggers: custom.triggers ?? (custom.condition ? [{ condition: custom.condition, specialty: custom.specialty }] : [{ condition: "anyTeammate" }]),
+      source: "",
+    };
+  };
+  function getAgentConditionStat(agentName: string, stat: string): number {
+    if (agentName === currentAgent.name) return Number(getPreCombatTotal(stat)) || 0;
+    const slot = team.indexOf(agentName);
+    const buildId = slot >= 0 ? teamBuildSelections[slot] : undefined;
+    const build = buildId ? savedCharacterBuilds.find((item) => item.id === buildId && item.agent === agentName) : undefined;
+    if (build?.stats[stat] !== undefined) return Number(build.stats[stat]) || 0;
+    const agent = allAgents.find((item) => item.name === agentName);
+    const baseValue = stat === "HP" ? agent?.baseStats.hp : stat === "ATK" ? agent?.baseStats.atk : stat === "DEF" ? agent?.baseStats.def : stat === "Impact" ? agent?.baseStats.impact : stat === "Crit Rate" ? agent?.baseStats.critRate : stat === "Crit DMG" ? agent?.baseStats.critDamage : stat === "Anomaly Proficiency" ? agent?.baseStats.anomalyProficiency : stat === "Anomaly Mastery" ? agent?.baseStats.anomalyMastery : undefined;
+    return baseValue ?? 0;
+  }
+  function getCustomIfThenValue(agentName: string, buff: CustomAbilityBuff) {
+    const rule = buff.ifThen;
+    if (!rule) return { value: buff.value, conditionMet: true };
+    const current = getAgentConditionStat(agentName, rule.conditionStat);
+    const threshold = Number(rule.threshold) || 0;
+    const conditionMet = rule.operator === ">" ? current > threshold : rule.operator === ">=" ? current >= threshold : rule.operator === "<" ? current < threshold : rule.operator === "<=" ? current <= threshold : current === threshold;
+    if (!conditionMet) return { value: "0", conditionMet: false };
+    const stepSize = Number(rule.stepSize) || 0;
+    const stepBonus = Number(rule.bonusPerStep) || 0;
+    const distanceFromThreshold = rule.operator === "<" || rule.operator === "<=" ? threshold - current : current - threshold;
+    const steps = stepSize > 0 ? Math.floor(Math.max(0, distanceFromThreshold) / stepSize) : 0;
+    let value = Math.max(0, steps * stepBonus);
+    const cap = rule.maxBonus.trim() === "" ? undefined : Number(rule.maxBonus);
+    if (cap !== undefined && Number.isFinite(cap)) value = Math.min(value, cap);
+    return { value: String(Number(value.toFixed(2))), conditionMet: true };
+  }
+  const getTeamBuffPresets = (agentName: string): TeamBuffPreset[] => {
+    const base = teamBuffPresets[agentName] ?? [];
+    const owner = allAgents.find((agent) => agent.name === agentName);
+    const custom = owner?.additionalAbility;
+    const veilBuffs = (owner?.etherVeilBuffs ?? []).map((buff, index) => {
+      const computed = getCustomIfThenValue(agentName, buff);
+      return {
+        label: `Ether Veil: ${buff.name || buff.stat} (${index + 1})`,
+        stat: buff.stat,
+        value: computed.value,
+        source: "",
+        requiresEtherVeil: true,
+        requiresEtherVeilFrom: agentName,
+        dynamicValue: Boolean(buff.ifThen),
+        conditionMet: computed.conditionMet,
+      };
+    });
+    if (!custom) return [...base, ...veilBuffs];
+    const customBuffs = custom.buffs ?? (custom.stat ? [{ id: "legacy-additional-buff", name: "", stat: custom.stat, value: custom.value ?? "", ifThen: custom.ifThen }] : []);
+    return [...base, ...veilBuffs, ...customBuffs.map((buff, index) => {
+      const computed = getCustomIfThenValue(agentName, buff);
+      return { label: `Additional Ability: ${custom.effectName || "Custom effect"} · ${buff.name || buff.stat} (${index + 1})`, stat: buff.stat, value: computed.value, source: "", selfOnly: custom.selfOnly, dynamicValue: Boolean(buff.ifThen), conditionMet: computed.conditionMet };
+    })];
+  };
+  const getTeamBuffSetting = (agentName: string, effect: TeamBuffPreset) => {
+    const saved = teamBuffSettings[`${agentName}::${effect.label}`];
+    return saved
+      ? { ...saved, ...(effect.dynamicValue ? { stat: effect.stat, value: effect.value } : {}) }
+      : { enabled: true, stat: effect.stat, value: effect.value };
+  };
+  const selectedWEngine = allWEngines.find((item) => item.name === engine);
+  const getTeamEngineChoice = (slot: number, agentName: string) => {
+    const explicit = teamEngineSelections[slot];
+    if (explicit) return explicit;
+    const build = savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot]);
+    if (build) return build.engine;
+    return agentName === currentAgent.name ? selectedWEngine?.name ?? "None" : "None";
+  };
+  const resolveDriveSetGroups = (assignmentMode: "Preset" | "Manual", manual: string[], mode: "4+2" | "2+2+2", choices: string[]): DriveSetGroup[] => {
+    if (assignmentMode === "Manual") return [...new Set(manual.filter(Boolean))].map((name) => ({ name, pieces: manual.filter((piece) => piece === name).length }));
+    return (mode === "4+2" ? [{ name: choices[0] ?? "", pieces: 4 }, { name: choices[1] ?? "", pieces: 2 }] : choices.slice(0, 3).map((name) => ({ name, pieces: 2 }))).filter((group) => group.name);
+  };
+  const agentHasFangedMetalFourPiece = (agentName: string) => {
+    const slot = team.indexOf(agentName);
+    const build = slot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot] && item.agent === agentName) : undefined;
+    const hasSavedFangedSet = Boolean(build && resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices).some((group) => group.name === "Fanged Metal" && group.pieces >= 4));
+    return hasSavedFangedSet || (agentName === currentAgent.name && currentAgentFangedMetalPieces >= 4);
+  };
+  const teamHasFangedMetalFourPiece = [...new Set([currentAgent.name, ...team])].some((name) => agentHasFangedMetalFourPiece(name));
+  const getTeamLoadoutSummary = (slot: number, agentName: string) => {
+    const build = savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot]);
+    const engineName = getTeamEngineChoice(slot, agentName);
+    const refinement = normalizeEngineRefinement(teamEngineRefinements[slot] ?? build?.engineRefinement ?? (agentName === currentAgent.name ? engineRefinement : undefined));
+    const groups = build
+      ? resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices)
+      : agentName === currentAgent.name
+        ? resolveDriveSetGroups(discSetAssignmentMode, manualDiscSelections, discSetMode, discSetChoices)
+        : [];
+    return {
+      engine: engineName === "None" ? "None equipped" : `${engineName} · ${refinement}`,
+      discs: groups.map((group) => `${group.name} (${group.pieces}-pc)`).join(" · ") || "No Drive Disc sets",
+    };
+  };
+  const compatibleTeamEngines = (agentName: string) => {
+    const specialty = allAgents.find((item) => item.name === agentName)?.specialty;
+    return allWEngines.filter((item) => item.specialty === specialty);
+  };
+  const abilityCheckMemberNames = [...new Set([...team.filter(Boolean), currentAgent.name].filter((name) => name && name !== "Choose an Agent"))];
+  const sunnaCatGazeEligible = abilityCheckMemberNames.includes("Sunna") && (currentAgent.specialty === "Attack" || currentAgent.specialty === "Anomaly");
+  const teamAftershockProviders = abilityCheckMemberNames.filter((name) => aftershockAgentNames.has(name) || Boolean(allAgents.find((agent) => agent.name === name)?.hasAftershock));
+  const aftershockEligible = teamAftershockProviders.some((name) => name !== currentAgent.name);
+  const aftershockSkillCap = (agentName: string) => skillLevelCap(agentName === currentAgent.name ? mindscape : teamMindscapes[team.indexOf(agentName)] ?? "M0");
+  const aftershockStepMultiplier = (agentName: string) => scaleMoveMultiplier(aftershockMultiplierFor(agentName), 12, aftershockSkillCap(agentName));
+  const isAdditionalAbilityMet = (agentName: string) => {
+    const agent = allAgents.find((item) => item.name === agentName);
+    const rule = getAdditionalAbilityRule(agentName);
+    if (!agent || !rule) return false;
+    if (rule.alwaysActive || rule.triggers?.some((trigger) => trigger.condition === "always")) return true;
+    const teammates = abilityCheckMemberNames.filter((name) => name !== agentName).map((name) => allAgents.find((item) => item.name === name)).filter((item): item is Agent => Boolean(item));
+    if (rule.triggers) return teammates.some((other) => rule.triggers?.some((trigger) => trigger.condition === "anyTeammate" || (trigger.condition === "sameFaction" && agent.faction !== "Unknown" && agent.faction === other.faction) || (trigger.condition === "sameElement" && agent.element !== "Unknown" && agent.element === other.element) || (trigger.condition === "specialty" && trigger.specialty === other.specialty)));
+    return teammates.some((other) => Boolean(rule.specialties?.includes(other.specialty)) || Boolean(rule.sameFaction && ((agent.faction !== "Unknown" && agent.faction === other.faction) || (roscaeliferFactionGroup.has(agent.name) && roscaeliferFactionGroup.has(other.name)))) || Boolean(rule.sameElement && agent.element !== "Unknown" && agent.element === other.element) || Boolean(rule.anyTeammate));
+  };
+  const isAdditionalAbilityPreset = (effect?: TeamBuffPreset) => Boolean(effect?.label.startsWith("Additional Ability:"));
+  const teamBuffMindscapeLevel = (agentName: string) => {
+    const slot = team.indexOf(agentName);
+    const level = slot >= 0 ? teamMindscapes[slot] ?? "M0" : "M0";
+    return Number(level.replace("M", "")) || 0;
+  };
+  const stunBuffProviders = [...new Set([...team.filter(Boolean), currentAgent.name].filter((name) => name && name !== "Choose an Agent"))];
+  const stunBuffMindscapeLevel = (agentName: string) => agentName === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(agentName);
+  const enabledTeamBuffTotals = Object.entries(teamBuffSettings).reduce<Record<string, number>>((totals, [key, setting]) => {
+    const divider = key.indexOf("::");
+    const agentName = key.slice(0, divider);
+    const effectLabel = key.slice(divider + 2);
+    const preset = getTeamBuffPresets(agentName).find((effect) => effect.label === effectLabel);
+    const mindscapeUnlocked = !preset?.mindscape || stunBuffMindscapeLevel(agentName) >= preset.mindscape;
+    if (setting.enabled && (team.includes(agentName) || currentAgent.name === agentName) && mindscapeUnlocked && preset?.conditionMet !== false && (!preset?.selfOnly || currentAgent.name === agentName) && (!preset?.requiresEtherVeil || isEtherVeilPresetActive(preset)) && setting.stat && setting.stat !== "Stun DMG Multiplier%" && !isAdditionalAbilityPreset(preset)) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
+    return totals;
+  }, {});
+  enabledTeamBuffTotals["Stun DMG Multiplier%"] = stunBuffProviders.reduce((total, agentName) => {
+    const effects = getTeamBuffPresets(agentName);
+    return total + effects.reduce((agentTotal, effect) => {
+      if (effect.stat !== "Stun DMG Multiplier%" || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape) || effect.conditionMet === false || (effect.requiresEtherVeil && !isEtherVeilPresetActive(effect)) || (isAdditionalAbilityPreset(effect) && (!isAdditionalAbilityMet(agentName) || (effect.selfOnly && currentAgent.name !== agentName)))) return agentTotal;
+      const setting = getTeamBuffSetting(agentName, effect);
+      return setting.enabled && setting.stat === "Stun DMG Multiplier%" ? agentTotal + (Number(setting.value) || 0) : agentTotal;
+    }, 0);
+  }, 0);
+  const unstunnedStunDamageBonus = stunBuffProviders.reduce((total, agentName) => {
+    const effects = getTeamBuffPresets(agentName);
+    return total + effects.reduce((agentTotal, effect) => {
+      if (effect.stat !== "Stun DMG Multiplier%" || !effect.appliesWhileUnstunned || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape) || effect.conditionMet === false || (effect.requiresEtherVeil && !isEtherVeilPresetActive(effect)) || (isAdditionalAbilityPreset(effect) && (!isAdditionalAbilityMet(agentName) || (effect.selfOnly && currentAgent.name !== agentName)))) return agentTotal;
+      const setting = getTeamBuffSetting(agentName, effect);
+      return setting.enabled && setting.stat === "Stun DMG Multiplier%" ? agentTotal + (Number(setting.value) || 0) : agentTotal;
+    }, 0);
+  }, 0);
+  for (const agentName of stunBuffProviders) {
+    for (const effect of getTeamBuffPresets(agentName)) {
+      if (!isAdditionalAbilityPreset(effect) || effect.stat === "Stun DMG Multiplier%" || !isAdditionalAbilityMet(agentName) || effect.conditionMet === false || (effect.selfOnly && currentAgent.name !== agentName) || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape)) continue;
+      const setting = getTeamBuffSetting(agentName, effect);
+      if (setting.enabled && setting.stat) enabledTeamBuffTotals[setting.stat] = (enabledTeamBuffTotals[setting.stat] ?? 0) + (Number(setting.value) || 0);
+    }
+  }
+  const teamEngines = team.flatMap((agentName, slot) => {
+    if (!agentName) return [];
+    const name = getTeamEngineChoice(slot, agentName);
+    if (!name || name === "None") return [];
+    const build = savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot]);
+    const refinement = agentName === currentAgent.name && name === selectedWEngine?.name
+      ? engineRefinement
+      : teamEngineRefinements[slot] ?? build?.engineRefinement;
+    return [{ name, refinement: normalizeEngineRefinement(refinement), agent: agentName }];
+  });
+  const selectedEnginePassives = [...new Map(teamEngines.map((equipped) => [equipped.name, equipped])).values()].flatMap((equipped) => {
+    const selected = allWEngines.find((item) => item.name === equipped.name);
+    const wearer = allAgents.find((item) => item.name === equipped.agent);
+    if (!selected || (wearer && wearer.specialty !== selected.specialty)) return [];
+    const passiveDescription = wEnginePassiveDescriptions[equipped.name] ?? "";
+    const conditionControlled = equipped.name === selectedWEngine?.name && equipped.agent === currentAgent.name && hasConditionalEnginePassive(passiveDescription);
+    if (conditionControlled && !engineEffectEnabled) return [];
+    return (wEngineTeamPassives[equipped.name] ?? []).map((passive) => ({ ...passive, value: String(passive.refinementValues?.[refinementIndex(equipped.refinement)] ?? passive.value) }));
+  });
+  for (const passive of selectedEnginePassives) enabledTeamBuffTotals[passive.stat] = (enabledTeamBuffTotals[passive.stat] ?? 0) + Number(passive.value);
+  if (selectedWEngine && !wEngineTeamPassives[selectedWEngine.name] && selectedWEngine.name !== "Cloudcleave Radiance" && selectedWEngine.specialty === currentAgent.specialty) {
+    for (const effect of parseEnginePassiveEffects(wEnginePassiveDescriptions[selectedWEngine.name] ?? "", engineRefinement)) {
+      if (!effect.conditional || engineEffectEnabled) enabledTeamBuffTotals[effect.stat] = (enabledTeamBuffTotals[effect.stat] ?? 0) + effect.value;
+    }
+  }
+  if (selectedWEngine?.customBuffs && selectedWEngine.specialty === currentAgent.specialty) {
+    for (const buff of selectedWEngine.customBuffs) enabledTeamBuffTotals[buff.stat] = (enabledTeamBuffTotals[buff.stat] ?? 0) + (Number(buff.value) || 0);
+  }
+  const statNames = [
+    ...standardStatNames,
+    ...(elementDamageStat ? [elementDamageStat] : []),
+    ...(currentAgent.specialty === "Armorer" ? ["Overcrit"] : []),
+    ...(specialtyStat ? [specialtyStat] : []),
+  ];
+
+  const attackerLevelCoefficient = 794;
+  const resolvedDamageBasis = damageBasis === "Sheer Force" && currentAgent.specialty !== "Rupture" ? "ATK" : damageBasis === "Sharp" && currentAgent.specialty !== "Armorer" ? "ATK" : damageBasis;
+  const isAnomalyDamage = resolvedDamageBasis === "Anomaly";
+  const isSharpDamage = resolvedDamageBasis === "Sharp";
+  const attackStatForDamage = resolvedDamageBasis === "Sheer Force" ? "Sheer Force" : isSharpDamage ? "DEF" : "ATK";
+  const baseDamageStat = Number(getFinalStatTotal(attackStatForDamage)) || 0;
+  const skillScale = Math.max(0, Number(skillMultiplier) || 0) / 100;
+  const anomalyProcScale = Math.max(0, Number(anomalyMultiplier) || 0) / 100;
+  const anomalyProficiencyMultiplier = Math.max(0, Number(getFinalStatTotal("Anomaly Proficiency")) || 0) / 100;
+  const anomalyLevelFactor = Math.max(0, Number(anomalyLevelMultiplier) || 0);
+  const attackTypeBonus = (attackType === "Chain Attack" && enemyState === "Stunned" ? (enabledTeamBuffTotals["Stunned Chain Attack DMG%"] ?? 0) : 0) + (attackType === "Basic Attack" ? (enabledTeamBuffTotals["Basic DMG%"] ?? 0) : 0);
+  const cloudcleaveVeilDamageBonus = selectedWEngine?.name === "Cloudcleave Radiance" && etherVeilActive ? 25 : 0;
+  const yeShunguangUnityDamageBonus = currentAgent.name === "Ye Shunguang" ? 25 + (Number(mindscape.replace("M", "")) >= 1 ? 10 : 0) : 0;
+  const damageBonusPercent = Math.max(-100, Number(getFinalStatTotal(elementDamageStat ?? "")) || 0) + (Number(extraDamageBonus) || 0) + (enabledTeamBuffTotals["DMG%"] ?? 0) + attackTypeBonus + cloudcleaveVeilDamageBonus + yeShunguangUnityDamageBonus;
+  const damageBonusMultiplier = Math.max(0, 1 + damageBonusPercent / 100);
+  const isStepInEtherVeil = (step: RotationStep) => step.inEtherVeil ?? etherVeilActive;
+  const rotationDamageBonusMultiplier = (step: RotationStep) => {
+    const veilBonus = selectedWEngine?.name === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0;
+    return Math.max(0, 1 + (damageBonusPercent - cloudcleaveVeilDamageBonus + veilBonus) / 100);
+  };
+  const anomalyDamageBonusMultiplier = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100);
+  const sharpDamageMultiplier = Math.max(0, 1 + (Number(sharpDamageBonus) || 0) / 100);
+  const rawCritRate = Math.max(0, Number(getFinalStatTotal("Crit Rate")) || 0);
+  const critRate = Math.min(100, rawCritRate) / 100;
+  const critDamage = Math.max(0, Number(getFinalStatTotal("Crit DMG")) || 0) / 100;
+  const lacerationBonus = Math.max(0, Number(getFinalStatTotal("Laceration DMG")) || 0) / 100;
+  const critMultiplier = critMode === "Critical" ? 1 + critDamage : critMode === "Non-critical" ? 1 : 1 + critRate * critDamage;
+  const armorerExtraCritChance = Math.min(100, Math.max(0, rawCritRate - 100)) / 100;
+  const armorerLacerationMultiplier = critMode === "Non-critical" ? 1 : critMode === "Critical"
+    ? 1 + lacerationBonus * (1 + armorerExtraCritChance)
+    : 1 + critRate * lacerationBonus * (1 + armorerExtraCritChance);
+  const effectiveCritMultiplier = isSharpDamage ? armorerLacerationMultiplier : isAnomalyDamage && !anomalyCanCrit ? 1 : critMultiplier;
+  const penRatio = Math.min(100, Math.max(0, Number(getFinalStatTotal("PEN Ratio")) || 0)) / 100;
+  const penFlat = Math.max(0, Number(getFinalStatTotal("PEN")) || 0);
+  const yeShunguangUnityDefenseIgnore = currentAgent.name === "Ye Shunguang" && Number(mindscape.replace("M", "")) >= 1 ? 20 : 0;
+  const targetDefenseReduction = Math.min(100, Math.max(0, (enabledTeamBuffTotals["Target DEF Reduction%"] ?? 0) + yeShunguangUnityDefenseIgnore)) / 100;
+  const effectiveEnemyDefense = Math.max(0, (Number(enemyDefense) || 0) * (1 - targetDefenseReduction) * (1 - penRatio) - penFlat);
+  const defenseMultiplier = attackerLevelCoefficient / (attackerLevelCoefficient + effectiveEnemyDefense);
+  const matchingElementResReduction = enabledTeamBuffTotals[`${damageElement} RES Reduction%`] ?? 0;
+  const cloudcleaveResIgnore = selectedWEngine?.name === "Cloudcleave Radiance" ? 20 : 0;
+  const targetResReduction = (enabledTeamBuffTotals["Target RES Reduction%"] ?? 0) + matchingElementResReduction + cloudcleaveResIgnore;
+  const resistanceMultiplier = Math.max(0, 1 - ((Number(enemyResistance) || 0) - targetResReduction) / 100);
+  const usesStunMultiplier = enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive);
+  const targetStunDamageFactor = usesStunMultiplier ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (enabledTeamBuffTotals["Stun DMG Multiplier%"] ?? 0)) / 100 : 1 + unstunnedStunDamageBonus / 100;
+  const targetDamageTakenMultiplier = targetStunDamageFactor * (1 + (enabledTeamBuffTotals["DMG Taken%"] ?? 0) / 100) * (damageElement !== "Ice" ? 1 + (enabledTeamBuffTotals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
+  const targetDamageMultiplierForRotationStep = (step: RotationStep, agentElement = currentAgent.element) => {
+    const stepDamageElement = baseElementForAttribute(agentElement);
+    const stepIsStunned = step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive));
+    const stunFactor = stepIsStunned
+      ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (enabledTeamBuffTotals["Stun DMG Multiplier%"] ?? 0)) / 100
+      : 1 + unstunnedStunDamageBonus / 100;
+    return stunFactor * (1 + (enabledTeamBuffTotals["DMG Taken%"] ?? 0) / 100) * (stepDamageElement !== "Ice" ? 1 + (enabledTeamBuffTotals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
+  };
+  const damageBreakdown = [
+    { label: isSharpDamage ? "Final DEF (Sharp scaling)" : resolvedDamageBasis === "Sheer Force" ? "Base Sheer Force" : "Final ATK", value: baseDamageStat, display: baseDamageStat.toFixed(1) },
+    ...(isAnomalyDamage ? [
+      { label: "Anomaly proc multiplier", value: anomalyProcScale, display: anomalyProcScale.toFixed(2) + "× (" + anomalyMultiplier + "% ATK)" },
+      { label: "Anomaly Proficiency (AP ÷ 100)", value: anomalyProficiencyMultiplier, display: anomalyProficiencyMultiplier.toFixed(3) + "×" },
+      { label: "Anomaly level multiplier", value: anomalyLevelFactor, display: anomalyLevelFactor.toFixed(3) + "×" },
+      { label: "Elemental / general DMG bonus", value: damageBonusMultiplier, display: damageBonusMultiplier.toFixed(3) + "× (" + damageBonusPercent.toFixed(1) + "%)" },
+      { label: "Anomaly DMG bonus", value: anomalyDamageBonusMultiplier, display: anomalyDamageBonusMultiplier.toFixed(3) + "× (" + (Number(anomalyDamageBonus) || 0).toFixed(1) + "%)" },
+      { label: "Crit factor", value: effectiveCritMultiplier, display: anomalyCanCrit ? effectiveCritMultiplier.toFixed(3) + "×" : "1.000× (standard Anomaly cannot crit)" },
+    ] : isSharpDamage ? [
+      { label: "Skill multiplier of DEF", value: skillScale, display: skillScale.toFixed(2) + "× (" + skillMultiplier + "% DEF)" },
+      { label: "Elemental / general DMG bonus", value: damageBonusMultiplier, display: damageBonusMultiplier.toFixed(3) + "× (" + damageBonusPercent.toFixed(1) + "%)" },
+      { label: "Sharp DMG bonus", value: sharpDamageMultiplier, display: sharpDamageMultiplier.toFixed(3) + "× (" + (Number(sharpDamageBonus) || 0).toFixed(1) + "%)" },
+      { label: "Laceration crit factor", value: effectiveCritMultiplier, display: effectiveCritMultiplier.toFixed(3) + "× (Laceration " + lacerationBonus.toFixed(1) + "%; Crit Rate " + rawCritRate.toFixed(1) + "%)" },
+    ] : [
+      { label: "Skill multiplier", value: skillScale, display: skillScale.toFixed(2) + "× (" + skillMultiplier + "% ATK)" },
+      { label: "Damage bonus", value: damageBonusMultiplier, display: damageBonusMultiplier.toFixed(3) + "× (" + damageBonusPercent.toFixed(1) + "%)" },
+      { label: critMode === "Expected" ? "Expected crit factor" : critMode + " factor", value: effectiveCritMultiplier, display: effectiveCritMultiplier.toFixed(3) + "×" },
+    ]),
+    { label: "Enemy defense factor (Lv. 60 attacker)", value: defenseMultiplier, display: defenseMultiplier.toFixed(3) + "×" },
+    { label: "Enemy resistance factor", value: resistanceMultiplier, display: resistanceMultiplier.toFixed(3) + "×" },
+    { label: usesStunMultiplier ? currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive && enemyState !== "Stunned" ? "Ye Enlightened Mind stun factor" : "Stun damage-taken factor" : "Target state factor", value: targetDamageTakenMultiplier, display: targetDamageTakenMultiplier.toFixed(3) + "×" },
+  ];
+  const mainHitDamage = damageBreakdown.reduce((product, factor) => product * factor.value, 1);
+  const maimScale = Math.max(0, Number(maimMultiplier) || 0) / 100;
+  const maimCount = Math.min(3, Math.max(0, Math.floor(Number(maimInstances) || 0)));
+  const maimDamagePerInstance = isSharpDamage
+    ? baseDamageStat * maimScale * damageBonusMultiplier * sharpDamageMultiplier *
+      armorerLacerationMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageTakenMultiplier
+    : 0;
+  const totalMaimDamage = maimDamagePerInstance * maimCount;
+  const estimatedDamage = mainHitDamage + totalMaimDamage;
+  // Rotation moves are direct skill hits. For Anomaly agents, the calculator's
+  // main estimate can be an Anomaly proc (which may have a blank/zero proc
+  // multiplier), so derive move damage from ATK instead of scaling that proc.
+  const cissiaVenomAddedByStep = (step: RotationStep) => {
+    if (step.ability === "Basic Attack: Tongue Flick") return (step.inStun ?? enemyState === "Stunned") ? 3 : 2;
+    if (step.ability === "EX Special Attack: Venomous Bite") return 3 + Math.min(3, Math.floor(Math.max(0, Number(step.cissiaExtraEnergy) || 0) / 20));
+    if (step.ability === "Chain Attack: Gang Operation" || step.ability === "Ultimate: Ophidiophobia") return 3 + (Number(mindscape.replace("M", "")) >= 2 && (step.inStun ?? enemyState === "Stunned") ? 3 : 0);
+    return 0;
+  };
+  const cissiaVenomStacksBefore = (step: RotationStep) => {
+    if (currentAgent.name !== "Cissia") return 0;
+    const manualStartingVenom = cissiaStartingVenomByAgent.Cissia;
+    let stacks = manualStartingVenom === undefined ? (Number(mindscape.replace("M", "")) >= 1 ? 6 : 3) : Math.max(0, Number(manualStartingVenom) || 0);
+    for (const item of rotationStepsByAgent.Cissia ?? []) {
+      if (item.id === step.id) break;
+      if (item.ability === "Corrode Bone") stacks = Math.max(0, stacks - Math.max(0, Math.floor(Number(item.hits) || 0)));
+      else if (item.ability === "Basic Attack: Serpent's Kiss" && Math.max(0, Math.floor(Number(item.hits) || 0)) > 0) stacks = 0;
+      else stacks += cissiaVenomAddedByStep(item);
+    }
+    return stacks;
+  };
+  const cissiaVenomStacksAfter = (step: RotationStep) => {
+    const stacks = cissiaVenomStacksBefore(step);
+    if (step.ability === "Corrode Bone") return Math.max(0, stacks - Math.max(0, Math.floor(Number(step.hits) || 0)));
+    if (step.ability === "Basic Attack: Serpent's Kiss" && Math.max(0, Math.floor(Number(step.hits) || 0)) > 0) return 0;
+    return stacks + cissiaVenomAddedByStep(step);
+  };
+  const kitStacksBefore = (agentName: string, step: RotationStep) => {
+    const starting = agentName === "Cissia"
+      ? (cissiaStartingVenomByAgent.Cissia === undefined ? (Number(mindscape.replace("M", "")) >= 1 ? 6 : 3) : Math.max(0, Number(cissiaStartingVenomByAgent.Cissia) || 0))
+      : Math.max(0, Number(kitStartingStacksByAgent[agentName]) || 0);
+    let stacks = starting;
+    for (const item of rotationStepsByAgent[agentName] ?? []) {
+      if (item.id === step.id) break;
+      stacks = agentName === "Cissia"
+        ? cissiaVenomStacksAfter(item)
+        : Math.max(0, stacks + (Number(item.kitStackGain) || 0) - (Number(item.kitStackSpend) || 0));
+    }
+    return stacks;
+  };
+  const kitStacksAfter = (agentName: string, step: RotationStep) => agentName === "Cissia"
+    ? cissiaVenomStacksAfter(step)
+    : Math.max(0, kitStacksBefore(agentName, step) + (Number(step.kitStackGain) || 0) - (Number(step.kitStackSpend) || 0));
+  const calculateRotationStepDamage = (step: RotationStep) => {
+    const fangedMultiplier = teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1;
+    const calculateBaseDamage = () => {
+    const multiplier = Math.max(0, Number(step.multiplier) || 0) / 100;
+    const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
+    const cissiaVenomBefore = cissiaVenomStacksBefore(step);
+    const cissiaCorrodeTriggers = currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? Math.min(hits, cissiaVenomBefore) : 0;
+    const cissiaCashoutStacks = currentAgent.name === "Cissia" && step.ability === "Basic Attack: Serpent's Kiss" && hits > 0 ? cissiaVenomBefore : 0;
+    if (step.isEmberburst || step.ability === "Emberburst") return currentAgent.name === "Sunbringer" ? Math.max(0, Number(step.embermark) || 0) : 0;
+    if (currentAgent.name === "Cissia" && step.ability === "Venom Count") return 0;
+    if (step.isAftershock) {
+      const providerName = step.aftershockProvider ?? "";
+      const provider = allAgents.find((item) => item.name === providerName);
+      if (!provider) return 0;
+      const providerSlot = team.indexOf(providerName);
+      const providerBuild = providerSlot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[providerSlot] && item.agent === providerName) : undefined;
+      const providerBaseAtk = provider.baseStats.atk;
+      const providerAtk = providerName === currentAgent.name ? Number(getFinalStatTotal("ATK")) || providerBaseAtk : Number(providerBuild?.stats.ATK) || providerBaseAtk;
+      const providerCritDamage = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit DMG")) || 0 : Number(providerBuild?.stats["Crit DMG"]) || provider.baseStats.critDamage;
+      const providerCritRate = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit Rate")) || 0 : Number(providerBuild?.stats["Crit Rate"]) || provider.baseStats.critRate;
+      const providerCrit = critMode === "Expected" ? 1 + Math.min(100, providerCritRate) / 100 * providerCritDamage / 100 : critMode === "Critical" ? 1 + providerCritDamage / 100 : 1;
+      return providerAtk * multiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * providerCrit;
+    }
+    if (step.ability === "Cat’s Gaze") {
+      if (!sunnaCatGazeEligible || (currentAgent.specialty !== "Attack" && currentAgent.specialty !== "Anomaly")) return 0;
+      const triggerType = currentAgent.specialty;
+      const sunnaSlot = team.indexOf("Sunna");
+      const sunnaMindscape = sunnaSlot >= 0 ? Number((teamMindscapes[sunnaSlot] ?? "M0").replace("M", "")) || 0 : 0;
+      const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && activeEtherVeilProvider === "Sunna" ? (triggerType === "Attack" ? 200 : 300) : 0;
+      const gazeMultiplier = ((triggerType === "Attack" ? 300 : 480) + m2Bonus) / 100;
+      const gazeCrit = triggerType === "Anomaly" ? 1 + (Number(getFinalStatTotal("Crit DMG")) + 150) / 100 : critMultiplier;
+      return (Number(getFinalStatTotal("ATK")) || 0) * gazeMultiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * gazeCrit;
+    }
+    if (step.anomalyProc) {
+      const anomalyCritMultiplier = anomalyCanCrit ? critMultiplier : 1;
+      const attack = Number(getFinalStatTotal("ATK")) || 0;
+      const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+      if (step.anomalyType === "Polarity Disorder") {
+        const originalDisorderShare = Math.max(0, Number(step.originalDisorderShare) || 0) / 100;
+        const apMultiplier = Math.max(0, Number(step.apMultiplier) || 0) / 100;
+        return (attack * multiplier * originalDisorderShare + (Number(getFinalStatTotal("Anomaly Proficiency")) || 0) * apMultiplier) * procFactors;
+      }
+      if (step.anomalyType === "Abloom") {
+        const sourceAp = Math.max(0, step.sourceAnomalyAp === undefined || step.sourceAnomalyAp.trim() === "" ? Number(getFinalStatTotal("Anomaly Proficiency")) || 0 : Number(step.sourceAnomalyAp) || 0);
+        const apRate = abloomApRates[step.sourceAnomalyElement ?? "Physical"] ?? 0;
+        return attack * multiplier * sourceAp * apRate * procFactors;
+      }
+      return attack * multiplier * hits * anomalyProficiencyMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    }
+    const moveBase = isSharpDamage ? baseDamageStat : Number(getFinalStatTotal("ATK")) || 0;
+    const moveCrit = isSharpDamage ? armorerLacerationMultiplier : critMultiplier;
+    const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    const corrodeBoneMove = level12AbilityDamage("Cissia", "Corrode Bone");
+    const corrodeBoneMultiplier = Math.max(0, Number(corrodeBoneMove?.multiplier) || 0) / 100 * (1 + multiplierGrowthPerLevel * ((Number(step.skillLevel) || 12) - 12));
+    const cissiaCashoutDamage = cissiaCashoutStacks * (Number(getFinalStatTotal("ATK")) || 0) * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    const maimMultiplierForStep = Math.max(0, Number(step.maimMultiplier) || 0) / 100;
+    const maimHits = Math.min(3, Math.max(0, Math.floor(Number(step.maimInstances) || 0)));
+    const maim = isSharpDamage && step.isMaimAction ? baseDamageStat * maimMultiplierForStep * rotationDamageBonusMultiplier(step) * sharpDamageMultiplier * armorerLacerationMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * maimHits : 0;
+    return main + maim + cissiaCashoutDamage;
+    };
+    return calculateBaseDamage() * fangedMultiplier;
+  };
+  const calculateRotationDamage = (steps: RotationStep[]) => steps.reduce((total, step) => total + calculateRotationStepDamage(step), 0);
+  const calculateTeammateRotationDamage = (agentName: string, catGazeMode: "all" | "exclude" | "only" = "all", excludeAftershock = false, aftershockProvider?: string) => {
+    const agent = allAgents.find((item) => item.name === agentName);
+    if (!agent) return 0;
+    const slot = team.indexOf(agentName);
+    const build = slot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot] && item.agent === agentName) : undefined;
+    const stat = (name: string) => {
+      const saved = Number(build?.stats[name]);
+      if (Number.isFinite(saved) && saved > 0) return saved;
+      const base = agent.baseStats;
+      const baseValues: Record<string, number> = { HP: base.hp, ATK: base.atk, DEF: base.def, Impact: base.impact, "Crit Rate": base.critRate, "Crit DMG": base.critDamage, "Anomaly Proficiency": base.anomalyProficiency, "Anomaly Mastery": base.anomalyMastery };
+      return baseValues[name] ?? 0;
+    };
+    const steps = (rotationStepsByAgent[agentName] ?? []).filter((step) => (catGazeMode === "all" || (catGazeMode === "only" ? step.ability === "Cat’s Gaze" : step.ability !== "Cat’s Gaze")) && (!excludeAftershock || !step.isAftershock) && (!aftershockProvider || (step.isAftershock && step.aftershockProvider === aftershockProvider)));
+    const crit = critMode === "Expected" ? 1 + Math.min(100, stat("Crit Rate")) / 100 * stat("Crit DMG") / 100 : critMode === "Critical" ? 1 + stat("Crit DMG") / 100 : 1;
+    const common = (step: RotationStep) => rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
+    return steps.reduce((sum, step) => {
+      const multiplier = Math.max(0, Number(step.multiplier) || 0) / 100;
+      const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
+      const atk = stat("ATK");
+      const ap = step.sourceAnomalyAp?.trim() ? Number(step.sourceAnomalyAp) || 0 : stat("Anomaly Proficiency");
+      if (step.isEmberburst || step.ability === "Emberburst") return agentName === "Sunbringer" ? sum + Math.max(0, Number(step.embermark) || 0) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1) : sum;
+      if (step.isMaimAction) return sum + stat("DEF") * Math.max(0, Number(step.maimMultiplier) || 0) / 100 * Math.min(3, Math.max(0, Number(step.maimInstances) || 0)) * common(step);
+      if (step.ability === "Cat’s Gaze") {
+        const triggerAgent = allAgents.find((item) => item.name === agentName);
+        const sunnaPresent = [...new Set([currentAgent.name, ...team])].includes("Sunna");
+        if (!sunnaPresent || !triggerAgent || (triggerAgent.specialty !== "Attack" && triggerAgent.specialty !== "Anomaly") || agentName === "Sunna") return sum;
+        const sunnaSlot = team.indexOf("Sunna");
+        const sunnaMindscape = sunnaSlot >= 0 ? Number((teamMindscapes[sunnaSlot] ?? "M0").replace("M", "")) || 0 : 0;
+        const triggerType = triggerAgent.specialty;
+        const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && activeEtherVeilProvider === "Sunna" ? (triggerType === "Attack" ? 200 : 300) : 0;
+        const gazeMultiplier = ((triggerType === "Attack" ? 300 : 480) + m2Bonus) / 100;
+        const gazeCrit = triggerType === "Anomaly" ? 1 + (stat("Crit DMG") + 150) / 100 : crit;
+        return sum + atk * gazeMultiplier * hits * common(step) * gazeCrit;
+      }
+      if (step.isAftershock) {
+        const providerName = step.aftershockProvider ?? "";
+        const provider = allAgents.find((item) => item.name === providerName);
+        if (!provider) return sum;
+        const providerSlot = team.indexOf(providerName);
+        const providerBuild = providerSlot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[providerSlot] && item.agent === providerName) : undefined;
+        const providerAtk = Number(providerBuild?.stats.ATK) || provider.baseStats.atk;
+        const providerCritRate = Number(providerBuild?.stats["Crit Rate"]) || provider.baseStats.critRate;
+        const providerCritDamage = Number(providerBuild?.stats["Crit DMG"]) || provider.baseStats.critDamage;
+        const providerCrit = critMode === "Expected" ? 1 + Math.min(100, providerCritRate) / 100 * providerCritDamage / 100 : critMode === "Critical" ? 1 + providerCritDamage / 100 : 1;
+        return sum + providerAtk * multiplier * hits * common(step) * providerCrit;
+      }
+      if (step.anomalyProc) {
+        if (step.anomalyType === "Abloom") return sum + atk * multiplier * ap * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor;
+        if (step.anomalyType === "Polarity Disorder") return sum + (atk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stat("Anomaly Proficiency") * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor;
+        return sum + atk * multiplier * hits * anomalyProficiencyMultiplier * anomalyLevelFactor * common(step);
+      }
+      const base = agent.specialty === "Rupture" ? (stat("Sheer Force") || atk) : atk;
+      return sum + base * multiplier * hits * common(step) * crit;
+    }, 0);
+  };
+  const calculateTeamRotationDamage = () => calculateRotationDamage(rotationStepsByAgent[currentAgent.name] ?? []) + team.filter((member) => member && member !== currentAgent.name).reduce((sum, member) => sum + calculateTeammateRotationDamage(member), 0);
+  const displayedDamageBreakdown = [
+    ...damageBreakdown,
+    ...(isSharpDamage ? [
+      { label: "Maim DEF × multiplier", value: baseDamageStat * maimScale, display: baseDamageStat.toFixed(1) + " × " + maimScale.toFixed(3) + " = " + (baseDamageStat * maimScale).toFixed(1) },
+      { label: "Maim instances (Gash stacks consumed)", value: maimCount, display: String(maimCount) + " / 3" },
+      { label: "Total Maim damage", value: totalMaimDamage, display: Math.round(totalMaimDamage).toLocaleString() },
+      { label: "Main hit + Maim", value: estimatedDamage, display: Math.round(estimatedDamage).toLocaleString() },
+    ] : []),
+  ];
+
+  const classOptions = [...dpsClasses, ...supportClasses];
+  const engineBelongsToGroup = (item: (typeof wEngines)[number], group: "DPS" | "Support") =>
+    (group === "DPS" ? dpsClasses : supportClasses).includes(item.specialty as AgentClass);
+  const engineRankOrder: Record<(typeof wEngines)[number]["rank"], number> = { S: 0, A: 1, B: 2 };
+  const engineDropdownOptions = allWEngines.filter(
+    (item) => engineBelongsToGroup(item, engineGroup) &&
+      (mainEngineSpecialty === "All" || item.specialty === mainEngineSpecialty) &&
+      (item.name === engine || !engineSearch.trim() || `${item.name} ${item.exclusiveAgent} ${item.specialty}`.toLowerCase().includes(engineSearch.trim().toLowerCase()))
+  ).sort((a, b) => engineRankOrder[a.rank] - engineRankOrder[b.rank] || a.name.localeCompare(b.name));
+  const engineMainValue = Number(selectedWEngine?.mainLv60 ?? 0);
+  const agentMainValue = Number(stats[selectedWEngine?.mainStat ?? ""] ?? 0);
+  const combinedMainValue = selectedWEngine
+    ? Number(getPreCombatTotal(selectedWEngine.mainStat))
+    : agentMainValue + engineMainValue;
+  const visibleWEngines = allWEngines.filter((item) => {
+    const query = engineSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${item.name} ${item.exclusiveAgent} ${item.specialty}`.toLowerCase().includes(query);
+    const matchesRank = engineRank === "All" || item.rank === engineRank;
+    const matchesSpecialty = engineSpecialty === "All" || item.specialty === engineSpecialty;
+    return matchesSearch && matchesRank && matchesSpecialty;
+  }).sort((a, b) => engineRankOrder[a.rank] - engineRankOrder[b.rank] || a.name.localeCompare(b.name));
+  const visibleDiscDrives = allDiscDrives.filter((item) => {
+    const query = discSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${item.name} ${item.category} ${item.twoPieceBonus} ${item.fourPieceBonus}`.toLowerCase().includes(query);
+    return matchesSearch && (discCategory === "All" || item.category === discCategory);
+  });
+  const discDropdownOptions = allDiscDrives.filter((item) => {
+    const query = discSearch.trim().toLowerCase();
+    return !query || `${item.name} ${item.category} ${item.twoPieceBonus} ${item.fourPieceBonus}`.toLowerCase().includes(query);
+  });
+  const equippedDiscSets = allDiscDrives.map((item) => ({
+    ...item,
+    count: discSelections.filter((setName) => setName === item.name).length,
+  })).filter((item) => item.count > 0);
+
+  function addCustomWEngine() {
+    const draft = customWEngineDraft;
+    const name = draft.name.trim();
+    if (!name || allWEngines.some((item) => item.id !== editingCustomWEngineId && item.name.toLowerCase() === name.toLowerCase())) return;
+    const previous = customWEngines.find((item) => item.id === editingCustomWEngineId);
+    const custom: WEngine = {
+      ...previous,
+      id: previous?.id ?? `custom-${Date.now()}`, name, rank: draft.rank, specialty: draft.specialty,
+      exclusiveAgent: draft.exclusiveAgent.trim(), mainStat: draft.mainStat,
+      mainLv60: draft.mainLv60 || "0", subStat: draft.subStat, subLv60: draft.subLv60 || "0",
+      imageUrl: draft.imageUrl, sourceUrl: "", notes: draft.notes.trim(), customBuffs: draft.buffs.filter((buff) => buff.stat && Number.isFinite(Number(buff.value)) && buff.value !== ""),
+    };
+    setCustomWEngines((items) => editingCustomWEngineId ? items.map((item) => item.id === editingCustomWEngineId ? custom : item) : [...items, custom]);
+    if (previous && previous.name !== name) {
+      setEngine((value) => value === previous.name ? name : value);
+      setTeamEngineSelections((items) => items.map((value) => value === previous.name ? name : value));
+    }
+    setEngine(name); setEngineRefinement("W1"); setEngineEffectEnabled(false);
+    setEngineGroup(engineBelongsToGroup(custom, "DPS") ? "DPS" : "Support");
+    setMainEngineSpecialty(custom.specialty as AgentClass);
+    const currentAgentSlot = team.indexOf(currentAgent.name);
+    if (currentAgentSlot >= 0) setTeamEngineSelections((previous) => previous.map((item, index) => index === currentAgentSlot ? name : item));
+    setCustomWEngineDraft({ name: "", rank: "A", specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] });
+    setShowCustomWEngineForm(false);
+    setEditingCustomWEngineId(null);
+  }
+
+  function addCustomDiscDrive() {
+    const draft = customDiscDriveDraft;
+    const name = draft.name.trim();
+    if (!name || allDiscDrives.some((item) => item.id !== editingCustomDiscDriveId && item.name.toLowerCase() === name.toLowerCase())) return;
+    const previous = customDiscDrives.find((item) => item.id === editingCustomDiscDriveId);
+    const automaticTwoPiece = driveTwoPieceCategoryEffects[draft.category] ?? { description: `${draft.category} bonus` };
+    const custom: DiscDriveSet = {
+      id: previous?.id ?? `custom-${Date.now()}`, name, category: draft.category,
+      twoPieceBonus: automaticTwoPiece.description, fourPieceBonus: draft.fourPieceEffect.trim(),
+      twoPieceEffect: automaticTwoPiece.description, fourPieceEffect: draft.fourPieceEffect.trim(),
+      twoPieceBuffs: automaticTwoPiece.stat && automaticTwoPiece.value ? [{ stat: automaticTwoPiece.stat, value: automaticTwoPiece.value }] : [],
+      fourPieceBuffs: draft.fourPieceBuffs.filter((buff) => buff.stat && Number.isFinite(Number(buff.value)) && buff.value !== ""),
+      imageUrl: draft.imageUrl, sourceUrl: "",
+    };
+    setCustomDiscDrives((items) => editingCustomDiscDriveId ? items.map((item) => item.id === editingCustomDiscDriveId ? custom : item) : [...items, custom]);
+    if (previous && previous.name !== name) {
+      setDiscSetChoices((items) => items.map((value) => value === previous.name ? name : value));
+      setManualDiscSelections((items) => items.map((value) => value === previous.name ? name : value));
+    }
+    setCustomDiscDriveDraft({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [], fourPieceBuffs: [] });
+    setShowCustomDiscDriveForm(false);
+    setEditingCustomDiscDriveId(null);
+    equipDiscDrive(name);
+  }
+
+  function equipDiscDrive(name: string) {
+    if (discSetAssignmentMode === "Manual") {
+      setManualDiscSelections((previous) => previous.map((item, index) => index === activeDiscSetGroup ? name : item));
+    } else {
+      setDiscSetChoices((previous) => previous.map((item, index) => index === activeDiscSetGroup ? name : item));
+    }
+    setActivePage("Damage Calculator");
+  }
+
+  function openDiscDrives(group?: number) {
+    const assignments = discSetAssignmentMode === "Manual" ? discSelections : discSetChoices.slice(0, discSetGroupCount);
+    const firstEmptyGroup = assignments.findIndex((name) => !name);
+    setActiveDiscSetGroup(group ?? (firstEmptyGroup >= 0 ? firstEmptyGroup : 0));
+    setActivePage("Disc Drives");
+  }
+
+  function selectWEngine(name: string) {
+    const selected = allWEngines.find((item) => item.name === name);
+    setEngine(name);
+    setEngineRefinement("W1");
+    setEngineEffectEnabled(false);
+    const currentAgentSlot = team.indexOf(currentAgent.name);
+    if (currentAgentSlot >= 0) setTeamEngineSelections((previous) => previous.map((item, index) => index === currentAgentSlot ? name : item));
+    if (selected) {
+      setEngineGroup(engineBelongsToGroup(selected, "DPS") ? "DPS" : "Support");
+      setMainEngineSpecialty(selected.specialty as AgentClass);
+    }
+    setActivePage("Damage Calculator");
+  }
+
+  function updateStat(name: string, value: string) {
+    if (value === "") {
+      setStats((previous) => ({ ...previous, [name]: "" }));
+      return;
+    }
+    const precision = name === "Energy Regen" ? 2 : 1;
+    const requestedTotal = Number(Math.max(0, Number(value) || 0).toFixed(precision));
+    const rawValue = Math.max(0, getAgentStatFromPreCombatTotal(name, requestedTotal));
+    const roundedRawValue = Number(Math.max(0, rawValue).toFixed(precision));
+    setStats((previous) => ({ ...previous, [name]: roundedRawValue ? String(roundedRawValue) : "" }));
+  }
+
+  function updateDiscSubstatType(slot: number, substat: number, stat: string) {
+    setDiscSubstats((previous) => previous.map((row, rowIndex) => rowIndex !== slot
+      ? row
+      : row.map((item, itemIndex) => itemIndex !== substat ? item : { ...item, stat })));
+  }
+
+  function adjustDiscSubstatRoll(slot: number, substat: number, change: number) {
+    setDiscSubstats((previous) => previous.map((row, rowIndex) => {
+      if (rowIndex !== slot) return row;
+      const totalRolls = row.reduce((total, item) => total + item.rolls, 0);
+      return row.map((item, itemIndex) => {
+        if (itemIndex !== substat || !item.stat) return item;
+        const rolls = Math.max(0, Math.min(5, item.rolls + change));
+        if ((change > 0 && totalRolls >= 5) || (change < 0 && item.rolls <= 0)) return item;
+        return { ...item, rolls };
+      });
+    }));
+  }
+
+  function getDiscSubstatBonus(name: string): { percent: number; flat: number } {
+    return discSubstats.reduce((total, slot) => {
+      slot.forEach((item) => {
+        if (!item.stat) return;
+        const base = driveSubstatBaseValues[item.stat] ?? 0;
+        const val = base * (item.rolls + 1);
+        if (item.stat === `${name}%`) total.percent += val;
+        else if (item.stat === name) total.flat += val;
+      });
+      return total;
+    }, { percent: 0, flat: 0 });
+  }
+
+  function getCustomDiscSetBonus(name: string): { percent: number; flat: number } {
+    return allDiscDrives.reduce((total, set) => {
+      const count = discSelections.filter((selected) => selected === set.name).length;
+      const buffs = [...(count >= 2 ? set.twoPieceBuffs ?? [] : []), ...(count >= 4 ? set.fourPieceBuffs ?? [] : [])];
+      for (const buff of buffs) {
+        const value = Number(buff.value) || 0;
+        if (buff.stat === `${name}%` || (buff.stat === "Energy Regen" && name === "Energy Regen")) total.percent += value;
+        else if (elementDamageStatAliases(name).includes(buff.stat)) total.flat += value;
+      }
+      return total;
+    }, { percent: 0, flat: 0 });
+  }
+
+  function getDiscMainStatBonus(name: string): { percent: number; flat: number } {
+    return discMainStats.reduce((total, item) => {
+      if (!item.stat || !item.value) return total;
+      const val = Number(item.value) || 0;
+      if (item.stat === `${name}%` || (item.stat === "Energy Regen" && name === "Energy Regen") || (item.stat === "Impact%" && name === "Impact") ||
+        (item.stat === "Elemental DMG%" && name === elementDamageStat)) total.percent += val;
+      else if (item.stat === name) total.flat += val;
+      return total;
+    }, { percent: 0, flat: 0 });
+  }
+
+  function getPreCombatTotal(name: string): string {
+    const agentValue = Number(stats[name] ?? (name === "Energy Regen" ? "1.2" : 0));
+    if (name === "Overcrit" && currentAgent.specialty === "Armorer") {
+      const critRate = Number(getPreCombatTotal("Crit Rate")) || 0;
+      return String(Math.max(0, Number((critRate - 100).toFixed(1))));
+    }
+    if (name === "Sheer Force" && currentAgent.specialtyStats?.sheerForceConversion !== undefined) {
+      const maxHp = Number(getPreCombatTotal("HP")) || 0;
+      const attack = Number(getPreCombatTotal("ATK")) || 0;
+      const hpConversion = maxHp * currentAgent.specialtyStats.sheerForceConversion;
+      const atkConversion = attack * (currentAgent.specialtyStats.sheerForceAtkConversion ?? 0);
+      const convertedSheerForce = hpConversion + atkConversion;
+      const total = agentValue + convertedSheerForce;
+      return formatStatValue(total);
+    }
+    const discBonus = getDiscSubstatBonus(name);
+    const discMainBonus = getDiscMainStatBonus(name);
+    const customDriveBonus = getCustomDiscSetBonus(name);
+    if (!selectedWEngine && !discBonus.percent && !discBonus.flat && !discMainBonus.percent && !discMainBonus.flat && !customDriveBonus.percent && !customDriveBonus.flat) return name === "Energy Regen" ? formatEnergyRegen(stats[name] ?? "1.2") : formatStatValue(stats[name] ?? "");
+
+    const mainBonus = selectedWEngine?.mainStat === name ? Number(selectedWEngine.mainLv60) : 0;
+    const subTarget: Record<string, string> = {
+      HP: "HP", ATK: "ATK", DEF: "DEF", Impact: "Impact",
+      "Crit Rate": "Crit Rate", "Crit DMG": "Crit DMG",
+      "Anomaly Proficiency": "Anomaly Proficiency", "Anomaly Mastery": "Anomaly Mastery",
+      "Energy Regen": "Energy Regen", "PEN": "PEN", "PEN Ratio": "PEN Ratio",
+      "Laceration DMG": "Laceration DMG", "Sheer Force": "Sheer Force",
+    };
+    const subBonus = selectedWEngine && subTarget[selectedWEngine.subStat] === name
+      ? Number.parseFloat(selectedWEngine.subLv60)
+      : 0;
+    const percentageScalesBase = ["HP", "ATK", "DEF", "Impact", "Anomaly Mastery", "Energy Regen"].includes(name);
+    const total = percentageScalesBase
+      ? (agentValue + mainBonus + discBonus.flat + discMainBonus.flat + customDriveBonus.flat) * (1 + (subBonus + discBonus.percent + discMainBonus.percent + customDriveBonus.percent) / 100)
+      : agentValue + mainBonus + subBonus + discBonus.flat + discBonus.percent + discMainBonus.flat + discMainBonus.percent + customDriveBonus.flat + customDriveBonus.percent;
+    return name === "Energy Regen" ? formatEnergyRegen(total) : formatStatValue(total);
+  }
+
+  function getFinalStatTotal(name: string): string {
+    if (name === "Overcrit" && currentAgent.specialty === "Armorer") {
+      const critRate = Number(getFinalStatTotal("Crit Rate")) || 0;
+      return formatStatValue(Math.max(0, critRate - 100));
+    }
+    if (name === "Sheer Force" && currentAgent.specialtyStats?.sheerForceConversion !== undefined) {
+      const maxHp = Number(getFinalStatTotal("HP")) || 0;
+      const attack = Number(getFinalStatTotal("ATK")) || 0;
+      return formatStatValue(
+        maxHp * currentAgent.specialtyStats.sheerForceConversion +
+        attack * (currentAgent.specialtyStats.sheerForceAtkConversion ?? 0)
+      );
+    }
+
+    const preCombatValue = Number(getPreCombatTotal(name)) || 0;
+    const flatBuff = elementDamageStatAliases(name).reduce((total, stat) => total + (Number(buffs[stat] ?? 0) || 0) + (enabledTeamBuffTotals[stat] ?? 0), 0);
+    const whiteWaterCritRate = name === "Crit Rate" && whiteWaterBalladPieces >= 4 && etherVeilActive
+      ? 10 + (currentAgent.specialty === "Attack" ? 10 : 0)
+      : 0;
+    const yeShunguangUnityCritRate = name === "Crit Rate" && currentAgent.name === "Ye Shunguang" ? 30 : 0;
+    const whiteWaterPhysicalDamage = name === "Physical DMG" && whiteWaterBalladPieces >= 2 ? 10 : 0;
+    const cloudcleaveCritDamage = name === "Crit DMG" && selectedWEngine?.name === "Cloudcleave Radiance" && etherVeilActive ? 25 : 0;
+    if (["HP", "ATK", "DEF"].includes(name)) {
+      const whiteWaterAttack = name === "ATK" && whiteWaterBalladPieces >= 4 && etherVeilActive && currentAgent.specialty === "Attack" ? 10 : 0;
+      const percentBuff = (Number(buffs[`${name}%`] ?? 0) || 0) + (enabledTeamBuffTotals[`${name}%`] ?? 0) + whiteWaterAttack;
+      return formatStatValue((preCombatValue + flatBuff) * (1 + percentBuff / 100));
+    }
+    if (name === "Energy Regen") {
+      const percentBuff = (Number(buffs[name] ?? 0) || 0) + (enabledTeamBuffTotals[name] ?? 0);
+      return formatEnergyRegen(preCombatValue * (1 + percentBuff / 100));
+    }
+    return formatStatValue(preCombatValue + flatBuff + whiteWaterCritRate + yeShunguangUnityCritRate + whiteWaterPhysicalDamage + cloudcleaveCritDamage);
+  }
+
+  function getAgentStatFromPreCombatTotal(name: string, requestedTotal: number) {
+    const discBonus = getDiscSubstatBonus(name);
+    const discMainBonus = getDiscMainStatBonus(name);
+    const customDriveBonus = getCustomDiscSetBonus(name);
+    if (!selectedWEngine && !discBonus.percent && !discBonus.flat && !discMainBonus.percent && !discMainBonus.flat && !customDriveBonus.percent && !customDriveBonus.flat) return requestedTotal;
+    const mainBonus = selectedWEngine?.mainStat === name ? Number(selectedWEngine.mainLv60) : 0;
+    const subTarget: Record<string, string> = {
+      HP: "HP", ATK: "ATK", DEF: "DEF", Impact: "Impact",
+      "Crit Rate": "Crit Rate", "Crit DMG": "Crit DMG",
+      "Anomaly Proficiency": "Anomaly Proficiency", "Anomaly Mastery": "Anomaly Mastery",
+      "Energy Regen": "Energy Regen", "PEN": "PEN", "PEN Ratio": "PEN Ratio",
+      "Laceration DMG": "Laceration DMG", "Sheer Force": "Sheer Force",
+    };
+    const subBonus = selectedWEngine && subTarget[selectedWEngine.subStat] === name
+      ? Number.parseFloat(selectedWEngine.subLv60)
+      : 0;
+    const percentageScalesBase = ["HP", "ATK", "DEF", "Impact", "Anomaly Mastery", "Energy Regen"].includes(name);
+    return percentageScalesBase
+      ? requestedTotal / (1 + (subBonus + discBonus.percent + discMainBonus.percent + customDriveBonus.percent) / 100) - mainBonus - discBonus.flat - discMainBonus.flat - customDriveBonus.flat
+      : requestedTotal - mainBonus - subBonus - discBonus.flat - discBonus.percent - discMainBonus.flat - discMainBonus.percent - customDriveBonus.flat - customDriveBonus.percent;
+  }
+
+  function addToTeam(name: string, slot: number) {
+    setTeam((previous) =>
+      previous.map((agent, index) => (index === slot ? name : agent))
+    );
+    setTeamBuildSelections((previous) => previous.map((id, index) => index === slot ? "" : id));
+    setTeamEngineSelections((previous) => previous.map((selected, index) => index === slot ? "" : selected));
+    setTeamMindscapes((previous) => previous.map((level, index) => index === slot ? "M0" : level));
+    setTeamEngineRefinements((previous) => previous.map((rank, index) => index === slot ? "W1" : rank));
+    setMainTeamAgentSearch((previous) => previous.map((search, index) => index === slot ? "" : search));
+    setTeamAgentSearch((previous) => previous.map((search, index) => index === slot ? "" : search));
+  }
+
+  function selectMainTeamAgentForCalculator(slot: number) {
+    const agentName = team[slot];
+    if (!agentName) return;
+    const buildId = teamBuildSelections[slot];
+    const build = savedCharacterBuilds.find((item) => item.id === buildId && item.agent === agentName);
+    if (build) {
+      loadSavedCharacterBuild(build.id);
+    } else {
+      selectAgent(agentName);
+      updateAgentMindscape(teamMindscapes[slot]);
+      const selectedEngine = teamEngineSelections[slot];
+      if (selectedEngine) setEngine(selectedEngine);
+      setEngineRefinement(normalizeEngineRefinement(teamEngineRefinements[slot]));
+    }
+    showActionToast(`${agentName} selected for Damage Calculator`);
+  }
+
+  function saveCurrentTeamPreset() {
+    const name = teamPresetName.trim() || `Team ${savedTeamPresets.length + 1}`;
+    const preset: SavedTeamPreset = {
+      id: `${Date.now()}`,
+      name,
+      team: [...team],
+      groups: [...teamGroups],
+      specialties: [...teamSpecialties],
+      mindscapes: [...teamMindscapes],
+      engineSelections: [...teamEngineSelections],
+      engineRefinements: [...teamEngineRefinements],
+      buildSelections: [...teamBuildSelections],
+    };
+    setSavedTeamPresets((previous) => [...previous, preset]);
+    setSelectedTeamPresetId(preset.id);
+    setTeamPresetName("");
+  }
+
+  function loadTeamPreset(presetId: string) {
+    const preset = savedTeamPresets.find((item) => item.id === presetId);
+    if (!preset) return;
+    const slots = Array.from({ length: 3 }, (_, index) => preset.team[index] ?? "");
+    const builds = Array.from({ length: 3 }, (_, index) => {
+      const build = savedCharacterBuilds.find((item) => item.id === preset.buildSelections[index] && item.agent === slots[index]);
+      return build?.id ?? "";
+    });
+    setTeam(slots);
+    setTeamGroups(Array.from({ length: 3 }, (_, index) => preset.groups[index] ?? "Support"));
+    setTeamSpecialties(Array.from({ length: 3 }, (_, index) => preset.specialties[index] ?? "All"));
+    setTeamMindscapes(Array.from({ length: 3 }, (_, index) => preset.mindscapes[index] ?? "M0"));
+    setTeamEngineSelections(Array.from({ length: 3 }, (_, index) => preset.engineSelections[index] ?? ""));
+    setTeamEngineRefinements(Array.from({ length: 3 }, (_, index) => preset.engineRefinements[index] ?? "W1"));
+    setTeamBuildSelections(builds);
+    setMainTeamAgentSearch(["", "", ""]);
+    setTeamAgentSearch(["", "", ""]);
+    const activeSlot = slots.indexOf(currentAgent.name);
+    if (activeSlot >= 0) {
+      const activeBuild = savedCharacterBuilds.find((item) => item.id === builds[activeSlot]);
+      const selectedEngine = activeBuild?.engine ?? preset.engineSelections[activeSlot] ?? "";
+      setEngine(selectedEngine && selectedEngine !== "None" ? selectedEngine : "Select W-Engine");
+      setEngineRefinement(normalizeEngineRefinement(activeBuild?.engineRefinement ?? preset.engineRefinements[activeSlot] ?? "W1"));
+      setMindscape(activeBuild?.mindscape ?? preset.mindscapes[activeSlot] ?? "M0");
+    }
+  }
+
+  function addImportedBuildToTeam(build: SavedCharacterBuild, slot: number) {
+    addToTeam(build.agent, slot);
+    setTeamBuildSelections((previous) => previous.map((id, index) => index === slot ? build.id : id));
+    setTeamMindscapes((previous) => previous.map((level, index) => index === slot ? build.mindscape : level));
+    setTeamEngineRefinements((previous) => previous.map((rank, index) => index === slot ? normalizeEngineRefinement(build.engineRefinement) : rank));
+  }
+
+  function updateAgentMindscape(level: string) {
+    setMindscape(level);
+  }
+
+  function updateTeamMindscape(slot: number, level: string) {
+    setTeamMindscapes((previous) => previous.map((value, index) => index === slot ? level : value));
+  }
+
+  function updateTeamEngineRefinement(slot: number, refinement: string) {
+    setTeamEngineRefinements((previous) => previous.map((rank, index) => index === slot ? refinement : rank));
+  }
+
+  function updateTeamEngineSelection(slot: number, selectedEngine: string) {
+    setTeamEngineSelections((previous) => previous.map((selected, index) => index === slot ? selectedEngine : selected));
+    if (selectedEngine) updateTeamEngineRefinement(slot, "W1");
+    if (team[slot] === currentAgent.name) {
+      setEngine(selectedEngine === "None" ? "Select W-Engine" : selectedEngine || engine);
+      if (selectedEngine && selectedEngine !== "None") setEngineRefinement("W1");
+      setEngineEffectEnabled(false);
+    }
+  }
+
+  function updateMainEngineRefinement(refinement: string) {
+    const normalizedRefinement = normalizeEngineRefinement(refinement);
+    setEngineRefinement(normalizedRefinement);
+    const currentAgentSlot = team.indexOf(currentAgent.name);
+    if (currentAgentSlot >= 0) updateTeamEngineRefinement(currentAgentSlot, normalizedRefinement);
+  }
+
+  function updateTeamBuildSelection(slot: number, buildId: string) {
+    setTeamBuildSelections((previous) => previous.map((id, index) => index === slot ? buildId : id));
+    setTeamEngineSelections((previous) => previous.map((selected, index) => index === slot ? "" : selected));
+    const savedBuild = savedCharacterBuilds.find((item) => item.id === buildId);
+    if (!savedBuild) return;
+    setTeamMindscapes((previous) => previous.map((level, index) => index === slot ? savedBuild.mindscape : level));
+    setTeamEngineRefinements((previous) => previous.map((rank, index) => index === slot ? normalizeEngineRefinement(savedBuild.engineRefinement) : rank));
+  }
+
+  function moveRotationAgent(agentName: string, direction: -1 | 1) {
+    const ordered = [...orderedRotationAgents];
+    const index = ordered.indexOf(agentName);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    setRotationAgentOrder(ordered);
+  }
+
+  function renameComparisonBuild(slot: number, name: string) {
+    setComparisonBuildNames((previous) => previous.map((value, index) => index === slot ? name : value));
+    setComparisonBuilds((previous) => previous.map((snapshot, index) => index === slot && snapshot ? { ...snapshot, name } : snapshot));
+  }
+
+  function updateComparisonBuildNotes(slot: number, notes: string) {
+    setComparisonBuildNotes((previous) => previous.map((value, index) => index === slot ? notes : value));
+    setComparisonBuilds((previous) => previous.map((snapshot, index) => index === slot && snapshot ? { ...snapshot, notes } : snapshot));
+  }
+
+  async function generateComparisonPreview() {
+    setComparisonPreviewLoading(true);
+    setComparisonPreviewDirty(false);
+    const capturedBuilds = comparisonBuilds.map((snapshot, index) => ({ snapshot, index })).filter((item) => item.snapshot);
+    if (!capturedBuilds.length) { setComparisonPreviewLoading(false); return; }
+    const escapeSvg = (value: unknown) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+    const baseline = comparisonBuilds[comparisonBaselineIndex];
+    const agentComparison = new Set(capturedBuilds.map(({ snapshot }) => snapshot!.agent)).size > 1;
+    const artworkUrls = capturedBuilds.flatMap(({ snapshot }) => {
+      const item = snapshot!;
+      const team = (item.team.filter(Boolean).length ? item.team.filter(Boolean) : [item.agent]).map((name) => allAgents.find((agent) => agent.name === name)?.portrait ?? "");
+      const teammateEquipment = item.teamLoadouts?.flatMap((loadout) => {
+        const engineUrl = allWEngines.find((entry) => entry.name === loadout.engine)?.imageUrl ?? "";
+        const discUrls = (loadout.driveSetGroups ?? []).map((group) => allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "");
+        return [engineUrl, ...discUrls];
+      }) ?? [];
+      const engine = allWEngines.find((entry) => entry.name === item.engine)?.imageUrl ?? "";
+      const discs = item.driveSets.map((name) => allDiscDrives.find((entry) => entry.name === name || entry.id === name)?.imageUrl ?? "");
+      const testedAgentPortrait = allAgents.find((agent) => agent.name === item.agent)?.portrait ?? "";
+      return [...team, ...teammateEquipment, engine, ...discs, testedAgentPortrait];
+    });
+    const testedBuild = baseline ?? capturedBuilds[0]?.snapshot;
+    if (testedBuild) artworkUrls.push(allAgents.find((agent) => agent.name === testedBuild.agent)?.portrait ?? "");
+    const artwork = new Map<string, string>();
+    await Promise.all([...new Set(artworkUrls.filter(Boolean))].map(async (url) => {
+      try {
+        const response = await fetch(url, { mode: "cors" });
+        if (!response.ok) return;
+        const blob = await response.blob();
+        const reader = new FileReader();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Image conversion failed"));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        artwork.set(url, dataUrl);
+      } catch { /* Keep the text/initials fallback if an image host blocks cross-origin access. */ }
+    }));
+    try { await document.fonts.load("600 20px Quicksand"); } catch { /* The image still exports with a sans-serif fallback. */ }
+    const imageFor = (url: string) => artwork.get(url) ?? "";
+    const width = 1500;
+    const headerHeight = 190;
+    const rowHeight = 174;
+    const height = headerHeight + capturedBuilds.length * rowHeight + 48;
+    const rows = capturedBuilds.map(({ snapshot, index }, rowIndex) => {
+      const item = snapshot!;
+      const y = headerHeight + rowIndex * rowHeight;
+      const rowGradientColors = comparisonPanelGradient.colors.length > 1 ? comparisonPanelGradient.colors : [comparisonPanelColor, comparisonPanelColor];
+      const rowGradientStops = rowGradientColors.map((color, stopIndex) => `<stop offset="${rowGradientColors.length > 1 ? stopIndex / (rowGradientColors.length - 1) * 100 : 0}%" stop-color="${escapeSvg(color)}"/>`).join("");
+      const rowGradientAngle = comparisonPanelGradient.angle * Math.PI / 180;
+      const rowGradientDx = Math.cos(rowGradientAngle) * 50;
+      const rowGradientDy = Math.sin(rowGradientAngle) * 50;
+      const rowGradientDefinition = comparisonPanelGradient.style === "circle"
+        ? `<radialGradient id="row-bg-${rowIndex}" cx="${comparisonPanelGradient.x}%" cy="${comparisonPanelGradient.y}%" r="${comparisonPanelGradient.radius}%">${rowGradientStops}</radialGradient>`
+        : `<linearGradient id="row-bg-${rowIndex}" x1="${50 - rowGradientDx}%" y1="${50 - rowGradientDy}%" x2="${50 + rowGradientDx}%" y2="${50 + rowGradientDy}%">${rowGradientStops}</linearGradient>`;
+      const rowFill = comparisonPanelGradient.enabled ? `url(#row-bg-${rowIndex})` : comparisonPanelColor;
+      const agentPortraitUrl = allAgents.find((agent) => agent.name === item.agent)?.portrait ?? "";
+      const agentPortrait = imageFor(agentPortraitUrl);
+      const rotationDps = item.rotationDurationSeconds > 0 ? item.rotationDamage / item.rotationDurationSeconds : null;
+      const baselineDps = baseline && baseline.rotationDurationSeconds > 0 ? baseline.rotationDamage / baseline.rotationDurationSeconds : null;
+      const damagePercent = baseline?.damage ? item.damage / baseline.damage * 100 : null;
+      const rotationPercent = baseline?.rotationDamage ? item.rotationDamage / baseline.rotationDamage * 100 : null;
+      const dpsPercent = rotationDps !== null && baselineDps ? rotationDps / baselineDps * 100 : null;
+      const note = (item.notes ?? "").trim();
+      const noteLines: string[] = [];
+      for (const word of note.split(/\s+/).filter(Boolean)) {
+        const lastLine = noteLines.length - 1;
+        if (lastLine < 0 || noteLines[lastLine].length + word.length + 1 > 38) noteLines.push(word);
+        else noteLines[lastLine] += ` ${word}`;
+      }
+      if (noteLines.length > 5) noteLines.splice(5, noteLines.length - 5, `${noteLines[4].slice(0, 35)}…`);
+      const hasNotes = noteLines.length > 0;
+      const layoutX = (x: number) => hasNotes ? x : 30 + (x - 30) * (1428 / 1235);
+      const teamNames = item.team.filter((name) => Boolean(name) && name !== item.agent);
+      const contributionEntries = [...(item.teamRotationContributions ?? [])].sort((a, b) => {
+        const order = item.rotationOrder?.length ? item.rotationOrder : [item.agent, ...teamNames];
+        const ai = order.indexOf(a.agent);
+        const bi = order.indexOf(b.agent);
+        return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
+      });
+      const totalTeamRotationDamage = contributionEntries.reduce((sum, entry) => sum + Math.max(0, entry.damage), 0);
+      const maxAgentRotationDamage = Math.max(0, ...contributionEntries.map((entry) => entry.damage));
+      const contributionGraphX = layoutX(agentComparison ? 299 : 294);
+      const contributionBarWidth = agentComparison ? 86 : 72;
+      const contributionBarOffset = agentComparison ? 54 : 49;
+      const contributionPercentOffset = contributionBarOffset + contributionBarWidth + 4;
+      const damageShareColumnCenter = (layoutX(285) + layoutX(445)) / 2;
+      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionEntries.slice(0, 4).map((entry, graphIndex) => { const graphY = y + 68 + graphIndex * 22; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionBarWidth * entry.damage / maxAgentRotationDamage) : 0; const graphName = entry.agent.length > 9 ? `${entry.agent.slice(0, 8)}…` : entry.agent; return `<text x="${contributionGraphX}" y="${graphY}" font-size="7" font-weight="700" fill="#000000">${escapeSvg(graphName)}</text><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${contributionBarWidth}" height="7" rx="3" fill="#29352d" stroke="#526b58" stroke-width=".5"/><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${barWidth}" height="7" rx="3" fill="#39e56e"/><text x="${contributionGraphX + contributionPercentOffset}" y="${graphY}" font-size="7" font-weight="800" fill="#000000">${percent.toFixed(0)}%</text>`; }).join("")}`;
+      const teammatePortraitSize = teamNames.length === 1 ? 36 : 30;
+      const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
+        const x = layoutX(48);
+        const memberY = teamNames.length === 1 ? y + 70 : y + 58 + memberIndex * 52;
+        const portraitCenter = teammatePortraitSize / 2;
+        const teammateTextX = layoutX(48 + teammatePortraitSize + 8);
+        const initials = escapeSvg(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2));
+        const agent = allAgents.find((entry) => entry.name === name);
+        const portrait = imageFor(agent?.portrait ?? "");
+        const clipId = `team-${rowIndex}-${memberIndex}`;
+        const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${portraitCenter}"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${teammatePortraitSize}" height="${teammatePortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${portraitCenter}" fill="#ffffff" stroke="#111111"/><text x="${x + portraitCenter}" y="${memberY + portraitCenter + 3}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${initials}</text>`;
+        const originalMemberIndex = item.team.indexOf(name);
+        const mindscape = item.teamMindscapes?.[originalMemberIndex] ?? (name === item.agent ? item.mindscape ?? "M0" : "M0");
+        const loadout = item.teamLoadouts?.find((entry) => entry.agent === name);
+        const agentDamage = item.teamRotationContributions?.find((entry) => entry.agent === name)?.damage;
+        const agentPercent = totalTeamRotationDamage > 0 ? (agentDamage ?? 0) / totalTeamRotationDamage * 100 : 0;
+        const agentLabel = `${name.length > 19 ? name.slice(0, 18) + "…" : name} · ${mindscape} · ${agentPercent.toFixed(0)}%`;
+        const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${memberY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
+        const teammateEngine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
+        const teammateEngineImage = imageFor(teammateEngine?.imageUrl ?? "");
+        const teammateGearIconSize = 36;
+        const teammateGearY = memberY + 12;
+        const teammateEngineX = layoutX(125);
+        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 45}" text-anchor="middle" font-size="7" font-weight="800" fill="#000000">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
+        const teammateDiscMarkup = (loadout?.driveSetGroups ?? []).slice(0, 3).map((group, discIndex) => {
+          const discEntry = allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name);
+          const discImage = imageFor(discEntry?.imageUrl ?? "");
+          const discX = layoutX(125 + (teammateEngine ? 39 : 0) + discIndex * 39);
+          const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
+          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 45}" text-anchor="middle" font-size="7" font-weight="800" fill="#000000">${group.pieces}P</text>`;
+        }).join("");
+        return `${portraitMarkup}${supportBadge}<text x="${teammateTextX}" y="${memberY + 8}" font-size="9" font-weight="800" fill="#000000">${escapeSvg(agentLabel)}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
+      }).join("");
+      const agentIdentity = agentComparison ? (() => {
+        const portraitX = layoutX(48);
+        const portraitY = y + 51;
+        const portraitWidth = 54;
+        const portraitHeight = 74;
+        const textX = layoutX(111);
+        const clipId = `agent-row-${rowIndex}`;
+        const portraitMarkup = agentPortrait
+          ? `<defs><clipPath id="${clipId}"><rect x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" rx="6"/></clipPath></defs><image href="${escapeSvg(agentPortrait)}" x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
+          : `<rect x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" rx="6" fill="#29352d" stroke="#526258"/>`;
+        const damageElement = baseElementForAttribute(item.element);
+        const statKeys = item.damageBasis === "Sheer Force"
+          ? [["CR", "Crit Rate"], ["CD", "Crit DMG"], ["HP", "HP%"], ["SF", "Sheer Force"]]
+          : item.damageBasis === "Anomaly"
+            ? [["AP", "Anomaly Proficiency"], ["AM", "Anomaly Mastery"], ["ATK", "ATK"], ["PR", "PEN Ratio"], ["PEN", "PEN"]]
+            : item.damageBasis === "Sharp"
+              ? [["LAC", "Laceration DMG"], ["CR", "Crit Rate"], ["PR", "PEN Ratio"], ["PEN", "PEN"]]
+              : [["CR", "Crit Rate"], ["CD", "Crit DMG"], ["ATK", "ATK"], [damageElement.slice(0, 3).toUpperCase(), `${damageElement} DMG`], ["PR", "PEN Ratio"], ["PEN", "PEN"]];
+        const statLines = statKeys.slice(0, 6).map(([label, key], statIndex) => {
+          const suffix = key.endsWith("%") || key === "Crit Rate" || key === "Crit DMG" || key === "PEN Ratio" || key === "Laceration DMG" || key.endsWith(" DMG") ? "%" : "";
+          return `<text x="${textX}" y="${y + 67 + statIndex * 11}" font-size="8" font-weight="800" fill="#000000">${label}: ${escapeSvg(item.stats[key] ?? "—")}${suffix}</text>`;
+        }).join("");
+        return `${portraitMarkup}<text x="${textX}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}${index === comparisonBaselineIndex ? " · BASELINE" : ""}</text><text x="${textX}" y="${y + 47}" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${statLines}`;
+      })() : `<text x="${layoutX(48)}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}${index === comparisonBaselineIndex ? " · BASELINE" : ""}</text><text x="${layoutX(48)}" y="${y + 48}" font-size="15" font-weight="800" fill="#000000">${escapeSvg(item.name)} · ${escapeSvg(item.agent)}</text>${teamIcons}`;
+      const teammateColumnCenter = (layoutX(198) + layoutX(285)) / 2;
+      const agentTeamColumn = agentComparison ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}` : "";
+      const engineColumnCenter = (layoutX(445) + layoutX(600)) / 2;
+      const engineIconX = engineColumnCenter - 62;
+      const engineTextCenter = engineColumnCenter + 38;
+      const engineEntry = allWEngines.find((entry) => entry.name === item.engine);
+      const engineImage = imageFor(engineEntry?.imageUrl ?? "");
+      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 56}" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 56}" width="56" height="56" rx="7" fill="#29352d" stroke="#526258"/>`;
+      const engineNameLines = (item.engine || "None").match(/.{1,18}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean) ?? [item.engine || "None"];
+      const driveSetGroups = item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }));
+      const driveColumnCenter = (layoutX(600) + layoutX(770)) / 2;
+      const driveIconStep = layoutX(662) - layoutX(610);
+      const driveIconStart = driveColumnCenter - (((Math.min(3, driveSetGroups.length) - 1) * driveIconStep + 44) / 2);
+      const driveIcons = driveSetGroups.slice(0, 3).map((group, setIndex) => {
+        const setName = group.name;
+        const driveImage = imageFor(allDiscDrives.find((entry) => entry.name === setName || entry.id === setName)?.imageUrl ?? "");
+        const x = driveIconStart + setIndex * driveIconStep;
+        const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x}" y="${y + 60}" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x}" y="${y + 60}" width="44" height="44" rx="6" fill="#29352d" stroke="#526258"/>`;
+        const setNameLines = setName.match(/.{1,10}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean).slice(0, 2) ?? [setName.slice(0, 10)];
+        if (setName.length > 20 && setNameLines.length === 2) setNameLines[1] = `${setNameLines[1].slice(0, 8)}…`;
+        const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + 22}" y="${y + 126 + lineIndex * 9}" text-anchor="middle" font-size="8" fill="#000000">${escapeSvg(line)}</text>`).join("");
+        return `${icon}<text x="${x + 22}" y="${y + 116}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}-PC</text>${setNameMarkup}`;
+      }).join("");
+      const metrics = [
+        ["ONE-HIT DMG", Math.round(item.damage).toLocaleString(), damagePercent === null ? "—" : `${damagePercent.toFixed(1)}% of baseline`],
+        ["ROTATION DMG", Math.round(item.rotationDamage).toLocaleString(), rotationPercent === null ? "—" : `${rotationPercent.toFixed(1)}% of baseline`],
+        ["ROTATION DPS", rotationDps === null ? "Add duration" : Math.round(rotationDps).toLocaleString(), dpsPercent === null ? "—" : `${dpsPercent.toFixed(1)}% of baseline`],
+      ].map(([label, value, note], metricIndex) => {
+        const x = metricIndex === 0
+          ? (layoutX(770) + layoutX(925)) / 2
+          : metricIndex === 1
+            ? (layoutX(925) + layoutX(1085)) / 2
+            : hasNotes
+              ? (layoutX(1085) + 1265) / 2
+              : (layoutX(1085) + 1470) / 2;
+        const duration = label === "ROTATION DPS" ? `<text x="${x}" y="${y + 132}" text-anchor="middle" font-size="10" fill="#000000">Time: ${item.rotationDurationSeconds > 0 ? `${item.rotationDurationSeconds}s` : "—"}</text>` : "";
+        return `<text x="${x}" y="${y + 48}" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1" fill="#000000">${label}</text><text x="${x}" y="${y + 83}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(value)}</text><text x="${x}" y="${y + 108}" text-anchor="middle" font-size="11" fill="#000000">${escapeSvg(note)}</text>${duration}`;
+      }).join("");
+      const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${y + 69 + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
+      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineTextCenter}" y="${y + 99 + lineIndex * 11}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("");
+      return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineTextCenter}" y="${y + 82}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
+    }).join("");
+    const title = "BUILD DAMAGE COMPARISON";
+    const testedAgentName = testedBuild?.agent ?? "No agent selected";
+    const otherAgentEntry = capturedBuilds.find(({ snapshot }) => Boolean(snapshot && snapshot.agent !== testedAgentName));
+    const otherAgentBuild = otherAgentEntry?.snapshot ?? null;
+    const testedAgentPortrait = imageFor(allAgents.find((agent) => agent.name === testedAgentName)?.portrait ?? "");
+    const testedAgentImage = testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1290" y="18" width="140" height="140" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1290" y="18" width="140" height="140" rx="10" fill="#29352d" stroke="#708177"/>`;
+    const getBuildDisplayStats = (build: typeof testedBuild): Array<[string, string, string]> => {
+      if (!build) return [];
+      const damageElement = baseElementForAttribute(build.element);
+      const elementKey = `${damageElement} DMG`;
+      const elementLabel = `${damageElement.toUpperCase()} DMG`;
+      const standard = [["ATK", "ATK", ""], ["CRIT RATE", "Crit Rate", "%"], ["CRIT DMG", "Crit DMG", "%"], [elementLabel, elementKey, "%"], ["DMG BONUS", "DMG Bonus", "%"], ["PEN RATIO", "PEN Ratio", "%"], ["PEN", "PEN", ""]] as Array<[string, string, string]>;
+      if (build.damageBasis === "Sheer Force") return [["SHEER FORCE", "Sheer Force", ""], ["HP%", "HP%", "%"], ["CRIT RATE", "Crit Rate", "%"], ["CRIT DMG", "Crit DMG", "%"], [elementLabel, elementKey, "%"], ["DMG BONUS", "DMG Bonus", "%"]];
+      if (build.damageBasis === "Sharp") return [["DEF", "DEF", ""], ["LACERATION DMG", "Laceration DMG", "%"], ["CRIT RATE", "Crit Rate", "%"], ["SHARP DMG", "Sharp DMG Bonus", "%"], [elementLabel, elementKey, "%"], ["DMG BONUS", "DMG Bonus", "%"], ["PEN RATIO", "PEN Ratio", "%"], ["PEN", "PEN", ""]];
+      if (build.damageBasis === "Anomaly") return [["ATK", "ATK", ""], ["ANOMALY PROF", "Anomaly Proficiency", ""], ["ANOMALY MASTERY", "Anomaly Mastery", ""], ...(build.anomalyCanCrit ? [["CRIT RATE", "Crit Rate", "%"], ["CRIT DMG", "Crit DMG", "%"]] as Array<[string, string, string]> : []), [elementLabel, elementKey, "%"], ["DMG BONUS", "DMG Bonus", "%"], ["ANOMALY DMG", "Anomaly DMG Bonus", "%"], ["PEN RATIO", "PEN Ratio", "%"], ["PEN", "PEN", ""]];
+      return standard;
+    };
+    const statValues = testedBuild?.stats ?? {};
+    const displayStats = getBuildDisplayStats(testedBuild).filter(([, key]) => statValues[key] !== undefined);
+    const statLineSpacing = displayStats.length > 1 ? Math.min(13, Math.max(10, 80 / (displayStats.length - 1))) : 14;
+    const statStartY = 154 - (displayStats.length - 1) * statLineSpacing;
+    const testedAgentStats = displayStats.map(([label, key, unit], index) => `<text x="1090" y="${statStartY + index * statLineSpacing}" text-anchor="start" font-size="${displayStats.length > 7 ? 9 : 10}" font-weight="800" fill="#000000">${label}: ${escapeSvg(statValues[key] ?? "—")}${unit}</text>`).join("");
+    const otherAgentImageUrl = allAgents.find((agent) => agent.name === otherAgentBuild?.agent)?.portrait ?? "";
+    const otherAgentPortrait = imageFor(otherAgentImageUrl);
+    const otherAgentImage = otherAgentBuild ? otherAgentPortrait ? `<image href="${escapeSvg(otherAgentPortrait)}" x="1000" y="46" width="82" height="100" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1000" y="46" width="82" height="100" rx="8" fill="#29352d" stroke="#708177"/>` : "";
+    const compactAgentStatLabel = (label: string, key: string, build: typeof testedBuild) => {
+      const shortLabels: Record<string, string> = { "Crit Rate": "CRIT RATE", "Crit DMG": "CRIT DMG", "Anomaly Proficiency": "AP", "Anomaly Mastery": "AM", "PEN Ratio": "PEN RATIO", "Laceration DMG": "LAC DMG", "Sheer Force": "SHEER FORCE" };
+      if (shortLabels[key]) return shortLabels[key];
+      if (key === `${build?.element ?? ""} DMG`) return `${({ Physical: "PHYS", Electric: "ELEC", "Auric Ink": "AURIC", "Genesis Flare": "GENESIS", "Honed Edge": "HONED" } as Record<string, string>)[build?.element ?? ""] ?? build?.element?.slice(0, 5).toUpperCase() ?? "ELE"} DMG`;
+      return label;
+    };
+    const otherAgentStats = otherAgentBuild ? getBuildDisplayStats(otherAgentBuild).filter(([, key]) => otherAgentBuild.stats[key] !== undefined).map(([label, key, unit], index) => `<text x="930" y="${70 + index * 13}" font-size="7" font-weight="800" fill="#000000">${compactAgentStatLabel(label, key, otherAgentBuild)}: ${escapeSvg(otherAgentBuild.stats[key] ?? "—")}${unit}</text>`).join("") : "";
+    const otherAgentPanel = otherAgentBuild ? `<text x="930" y="30" font-size="8" font-weight="800" letter-spacing=".6" fill="#000000">BUILD ${String.fromCharCode(65 + (otherAgentEntry?.index ?? 0))} · OTHER AGENT</text><text x="930" y="44" font-size="9" font-weight="900" fill="#000000">${escapeSvg(otherAgentBuild.agent)}</text>${otherAgentImage}${otherAgentStats}` : "";
+    const topAgentDivider = otherAgentBuild ? `<line x1="1085" y1="20" x2="1085" y2="156" stroke="#39e56e" stroke-width="1.5"/>` : "";
+    const dpsChartItems = capturedBuilds.slice(0, 4).map(({ snapshot, index }) => ({ snapshot: snapshot!, index, dps: snapshot!.rotationDurationSeconds > 0 ? snapshot!.rotationDamage / snapshot!.rotationDurationSeconds : null }));
+    const maxChartDps = Math.max(0, ...dpsChartItems.map((entry) => entry.dps ?? 0));
+    const dpsChartX = agentComparison ? 1110 : 700;
+    const dpsChartBarX = dpsChartX + 22;
+    const dpsChartBarMaxWidth = agentComparison ? 236 : 176;
+    const dpsChartBarHeight = agentComparison ? 12 : 9;
+    const dpsChartRowStep = agentComparison ? 26 : 23;
+    const dpsChartFirstRowY = agentComparison ? 55 : 59;
+    const dpsChartValueX = dpsChartBarX + dpsChartBarMaxWidth + 8;
+    const dpsChartCenterX = (dpsChartX + dpsChartValueX + 60) / 2;
+    const dpsChartRows = dpsChartItems.map(({ snapshot, index, dps }, chartIndex) => {
+      const chartY = dpsChartFirstRowY + chartIndex * dpsChartRowStep;
+      const barWidth = dps !== null && maxChartDps > 0 ? Math.max(3, dpsChartBarMaxWidth * dps / maxChartDps) : 0;
+      const barColor = index === comparisonBaselineIndex ? "#39e56e" : ["#ff9f43", "#44c9d0", "#b38cff"][index % 3];
+      const dpsText = dps === null ? "Add duration" : Math.round(dps).toLocaleString();
+      return `<text x="${dpsChartX}" y="${chartY}" font-size="${agentComparison ? 10 : 9}" font-weight="800" fill="#000000">${String.fromCharCode(65 + index)}</text><rect x="${dpsChartBarX}" y="${chartY - dpsChartBarHeight + 2}" width="${dpsChartBarMaxWidth}" height="${dpsChartBarHeight}" rx="${dpsChartBarHeight / 2}" fill="#28342c" stroke="#49614f" stroke-width=".7"/><rect x="${dpsChartBarX}" y="${chartY - dpsChartBarHeight + 2}" width="${barWidth}" height="${dpsChartBarHeight}" rx="${dpsChartBarHeight / 2}" fill="${barColor}"/><text x="${dpsChartValueX}" y="${chartY}" font-size="${agentComparison ? 10 : 9}" font-weight="800" fill="#000000">${escapeSvg(dpsText)}</text>`;
+    }).join("");
+    const remainingDpsBuildCount = Math.max(0, capturedBuilds.length - dpsChartItems.length);
+    const dpsChart = `<text x="${dpsChartCenterX}" y="35" text-anchor="middle" font-size="${agentComparison ? 12 : 10}" font-weight="800" letter-spacing="1" fill="#000000">ROTATION DPS COMPARISON</text>${dpsChartRows}${remainingDpsBuildCount ? `<text x="${dpsChartX}" y="${dpsChartFirstRowY + dpsChartItems.length * dpsChartRowStep}" font-size="8" fill="#000000">+${remainingDpsBuildCount} more builds in rows</text>` : ""}`;
+    const reportTitle = escapeSvg(comparisonPreviewTitle.trim() || "BUILD DAMAGE COMPARISON");
+    const reportDescription = escapeSvg(comparisonPreviewDescription.trim() || `Baseline: ${baseline?.name ?? `Build ${String.fromCharCode(65 + comparisonBaselineIndex)}`} · Captured team, equipment, and damage results`);
+    const headerAgentPanels = agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="1090" y="29" text-anchor="start" font-size="10" font-weight="800" fill="#000000">Tested Agent:</text><text x="1090" y="50" text-anchor="start" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}`;
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/><text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${dpsChart}${headerAgentPanels}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
+    const imageColors = comparisonImageAppearance.gradientColors.length > 1 ? comparisonImageAppearance.gradientColors : [comparisonImageAppearance.background, comparisonImageAppearance.background];
+    const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${color}"/>`).join("");
+    const radians = comparisonImageAppearance.gradientAngle * Math.PI / 180;
+    const gradientDx = Math.cos(radians) * 50, gradientDy = Math.sin(radians) * 50;
+    const backgroundDefinition = comparisonImageAppearance.gradientStyle === "circle"
+      ? `<radialGradient id="bg" cx="${comparisonImageAppearance.gradientX}%" cy="${comparisonImageAppearance.gradientY}%" r="${comparisonImageAppearance.gradientRadius}%">${imageStops}</radialGradient>`
+      : `<linearGradient id="bg" x1="${50 - gradientDx}%" y1="${50 - gradientDy}%" x2="${50 + gradientDx}%" y2="${50 + gradientDy}%">${imageStops}</linearGradient>`;
+    const embeddedFont = await loadQuicksandSvgFont();
+    const imageFontName = embeddedFont ? "ZZZComparisonQuicksand" : "Quicksand";
+    const outlineColor = comparisonImageAppearance.textOutline ? comparisonImageAppearance.textOutlineColor : "none";
+    const outlineWidth = comparisonImageAppearance.textOutline ? comparisonImageAppearance.textOutlineWidth : 0;
+    svg = svg
+      .replace('<linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient>', backgroundDefinition)
+      .replace(/<style>[\s\S]*?<\/style>/, `<style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');${embeddedFont}text{font-family:'${imageFontName}',sans-serif;font-weight:600;paint-order:stroke fill;stroke:__IMAGE_OUTLINE_COLOR__;stroke-width:${outlineWidth}px;stroke-linejoin:round;}</style>`)
+      .replaceAll("#39e56e", comparisonImageAppearance.accent)
+      .replaceAll("#000000", comparisonImageAppearance.text)
+      .replaceAll("#171d19", comparisonImageAppearance.background)
+      .replaceAll("#0e120f", imageColors[imageColors.length - 1] ?? comparisonImageAppearance.background)
+      .replaceAll("#19231c", imageColors[imageColors.length - 1] ?? comparisonImageAppearance.background)
+      .replaceAll("#25352a", imageColors[1] ?? comparisonImageAppearance.background)
+      .replaceAll("__IMAGE_OUTLINE_COLOR__", outlineColor)
+      .replaceAll("__IMAGE_PANEL_BORDER__", comparisonPanelBorder);
+    const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) { URL.revokeObjectURL(svgUrl); setComparisonPreviewLoading(false); return; }
+      context.drawImage(image, 0, 0);
+      URL.revokeObjectURL(svgUrl);
+      canvas.toBlob((blob) => {
+        if (!blob) { setComparisonPreviewLoading(false); return; }
+        setComparisonPreviewUrl(URL.createObjectURL(blob));
+        setComparisonPreviewLoading(false);
+        setComparisonPreviewDirty(false);
+      }, "image/png");
+    };
+    image.onerror = () => { URL.revokeObjectURL(svgUrl); setComparisonPreviewLoading(false); };
+    image.src = svgUrl;
+  }
+
+  function openComparisonPreview() {
+    setShowComparisonPreview(true);
+  }
+
+  useEffect(() => {
+    if (!comparisonBuilds.some(Boolean) || (activePage !== "Build Comparison" && !showComparisonPreview)) return;
+    const timer = window.setTimeout(() => { void generateComparisonPreview(); }, 180);
+    return () => window.clearTimeout(timer);
+  }, [activePage, showComparisonPreview, comparisonBuilds, comparisonBaselineIndex, comparisonPreviewTitle, comparisonPreviewDescription, comparisonImageAppearance, appearance.fontDataUrl]);
+
+  function downloadComparisonPreview() {
+    if (!comparisonPreviewUrl) return;
+    const link = document.createElement("a");
+    link.href = comparisonPreviewUrl;
+    link.download = "zzz-build-damage-comparison.png";
+    link.click();
+  }
+
+  function loadCapturedTeam(snapshot: NonNullable<(typeof comparisonBuilds)[number]>) {
+    const members = snapshot.team.filter(Boolean).slice(0, 3);
+    const slots = [...members, ...Array(Math.max(0, 3 - members.length)).fill("")];
+    const loadouts = slots.map((agentName) => snapshot.teamLoadouts?.find((item) => item.agent === agentName));
+    const mindscapes = slots.map((agentName, index) => agentName ? snapshot.teamMindscapes?.[index] ?? savedCharacterBuilds.find((build) => build.id === loadouts[index]?.buildId)?.mindscape ?? "M0" : "M0");
+    const buildIds = slots.map((agentName, index) => {
+      if (!agentName) return "";
+      const loadout = loadouts[index];
+      const exact = savedCharacterBuilds.find((build) => build.id === loadout?.buildId && build.agent === agentName);
+      if (exact) return exact.id;
+      const groupsMatch = (build: SavedCharacterBuild) => {
+        if (!loadout?.driveSetGroups?.length) return true;
+        const groups = resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices)
+          .map((group) => `${group.name}:${group.pieces}`).sort().join("|");
+        const captured = loadout.driveSetGroups.map((group) => `${group.name}:${group.pieces}`).sort().join("|");
+        return groups === captured;
+      };
+      return savedCharacterBuilds.find((build) => build.agent === agentName && build.engine === loadout?.engine && build.mindscape === mindscapes[index] && groupsMatch(build))?.id ?? "";
+    });
+    setTeam(slots);
+    setTeamMindscapes(mindscapes);
+    setTeamEngineSelections(slots.map((agentName, index) => agentName ? loadouts[index]?.engine || "" : ""));
+    setTeamEngineRefinements(slots.map((agentName, index) => agentName ? normalizeEngineRefinement(loadouts[index]?.refinement ?? savedCharacterBuilds.find((build) => build.id === buildIds[index])?.engineRefinement) : "W1"));
+    setTeamBuildSelections(buildIds);
+    setTeamGroups(slots.map((agentName) => (allAgents.find((agent) => agent.name === agentName)?.group === "DPS" ? "DPS" : "Support")));
+    setTeamSpecialties(slots.map((agentName) => allAgents.find((agent) => agent.name === agentName)?.specialty ?? "All"));
+    setTeamAgentSearch(["", "", ""]);
+    setMainTeamAgentSearch(["", "", ""]);
+    setActivePage("Team Builder");
+  }
+
+  function captureComparisonBuild(slot: number) {
+    const buildLabel = `Build ${String.fromCharCode(65 + slot)}`;
+    const showcaseMembers = team.filter(Boolean).length ? team.filter(Boolean) : [currentAgent.name];
+    const teamLoadouts: TeamShowcaseLoadout[] = showcaseMembers.map((member) => {
+      const memberSlot = team.indexOf(member);
+      const build = savedCharacterBuilds.find((entry) => entry.id === teamBuildSelections[memberSlot]);
+      if (member === currentAgent.name && !build) return { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: engineRefinement, driveSetGroups: resolveDriveSetGroups(discSetAssignmentMode, manualDiscSelections, discSetMode, discSetChoices), buildId: savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === member) ? currentSavedBuildId : undefined };
+      return build ? { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: teamEngineRefinements[memberSlot] ?? build.engineRefinement, driveSetGroups: resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices), buildId: build.id } : { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: teamEngineRefinements[memberSlot], driveSetGroups: [] };
+    });
+    const currentRotationSteps = rotationStepsByAgent[currentAgent.name] ?? [];
+    const otherRotationMembers = team.filter((member) => member && member !== currentAgent.name);
+    const catGazeDamage = currentRotationSteps.filter((step) => step.ability === "Cat’s Gaze").reduce((sum, step) => sum + calculateRotationStepDamage(step), 0) + otherRotationMembers.reduce((sum, member) => sum + calculateTeammateRotationDamage(member, "only"), 0);
+    const teamRotationContributions = [
+      { agent: currentAgent.name, damage: calculateRotationDamage(currentRotationSteps.filter((step) => step.ability !== "Cat’s Gaze" && !step.isAftershock)) },
+      ...otherRotationMembers.map((member) => ({ agent: member, damage: calculateTeammateRotationDamage(member, "exclude", true) })),
+    ];
+    for (const provider of teamAftershockProviders) {
+      const providerDamage = currentRotationSteps.filter((step) => step.isAftershock && step.aftershockProvider === provider).reduce((sum, step) => sum + calculateRotationStepDamage(step), 0)
+        + otherRotationMembers.reduce((sum, member) => sum + calculateTeammateRotationDamage(member, "all", false, provider), 0);
+      const providerContribution = teamRotationContributions.find((entry) => entry.agent === provider);
+      if (providerContribution) providerContribution.damage += providerDamage;
+      else teamRotationContributions.push({ agent: provider, damage: providerDamage });
+    }
+    if (team.includes("Sunna")) {
+      const sunnaContribution = teamRotationContributions.find((entry) => entry.agent === "Sunna");
+      if (sunnaContribution) sunnaContribution.damage += catGazeDamage;
+      else teamRotationContributions.push({ agent: "Sunna", damage: catGazeDamage });
+    }
+    setComparisonBuilds((current) => current.map((entry, index) => index === slot ? {
+      name: comparisonBuildNames[slot]?.trim() || buildLabel,
+      notes: comparisonBuildNotes[slot] ?? "",
+      agent: currentAgent.name,
+      mindscape,
+      element: currentAgent.element,
+      specialty: currentAgent.specialty,
+      engine: engine === "Select W-Engine" ? "None" : engine,
+      engineRefinement,
+      team: team.filter(Boolean),
+      teamMindscapes: team.flatMap((member, index) => member ? [teamMindscapes[index] ?? "M0"] : []),
+      teamLoadouts,
+      teamRotationContributions,
+      rotationOrder: orderedRotationAgents,
+      driveSets: [...new Set(discSelections.filter(Boolean))],
+      driveSetGroups: resolveDriveSetGroups(discSetAssignmentMode, manualDiscSelections, discSetMode, discSetChoices),
+      selectedSubstats: discSubstats.flat().filter((substat) => substat.stat).map((substat) => ({
+        stat: substat.stat,
+        value: `${formatStatValue((driveSubstatBaseValues[substat.stat] ?? 0) * (substat.rolls + 1))}${percentageDriveSubstats.has(substat.stat) ? "%" : ""}`,
+      })),
+      stats: {
+        ...Object.fromEntries(statNames.map((stat) => [stat, getFinalStatTotal(stat)])),
+        "HP%": String(getDiscSubstatBonus("HP").percent + getDiscMainStatBonus("HP").percent + (selectedWEngine?.subStat === "HP%" ? Number.parseFloat(selectedWEngine.subLv60) || 0 : 0) + (Number(buffs["HP%"] ?? 0) || 0) + (enabledTeamBuffTotals["HP%"] ?? 0)),
+        "DMG Bonus": String(Number(damageBonusPercent.toFixed(2))),
+        "Anomaly DMG Bonus": String(Number((Number(anomalyDamageBonus) || 0).toFixed(2))),
+        "Sharp DMG Bonus": String(Number((Number(sharpDamageBonus) || 0).toFixed(2))),
+      },
+      damage: estimatedDamage,
+      rotationName: savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name)?.name ?? "Current rotation",
+      rotationDamage: calculateTeamRotationDamage(),
+      rotationDurationSeconds: Math.max(0, Number(rotationDurationByAgent[currentAgent.name]) || 0),
+      damageBasis: resolvedDamageBasis,
+      anomalyCanCrit,
+      skillMultiplier: isAnomalyDamage ? anomalyMultiplier : skillMultiplier,
+      damageTarget: attackType + " · Enemy Lv. " + enemyLevel + " · DEF " + enemyDefense + " · " + enemyResistance + "% resistance · " + (usesStunMultiplier ? (enemyState === "Stunned" ? "stunned ×" : "Ye Enlightened Mind ×") + stunDamageMultiplier + "%" : "normal") + " · " + critMode + " crit · Sharp DMG +" + sharpDamageBonus + "% · Maim " + maimMultiplier + "% × " + maimInstances,
+    } : entry));
+  }
+
+  function deleteCustomAgent(agent: Agent) {
+    setCustomAgents((items) => items.filter((item) => item.id !== agent.id));
+    setSavedRotations((items) => items.filter((item) => item.agent !== agent.name));
+    setSavedCharacterBuilds((items) => items.filter((item) => item.agent !== agent.name));
+    setRotationStepsByAgent((items) => { const { [agent.name]: _steps, ...rest } = items; return rest; });
+    setRotationDurationByAgent((items) => { const { [agent.name]: _duration, ...rest } = items; return rest; });
+    setCustomRotationMovesByAgent((items) => { const { [agent.name]: _moves, ...rest } = items; return rest; });
+    setCustomRotationMoveScalings((items) => { const { [agent.name]: _scalings, ...rest } = items; return rest; });
+    setKitStartingStacksByAgent((items) => { const { [agent.name]: _stacks, ...rest } = items; return rest; });
+    setKitStackResourceNamesByAgent((items) => { const { [agent.name]: _resourceName, ...rest } = items; return rest; });
+    setKitStackResourceVisibleByAgent((items) => { const { [agent.name]: _visible, ...rest } = items; return rest; });
+    setTeam((items) => items.map((name) => name === agent.name ? "" : name));
+    setTeamEngineSelections((items) => items.map((name, index) => team[index] === agent.name ? "" : name));
+    setTeamBuildSelections((items) => items.map((id, index) => team[index] === agent.name ? "" : id));
+    setTeamMindscapes((items) => items.map((value, index) => team[index] === agent.name ? "M0" : value));
+    setTeamSpecialties((items) => items.map((value, index) => team[index] === agent.name ? "All" : value));
+    setTeamGroups((items) => items.map((value, index) => team[index] === agent.name ? "DPS" : value));
+    setRotationAgentOrder((items) => items.filter((name) => name !== agent.name));
+    setSelectedRotationId((id) => savedRotations.some((item) => item.id === id && item.agent === agent.name) ? "" : id);
+    if (selectedAgent === agent.name) selectAgent(agents[0]?.name ?? "");
+    if (editingCustomAgentId === agent.id) {
+      setShowCustomAgent(false);
+      setEditingCustomAgentId(null);
+      setCustomAgent("");
+    }
+  }
+
+  function deleteCustomWEngine(item: WEngine) {
+    setCustomWEngines((items) => items.filter((engineItem) => engineItem.id !== item.id));
+    setTeamEngineSelections((items) => items.map((name) => name === item.name ? "" : name));
+    if (engine === item.name) setEngine("Select W-Engine");
+    if (editingCustomWEngineId === item.id) {
+      setEditingCustomWEngineId(null);
+      setShowCustomWEngineForm(false);
+      setCustomWEngineDraft({ name: "", rank: "A", specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] });
+    }
+  }
+
+  function selectAgent(name: string) {
+    if (!name) {
+      setSelectedAgent("");
+      setCurrentSavedBuildId("");
+      setCharacterBuildName("Character Build");
+      setMainAgentSearch("");
+      setMainAgentDropdownOpen(true);
+      setManualStatDrafts({});
+      setStats({});
+      setMindscape("M0");
+      setEngine("Select W-Engine");
+      setEngineRefinement("W1");
+      setEngineEffectEnabled(false);
+      setEngineSearch("");
+      setBuffs({});
+      return;
+    }
+    const agent = allAgents.find((item) => item.name === name);
+    if (!agent) return;
+
+    setSelectedAgent(name);
+    setMainAgentSearch("");
+    setMainAgentDropdownOpen(false);
+    setCurrentSavedBuildId("");
+    setCharacterBuildName(`${name} Build`);
+    setDamageBasis(agent.specialty === "Armorer" ? "Sharp" : agent.specialty === "Rupture" ? "Sheer Force" : agent.specialty === "Anomaly" ? "Anomaly" : "ATK");
+    setAnomalyMultiplier("");
+    setMaimMultiplier("");
+    setMaimInstances("0");
+    setManualStatDrafts({});
+    setMainAgentGroup(agent.group);
+    setMainAgentSpecialty(agent.specialty);
+    setSelectedClass("All");
+    setMindscape("M0");
+    const signatureEngine = allWEngines.find((item) => item.exclusiveAgent === agent.name);
+    setEngine(signatureEngine?.name ?? "Select W-Engine");
+    setEngineRefinement("W1");
+    setEngineEffectEnabled(false);
+    setEngineSearch("");
+    if (signatureEngine) {
+      setEngineGroup(engineBelongsToGroup(signatureEngine, "DPS") ? "DPS" : "Support");
+      setMainEngineSpecialty(signatureEngine.specialty as AgentClass);
+    } else {
+      setEngineGroup(agent.group);
+      setMainEngineSpecialty("All");
+    }
+    const base = agent.baseStats;
+
+    setStats({
+      HP: base.hp ? String(base.hp) : "",
+      ATK: base.atk ? String(base.atk) : "",
+      DEF: base.def ? String(base.def) : "",
+      Impact: base.impact ? String(base.impact) : "",
+      "Crit Rate": base.critRate ? String(base.critRate) : "",
+      "Crit DMG": base.critDamage ? String(base.critDamage) : "",
+      "Anomaly Proficiency": base.anomalyProficiency
+        ? String(base.anomalyProficiency)
+        : "",
+      "Anomaly Mastery": base.anomalyMastery
+        ? String(base.anomalyMastery)
+        : "",
+      "Energy Regen": "1.2",
+      ...(agent.specialty === "Armorer" && agent.specialtyStats?.lacerationDmg !== undefined
+        ? { "Laceration DMG": String(agent.specialtyStats.lacerationDmg) }
+        : {}),
+      ...(agent.specialty === "Rupture" && agent.specialtyStats?.sheerForce !== undefined
+        ? { "Sheer Force": String(agent.specialtyStats.sheerForce) }
+        : {}),
+    });
+  }
+
+  function makeCurrentCharacterBuild(id: string, name: string): SavedCharacterBuild {
+    return {
+      id,
+      name,
+      agent: currentAgent.name,
+      engine: engine === "Select W-Engine" ? "None" : engine,
+      engineRefinement,
+      engineEffectEnabled,
+      driveSets: [...new Set(discSelections.filter(Boolean))],
+      stats: { ...stats },
+      damage: estimatedDamage,
+      mindscape,
+      discSetAssignmentMode,
+      manualDiscSelections: [...manualDiscSelections],
+      discSetMode,
+      discSetChoices: [...discSetChoices],
+      discMainStats: discMainStats.map((item) => ({ ...item })),
+      discSubstats: discSubstats.map((row) => row.map((item) => ({ ...item }))),
+      manualStatDrafts: {},
+      buffs: { ...buffs },
+    };
+  }
+
+  function saveCurrentRotation() {
+    if (!selectedAgent) return;
+    const name = rotationName.trim() || `${currentAgent.name} Rotation`;
+    const existing = savedRotations.find((item) => item.agent === currentAgent.name && item.name === name);
+    const saved: SavedRotation = { id: existing?.id ?? `${Date.now()}`, name, agent: currentAgent.name, steps: (rotationStepsByAgent[currentAgent.name] ?? []).map((step) => ({ ...step })), buildId: savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name) ? currentSavedBuildId : undefined, mindscape, durationSeconds: rotationDurationByAgent[currentAgent.name] ?? "" };
+    setSavedRotations((previous) => [...previous.filter((item) => item.id !== saved.id), saved]);
+    setSelectedRotationId(saved.id);
+  }
+
+  function loadSavedRotation(id: string) {
+    setSelectedRotationId(id);
+    const saved = savedRotations.find((item) => item.id === id);
+    if (!saved) return;
+    if (saved.agent !== currentAgent.name) selectAgent(saved.agent);
+    if (saved.buildId && savedCharacterBuilds.some((item) => item.id === saved.buildId)) loadSavedCharacterBuild(saved.buildId);
+    else if (saved.mindscape) updateAgentMindscape(saved.mindscape);
+    setRotationDurationByAgent((previous) => ({ ...previous, [saved.agent]: saved.durationSeconds ?? "" }));
+    setRotationName(saved.name);
+    setRotationStepsByAgent((previous) => ({ ...previous, [saved.agent]: saved.steps.map((step) => ({ ...step })) }));
+  }
+
+  function assignSavedBuildToTeam(buildId: string) {
+    const slot = team.findIndex((member) => member === currentAgent.name);
+    if (slot >= 0) {
+      setTeamBuildSelections((previous) => previous.map((id, index) => index === slot ? buildId : id));
+      setTeamMindscapes((previous) => previous.map((level, index) => index === slot ? mindscape : level));
+      setTeamEngineRefinements((previous) => previous.map((rank, index) => index === slot ? engineRefinement : rank));
+    }
+  }
+
+  function saveCurrentCharacterBuild() {
+    if (!selectedAgent) return;
+    const name = characterBuildName.trim() || `${currentAgent.name} Build`;
+    const existing = savedCharacterBuilds.find((item) => item.agent === currentAgent.name && item.name === name);
+    const build = makeCurrentCharacterBuild(existing?.id ?? `${Date.now()}`, name);
+    setSavedCharacterBuilds((previous) => [...previous.filter((item) => item.id !== build.id), build]);
+    setCurrentSavedBuildId(build.id);
+    assignSavedBuildToTeam(build.id);
+  }
+
+  function overwriteSelectedCharacterBuild() {
+    const selected = savedCharacterBuilds.find((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name);
+    if (!selected) return;
+    const name = characterBuildName.trim() || selected.name;
+    const build = makeCurrentCharacterBuild(selected.id, name);
+    setSavedCharacterBuilds((previous) => [...previous.filter((item) => item.id !== selected.id), build]);
+    setCurrentSavedBuildId(build.id);
+    assignSavedBuildToTeam(build.id);
+  }
+
+  function suggestedShowcaseBuildName(build: SavedCharacterBuild, buildNumber?: number) {
+    const number = buildNumber ?? (savedCharacterBuilds.filter((item) => item.agent === build.agent).length + 1);
+    return `Build #${number} | Mindscape: ${build.mindscape} · W-engine: ${build.engine} - ${build.engineRefinement ?? "W1"}`;
+  }
+
+  function beginShowcaseConflictResolution(choice: "update" | "separate") {
+    const conflict = showcaseImportConflicts[showcaseImportConflictIndex];
+    if (!conflict) return;
+    setShowcaseImportChoice(choice);
+    const priorNumber = Number(conflict.existing.name.match(/^Build #(\d+)/)?.[1]);
+    const count = savedCharacterBuilds.filter((item) => item.agent === conflict.incoming.agent).length;
+    const buildNumber = choice === "update" ? (priorNumber || count || 1) : count + 1;
+    setShowcaseImportBuildName(suggestedShowcaseBuildName(conflict.incoming, buildNumber));
+    setShowcaseImportReviewStage("name");
+  }
+
+  function saveShowcaseConflictResolution() {
+    const conflict = showcaseImportConflicts[showcaseImportConflictIndex];
+    if (!conflict || !showcaseImportChoice) return;
+    const existingNumber = Number(conflict.existing.name.match(/^Build #(\d+)/)?.[1]);
+    const agentBuildCount = savedCharacterBuilds.filter((item) => item.agent === conflict.incoming.agent).length;
+    const defaultNumber = showcaseImportChoice === "update" ? (existingNumber || agentBuildCount || 1) : agentBuildCount + 1;
+    const name = showcaseImportBuildName.trim() || suggestedShowcaseBuildName(conflict.incoming, defaultNumber);
+    if (showcaseImportChoice === "update") {
+      setSavedCharacterBuilds((previous) => previous.map((item) => item.id === conflict.existing.id
+        ? { ...conflict.incoming, id: conflict.existing.id, name }
+        : item));
+    } else if (showcaseImportChoice === "batch-copy" || showcaseImportChoice === "single-copy") {
+      const matchingSavedBuild = savedCharacterBuilds.some((item) => !isEnkaImportedBuild(item) && item.agent === conflict.incoming.agent && item.engine === conflict.incoming.engine && item.engineRefinement === conflict.incoming.engineRefinement && item.mindscape === conflict.incoming.mindscape && JSON.stringify([...item.driveSets].sort()) === JSON.stringify([...conflict.incoming.driveSets].sort()) && JSON.stringify(item.discMainStats) === JSON.stringify(conflict.incoming.discMainStats) && JSON.stringify(item.discSubstats) === JSON.stringify(conflict.incoming.discSubstats) && JSON.stringify(item.manualDiscSelections) === JSON.stringify(conflict.incoming.manualDiscSelections));
+      if (showcaseImportChoice === "single-copy" || !matchingSavedBuild) setSavedCharacterBuilds((previous) => [...previous, { ...conflict.incoming, id: `saved-${Date.now()}-${Math.random()}`, name, sourceLabel: undefined }]);
+    } else {
+      setSavedCharacterBuilds((previous) => [...previous, { ...conflict.incoming, id: `${Date.now()}-${Math.random()}`, name }]);
+    }
+    const nextIndex = showcaseImportConflictIndex + 1;
+    if (nextIndex >= showcaseImportConflicts.length) {
+      const completedBatchSave = showcaseImportChoice === "batch-copy";
+      const completedSingleSave = showcaseImportChoice === "single-copy";
+      setShowcaseImportChoice(null);
+      setShowcaseImportReviewStage(null);
+      setShowcaseImportConflicts([]);
+      if (completedBatchSave) {
+        setShowcaseImportStatus("Selected builds saved to Character Builds.");
+        setSelectedImportedBuildIds([]);
+        setIsBatchSavingImportedBuilds(false);
+      } else if (completedSingleSave) {
+        setShowcaseImportStatus(`${conflict.incoming.agent} saved to Character Builds as “${name}”.`);
+      } else {
+        setShowcaseImportStatus("Duplicate review complete. Imported builds are ready to load or add to a team slot.");
+      }
+    } else {
+      setShowcaseImportConflictIndex(nextIndex);
+      if (showcaseImportChoice === "batch-copy") {
+        const nextBuild = showcaseImportConflicts[nextIndex].incoming;
+        const priorBatchCopies = showcaseImportConflicts.slice(0, nextIndex).filter((item) => item.incoming.agent === nextBuild.agent).length;
+        const nextBuildNumber = savedCharacterBuilds.filter((item) => item.agent === nextBuild.agent).length + priorBatchCopies + 1;
+        setShowcaseImportBuildName(suggestedShowcaseBuildName(nextBuild, nextBuildNumber));
+        setShowcaseImportReviewStage("name");
+      } else {
+        setShowcaseImportChoice(null);
+        setShowcaseImportReviewStage("duplicate");
+      }
+    }
+  }
+
+  async function importShowcaseBuilds() {
+    const uid = showcaseImportInput.match(/\d{9,10}/)?.[0] ?? "";
+    if (!uid) {
+      setShowcaseImportStatus("Enter a 9 or 10 digit in-game UID, or a profile link containing one.");
+      return;
+    }
+    setShowcaseImportLoading(true);
+    setShowcaseImportStatus("");
+    try {
+      const response = await fetch(`/api/enka?uid=${encodeURIComponent(uid)}`);
+      const payload = await response.json() as Record<string, unknown>;
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Could not load that public showcase.");
+
+      type EnkaProperty = { PropertyId?: number; PropertyValue?: number; PropertyLevel?: number };
+      type EnkaEquipment = { Id?: number; Level?: number; MainStatList?: EnkaProperty[]; MainPropertyList?: EnkaProperty[]; RandomPropertyList?: EnkaProperty[] };
+      type EnkaAvatar = { Id?: number; TalentLevel?: number; IsHidden?: boolean; Weapon?: { Id?: number; UpgradeLevel?: number }; EquippedList?: Array<{ Slot?: number; Equipment?: EnkaEquipment }> };
+      const playerInfo = payload.PlayerInfo as { ShowcaseDetail?: { AvatarList?: EnkaAvatar[] }; SocialDetail?: { ProfileDetail?: { Nickname?: string } } } | undefined;
+      const avatarList = playerInfo?.ShowcaseDetail?.AvatarList;
+      if (!Array.isArray(avatarList) || !avatarList.length) throw new Error("No public agent showcase was found. Enable Agent Display in game and try again.");
+      const owner = payload.owner as { username?: string } | undefined;
+      const profileName = owner?.username?.trim() || playerInfo?.SocialDetail?.ProfileDetail?.Nickname?.trim() || `UID ${uid}`;
+      const importedBuildLabel = `${profileName} | Enka: ${uid} · Showcase`;
+
+      const agentByGameId = new Map<string, string>();
+      for (const entry of Object.values(agentMoveCatalog)) {
+        const gameId = entry.source.match(/\/agents\/(\d+)\//)?.[1];
+        if (gameId) agentByGameId.set(gameId, entry.name);
+      }
+      const propertyNames: Record<number, string> = {
+        11101: "HP", 11102: "HP%", 11103: "HP",
+        12101: "ATK", 12102: "ATK%", 12103: "ATK",
+        12201: "Impact", 12202: "Impact%",
+        13101: "DEF", 13102: "DEF%", 13103: "DEF",
+        20101: "Crit Rate", 20103: "Crit Rate", 21101: "Crit DMG", 21103: "Crit DMG",
+        23101: "PEN Ratio", 23103: "PEN Ratio", 23201: "PEN", 23203: "PEN",
+        30501: "Energy Regen", 30502: "Energy Regen",
+        31201: "Anomaly Proficiency", 31203: "Anomaly Proficiency", 31401: "Anomaly Mastery", 31402: "Anomaly Mastery",
+        31501: "Elemental DMG%", 31503: "Elemental DMG%", 31601: "Elemental DMG%", 31603: "Elemental DMG%",
+        31701: "Elemental DMG%", 31703: "Elemental DMG%", 31801: "Elemental DMG%", 31803: "Elemental DMG%",
+        31901: "Elemental DMG%", 31903: "Elemental DMG%",
+      };
+      const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 31402, 30502, 31501, 31601, 31701, 31801, 31901]);
+      const importedValue = (property: EnkaProperty) => {
+        const raw = Number(property.PropertyValue) || 0;
+        return percentPropertyIds.has(Number(property.PropertyId)) ? raw / 100 : raw;
+      };
+      const defaultMainStats = Array.from({ length: 6 }, (_, slot) => {
+        const stat = ["HP", "ATK", "DEF"][slot] ?? "";
+        return { stat, value: stat ? String(driveMainStatValues[stat]) : "" };
+      });
+      const importedBuilds: SavedCharacterBuild[] = [];
+      let skipped = 0;
+      for (const avatar of avatarList) {
+        if (avatar.IsHidden) continue;
+        const agentName = agentByGameId.get(String(avatar.Id ?? ""));
+        const agent = allAgents.find((item) => item.name === agentName);
+        if (!agent) { skipped += 1; continue; }
+
+        const mainStats = defaultMainStats.map((item) => ({ ...item }));
+        const substats = Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => ({ stat: "", rolls: 0 })));
+        const manualSets = Array.from({ length: 6 }, () => "");
+        for (const equipped of avatar.EquippedList ?? []) {
+          const equipment = equipped.Equipment;
+          if (!equipment) continue;
+          const sourceSlot = Number(equipped.Slot);
+          const slot = sourceSlot >= 1 && sourceSlot <= 6 ? sourceSlot - 1 : sourceSlot;
+          if (slot < 0 || slot > 5) continue;
+          const setId = String(Math.floor((Number(equipment.Id) || 0) / 100) * 100);
+          manualSets[slot] = discDrives.find((item) => item.id === setId)?.name ?? "";
+          const main = equipment.MainStatList?.[0] ?? equipment.MainPropertyList?.[0];
+          if (main) {
+            const stat = propertyNames[Number(main.PropertyId)] ?? "";
+            const value = stat ? importedValue(main) : 0;
+            mainStats[slot] = { stat, value: stat ? String(value || driveMainStatValues[stat] || 0) : "" };
+          }
+          for (const [index, property] of (equipment.RandomPropertyList ?? []).slice(0, 4).entries()) {
+            const stat = propertyNames[Number(property.PropertyId)] ?? "";
+            if (!driveSubstatOptions.includes(stat) || stat === mainStats[slot].stat) continue;
+            const totalRolls = Math.max(1, Number(property.PropertyLevel) || 1);
+            substats[slot][index] = { stat, rolls: Math.min(5, totalRolls - 1) };
+          }
+        }
+
+        const weaponId = String(avatar.Weapon?.Id ?? "");
+        const weapon = wEngines.find((item) => item.id === weaponId);
+        const rank = Math.min(5, Math.max(1, Number(avatar.Weapon?.UpgradeLevel) || 1));
+        const mindscapeLevel = Math.min(6, Math.max(0, Number(avatar.TalentLevel) || 0));
+        const stats: Record<string, string> = {
+          HP: String(agent.baseStats.hp), ATK: String(agent.baseStats.atk), DEF: String(agent.baseStats.def), Impact: String(agent.baseStats.impact),
+          "Crit Rate": String(agent.baseStats.critRate), "Crit DMG": String(agent.baseStats.critDamage),
+          "Anomaly Proficiency": String(agent.baseStats.anomalyProficiency), "Anomaly Mastery": String(agent.baseStats.anomalyMastery), "Energy Regen": "1.2",
+          ...(agent.specialty === "Armorer" && agent.specialtyStats?.lacerationDmg !== undefined ? { "Laceration DMG": String(agent.specialtyStats.lacerationDmg) } : {}),
+        };
+        const setNames = [...new Set(manualSets.filter(Boolean))];
+        const id = `enka-${uid}-${agent.id}-${Date.now()}-${importedBuilds.length}`;
+        const buildNumber = savedCharacterBuilds.filter((item) => item.agent === agent.name).length + 1;
+        importedBuilds.push({
+          id, name: `Build #${buildNumber} | Mindscape: M${mindscapeLevel} · W-engine: ${weapon?.name ?? "None"} - W${rank}`, sourceLabel: importedBuildLabel, agent: agent.name, engine: weapon?.name ?? "None", engineRefinement: `W${rank}`,
+          engineEffectEnabled: false, driveSets: setNames, stats, damage: 0, mindscape: `M${mindscapeLevel}`,
+          discSetAssignmentMode: "Manual", manualDiscSelections: manualSets, discSetMode: "4+2", discSetChoices: ["", "", ""],
+          discMainStats: mainStats, discSubstats: substats, manualStatDrafts: {}, buffs: {},
+        });
+      }
+      if (!importedBuilds.length) throw new Error("No supported, visible agents were found in that showcase.");
+
+      const sameBuildData = (left: SavedCharacterBuild, right: SavedCharacterBuild) => JSON.stringify({ engine: left.engine, refinement: left.engineRefinement, mindscape: left.mindscape, sets: [...left.driveSets].sort(), main: left.discMainStats, sub: left.discSubstats, manualSets: left.manualDiscSelections }) === JSON.stringify({ engine: right.engine, refinement: right.engineRefinement, mindscape: right.mindscape, sets: [...right.driveSets].sort(), main: right.discMainStats, sub: right.discSubstats, manualSets: right.manualDiscSelections });
+      const newBuilds: SavedCharacterBuild[] = [];
+      const conflicts: Array<{ incoming: SavedCharacterBuild; existing: SavedCharacterBuild }> = [];
+      let unchanged = 0;
+      for (const incoming of importedBuilds) {
+        const existing = [...savedCharacterBuilds].reverse().find((item) => item.agent === incoming.agent && (item.sourceLabel?.includes(`Enka: ${uid} · Showcase`) || item.name.includes(`Enka: ${uid} · Showcase`) || item.name === `Enka ${uid} · Showcase`));
+        if (!existing) {
+          const buildNumber = savedCharacterBuilds.filter((item) => item.agent === incoming.agent).length + 1;
+          const mindscapeNumber = incoming.mindscape;
+          newBuilds.push({ ...incoming, name: `Build #${buildNumber} | Mindscape: ${mindscapeNumber} · W-engine: ${incoming.engine} - ${incoming.engineRefinement ?? "W1"}` });
+        } else if (sameBuildData(existing, incoming)) {
+          unchanged += 1;
+        } else {
+          conflicts.push({ incoming, existing });
+        }
+      }
+      if (newBuilds.length) setSavedCharacterBuilds((previous) => [...previous, ...newBuilds]);
+      setShowcaseImportConflicts(conflicts);
+      setShowcaseImportConflictIndex(0);
+      setShowcaseImportChoice(null);
+      setShowcaseImportReviewStage(conflicts.length ? "duplicate" : null);
+      setShowcaseImportStatus(`${newBuilds.length} new build${newBuilds.length === 1 ? "" : "s"}${conflicts.length ? ` · ${conflicts.length} duplicate agent${conflicts.length === 1 ? "" : "s"} need review` : ""}${unchanged ? ` · ${unchanged} unchanged build${unchanged === 1 ? "" : "s"} skipped` : ""}${skipped ? ` · ${skipped} unsupported agent${skipped === 1 ? "" : "s"} skipped` : ""}.`);
+    } catch (error) {
+      setShowcaseImportStatus(error instanceof Error ? error.message : "Could not import that showcase.");
+    } finally {
+      setShowcaseImportLoading(false);
+    }
+  }
+
+  function removeImportedBuilds(ids: string[]) {
+    if (!ids.length) return;
+    const removedIds = new Set(ids);
+    setSavedCharacterBuilds((previous) => previous.filter((item) => !removedIds.has(item.id)));
+    setTeamBuildSelections((previous) => previous.map((id) => removedIds.has(id) ? "" : id));
+    setCurrentSavedBuildId((id) => removedIds.has(id) ? "" : id);
+    setSelectedImportedBuildIds((previous) => previous.filter((id) => !removedIds.has(id)));
+    setImportTeamSlotsByBuild((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => !removedIds.has(id))));
+    setSavedRotations((previous) => previous.map((rotation) => rotation.buildId && removedIds.has(rotation.buildId) ? { ...rotation, buildId: undefined } : rotation));
+    setIsRemovingImportedBuilds(false);
+    setIsBatchSavingImportedBuilds(false);
+  }
+
+  function saveImportedBuildAsCharacterBuild(build: SavedCharacterBuild) {
+    const buildNumber = savedCharacterBuilds.filter((candidate) => candidate.agent === build.agent).length + 1;
+    setShowcaseImportConflicts([{ incoming: build, existing: build }]);
+    setShowcaseImportConflictIndex(0);
+    setShowcaseImportChoice("single-copy");
+    setShowcaseImportBuildName(suggestedShowcaseBuildName(build, buildNumber));
+    setShowcaseImportReviewStage("name");
+  }
+
+  function beginBatchSaveImportedBuilds() {
+    const selectedBuilds = savedCharacterBuilds.filter((build) => selectedImportedBuildIds.includes(build.id) && isEnkaImportedBuild(build));
+    if (!selectedBuilds.length) return;
+    const queue = selectedBuilds.map((incoming) => ({ incoming, existing: incoming }));
+    setShowcaseImportConflicts(queue);
+    setShowcaseImportConflictIndex(0);
+    setShowcaseImportChoice("batch-copy");
+    setShowcaseImportBuildName(suggestedShowcaseBuildName(selectedBuilds[0], savedCharacterBuilds.filter((item) => item.agent === selectedBuilds[0].agent).length + 1));
+    setShowcaseImportReviewStage("name");
+  }
+
+  function saveAllRemainingBatchBuilds() {
+    if (showcaseImportChoice !== "batch-copy") return;
+    const pending = showcaseImportConflicts.slice(showcaseImportConflictIndex);
+    if (!pending.length) return;
+    const additions: SavedCharacterBuild[] = [];
+    pending.forEach(({ incoming }, queueIndex) => {
+      const matches = (item: SavedCharacterBuild) => !isEnkaImportedBuild(item)
+        && item.agent === incoming.agent
+        && item.engine === incoming.engine
+        && item.engineRefinement === incoming.engineRefinement
+        && item.mindscape === incoming.mindscape
+        && JSON.stringify([...item.driveSets].sort()) === JSON.stringify([...incoming.driveSets].sort())
+        && JSON.stringify(item.discMainStats) === JSON.stringify(incoming.discMainStats)
+        && JSON.stringify(item.discSubstats) === JSON.stringify(incoming.discSubstats)
+        && JSON.stringify(item.manualDiscSelections) === JSON.stringify(incoming.manualDiscSelections);
+      if (savedCharacterBuilds.some(matches) || additions.some(matches)) return;
+      const alreadyNamedForAgent = savedCharacterBuilds.filter((item) => item.agent === incoming.agent).length + additions.filter((item) => item.agent === incoming.agent).length;
+      const name = queueIndex === 0 && showcaseImportBuildName.trim()
+        ? showcaseImportBuildName.trim()
+        : suggestedShowcaseBuildName(incoming, alreadyNamedForAgent + 1);
+      additions.push({ ...incoming, id: `saved-${Date.now()}-${queueIndex}-${Math.random()}`, name, sourceLabel: undefined });
+    });
+    if (additions.length) setSavedCharacterBuilds((previous) => [...previous, ...additions]);
+    setShowcaseImportChoice(null);
+    setShowcaseImportReviewStage(null);
+    setShowcaseImportConflicts([]);
+    setShowcaseImportStatus(`${additions.length} selected build${additions.length === 1 ? "" : "s"} saved to Character Builds.`);
+    setSelectedImportedBuildIds([]);
+    setIsBatchSavingImportedBuilds(false);
+  }
+
+  function loadSavedCharacterBuild(id: string) {
+    const saved = savedCharacterBuilds.find((item) => item.id === id);
+    if (!saved) { setCurrentSavedBuildId(""); return; }
+    selectAgent(saved.agent);
+    setCurrentSavedBuildId(id);
+    const slot = team.findIndex((member) => member === saved.agent);
+    const targetSlot = slot >= 0 ? slot : 0;
+    setTeamBuildSelections((previous) => previous.map((selected, index) => index === targetSlot ? id : selected));
+    setTeamMindscapes((previous) => previous.map((level, index) => index === targetSlot ? saved.mindscape : level));
+    setTeamEngineRefinements((previous) => previous.map((rank, index) => index === targetSlot ? normalizeEngineRefinement(saved.engineRefinement) : rank));
+    setCharacterBuildName(saved.name);
+    setEngine(saved.engine === "None" ? "Select W-Engine" : saved.engine);
+    setEngineRefinement(normalizeEngineRefinement(saved.engineRefinement));
+    setEngineEffectEnabled(saved.engineEffectEnabled ?? false);
+    const savedEngine = allWEngines.find((item) => item.name === saved.engine);
+    if (savedEngine) {
+      setEngineGroup(engineBelongsToGroup(savedEngine, "DPS") ? "DPS" : "Support");
+      setMainEngineSpecialty(savedEngine.specialty as AgentClass);
+    }
+    updateAgentMindscape(saved.mindscape);
+    setDiscSetAssignmentMode(saved.discSetAssignmentMode);
+    setManualDiscSelections([...saved.manualDiscSelections]);
+    setDiscSetMode(saved.discSetMode);
+    setDiscSetChoices([...saved.discSetChoices]);
+    setDiscMainStats(saved.discMainStats.map((item) => ({ ...item })));
+    setDiscSubstats(saved.discSubstats.map((row) => row.map((item) => ({ ...item }))));
+    setStats({ ...saved.stats });
+    setManualStatDrafts({});
+    setBuffs({ ...saved.buffs });
+  }
+
+  function changeMainAgentGroup(group: "DPS" | "Support") {
+    setMainAgentGroup(group);
+    setMainAgentSpecialty("All");
+    const currentMatches = allAgents.some((agent) => agent.name === selectedAgent && agent.group === group);
+    const firstAgent = currentMatches ? undefined : allAgents.find((agent) => agent.group === group);
+    if (firstAgent) {
+      selectAgent(firstAgent.name);
+      setMainAgentSpecialty("All");
+    }
+  }
+
+  function changeMainAgentSpecialty(specialty: AgentClass | "All") {
+    setMainAgentSpecialty(specialty);
+    const firstAgent = allAgents.find((agent) =>
+      agent.group === mainAgentGroup &&
+      (specialty === "All" || agent.specialty === specialty)
+    );
+    const currentAgentMatches = allAgents.some((agent) => agent.name === selectedAgent &&
+      agent.group === mainAgentGroup && (specialty === "All" || agent.specialty === specialty));
+    if (firstAgent && !currentAgentMatches) {
+      selectAgent(firstAgent.name);
+      setMainAgentSpecialty(specialty);
+    }
+  }
+
+  function changeMainEngineGroup(group: "DPS" | "Support") {
+    setEngineGroup(group);
+    setMainEngineSpecialty("All");
+    const currentMatches = allWEngines.some((item) => item.name === engine && engineBelongsToGroup(item, group));
+    if (!currentMatches) {
+      const firstEngine = allWEngines.find((item) => engineBelongsToGroup(item, group));
+      setEngine(firstEngine?.name ?? "Select W-Engine");
+      setEngineRefinement("W1"); setEngineEffectEnabled(false);
+    }
+  }
+
+  function changeMainEngineSpecialty(specialty: AgentClass | "All") {
+    setMainEngineSpecialty(specialty);
+    const firstEngine = allWEngines.find((item) =>
+      engineBelongsToGroup(item, engineGroup) &&
+      (specialty === "All" || item.specialty === specialty)
+    );
+    const currentEngineMatches = allWEngines.some((item) => item.name === engine &&
+      engineBelongsToGroup(item, engineGroup) && (specialty === "All" || item.specialty === specialty));
+    if (firstEngine && !currentEngineMatches) {
+      setEngine(firstEngine.name);
+      setEngineRefinement("W1"); setEngineEffectEnabled(false);
+    }
+  }
+
+  function changeTeamGroup(group: "DPS" | "Support", slot: number) {
+    setTeamGroups((previous) => previous.map((item, index) => index === slot ? group : item));
+    setTeamSpecialties((previous) => previous.map((item, index) => index === slot ? "All" : item));
+    const firstAgent = allAgents.find((agent) => agent.group === group);
+    const currentMember = allAgents.find((agent) => agent.name === team[slot]);
+    if (!currentMember || currentMember.group !== group) addToTeam(firstAgent?.name ?? "", slot);
+  }
+
+  function changeTeamSpecialty(specialty: AgentClass | "All", slot: number) {
+    setTeamSpecialties((previous) => previous.map((item, index) => index === slot ? specialty : item));
+    const group = teamGroups[slot];
+    const firstAgent = allAgents.find((agent) =>
+      agent.group === group && (specialty === "All" || agent.specialty === specialty)
+    );
+    const currentMember = allAgents.find((agent) => agent.name === team[slot]);
+    if (!currentMember || currentMember.group !== group ||
+      (specialty !== "All" && currentMember.specialty !== specialty)) {
+      addToTeam(firstAgent?.name ?? "", slot);
+    }
+  }
+
+  function addCustomAgent() {
+    const name = customAgent.trim();
+    const previous = customAgents.find((agent) => agent.id === editingCustomAgentId);
+
+    if (
+      !name ||
+      allAgents.some(
+        (agent) => agent.id !== editingCustomAgentId && agent.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      return;
+    }
+
+    const specialty = customAgentSpecialty;
+    const group: "DPS" | "Support" = ["Attack", "Anomaly", "Rupture", "Armorer"].includes(specialty) ? "DPS" : "Support";
+
+    const newAgent = {
+      ...(previous ?? createCustomAgent(name, specialty, customAgentHasAftershock, customAgentPortrait, customAgentRank)),
+      name,
+      element: customAgentElement,
+      faction: customAgentFaction === "__custom__" ? customAgentFactionName.trim() || "Unknown" : customAgentFaction,
+      specialty,
+      group,
+      rank: customAgentRank,
+      portrait: customAgentPortrait,
+      hasAftershock: customAgentHasAftershock,
+      hasEtherVeil: customAgentHasEtherVeil,
+      etherVeilDescription: customAgentHasEtherVeil ? customAgentEtherVeilDescription.trim() : undefined,
+      etherVeilBuffs: customAgentHasEtherVeil ? customAgentEtherVeilBuffs : undefined,
+      isVoidHunter: customAgentIsVoidHunter,
+      specialElementName: customAgentIsVoidHunter ? customAgentSpecialElementName.trim() : undefined,
+      additionalAbility: customAgentHasAdditionalAbility ? {
+        requirement: customAgentAbilityTriggers.map(customAbilityTriggerLabel).join(" OR "),
+        triggers: customAgentAbilityTriggers,
+        effectName: customAgentAbilityEffectName.trim() || "Custom effect",
+        buffs: customAgentAbilityBuffs,
+        selfOnly: customAgentAbilitySelfOnly,
+      } : undefined,
+    };
+
+    setCustomAgents((items) => editingCustomAgentId ? items.map((agent) => agent.id === editingCustomAgentId ? newAgent : agent) : [...items, newAgent]);
+    if (previous && previous.name !== name) {
+      setRotationStepsByAgent((stepsByAgent) => { const { [previous.name]: oldSteps, ...remaining } = stepsByAgent; return oldSteps ? { ...remaining, [name]: oldSteps } : remaining; });
+      setCustomRotationMovesByAgent((movesByAgent) => { const { [previous.name]: oldMoves, ...remaining } = movesByAgent; return oldMoves ? { ...remaining, [name]: oldMoves } : remaining; });
+      setCustomRotationMoveScalings((scalingsByAgent) => { const { [previous.name]: oldScalings, ...remaining } = scalingsByAgent; return oldScalings ? { ...remaining, [name]: oldScalings } : remaining; });
+      setRotationDurationByAgent((durations) => { const { [previous.name]: oldDuration, ...remaining } = durations; return oldDuration ? { ...remaining, [name]: oldDuration } : remaining; });
+    }
+    setSelectedAgent(name);
+    setCharacterBuildName(`${name} Build`);
+    setMainAgentGroup(newAgent.group);
+    setMainAgentSpecialty(newAgent.specialty);
+    setSelectedClass("All");
+    if (previous && previous.name !== name) setTeam((members) => members.map((member) => member === previous.name ? name : member));
+    setTeamGroups((groups) => groups.map((value, index) => previous ? (team[index] === previous.name ? newAgent.group : value) : index === 0 ? newAgent.group : value));
+    setTeamSpecialties((specialties) => specialties.map((value, index) => previous ? (team[index] === previous.name ? newAgent.specialty : value) : index === 0 ? "All" : value));
+    setCustomAgent("");
+    setCustomAgentRank("S");
+    setCustomAgentSpecialty("Attack");
+    setCustomAgentElement("Physical");
+    setCustomAgentFaction("Unknown");
+    setCustomAgentFactionName("");
+    setCustomAgentHasAdditionalAbility(false);
+    setCustomAgentAbilityTriggers([{ condition: "anyTeammate" }]);
+    setCustomAgentAbilityEffectName("");
+    setCustomAgentAbilityBuffs([newCustomAbilityBuff()]);
+    setCustomAgentAbilitySelfOnly(true);
+    setCustomAgentPortrait("");
+    setCustomAgentHasAftershock(false);
+    setCustomAgentHasEtherVeil(false);
+    setCustomAgentEtherVeilDescription("");
+    setCustomAgentEtherVeilBuffs([]);
+    setCustomAgentIsVoidHunter(false);
+    setCustomAgentSpecialElementName("");
+    setShowCustomAgent(false);
+    setEditingCustomAgentId(null);
+  }
+
+  function editCustomAgent(agent: Agent) {
+    const ability = agent.additionalAbility;
+    setEditingCustomAgentId(agent.id);
+    setCustomAgent(agent.name);
+    setCustomAgentRank(agent.rank ?? "S");
+    setCustomAgentSpecialty(agent.specialty);
+    setCustomAgentElement(agent.element);
+    setCustomAgentFaction(agent.faction || "Unknown");
+    setCustomAgentFactionName("");
+    setCustomAgentSpecialElementName(agent.specialElementName ?? "");
+    setCustomAgentPortrait(agent.portrait);
+    setCustomAgentHasAftershock(Boolean(agent.hasAftershock));
+    setCustomAgentHasEtherVeil(Boolean(agent.hasEtherVeil));
+    setCustomAgentEtherVeilDescription(agent.etherVeilDescription ?? "");
+    setCustomAgentEtherVeilBuffs(agent.etherVeilBuffs ?? []);
+    setCustomAgentIsVoidHunter(Boolean(agent.isVoidHunter));
+    setCustomAgentHasAdditionalAbility(Boolean(ability));
+    setCustomAgentAbilityTriggers(ability?.triggers ?? [{ condition: ability?.condition ?? "anyTeammate", specialty: ability?.specialty ?? "Attack" }]);
+    setCustomAgentAbilityEffectName(ability?.effectName ?? "");
+    setCustomAgentAbilityBuffs(ability?.buffs ?? (ability?.stat ? [{ id: "legacy-additional-buff", name: "", stat: ability.stat, value: ability.value ?? "", ifThen: ability.ifThen }] : []));
+    setCustomAgentAbilitySelfOnly(ability?.selfOnly ?? true);
+    setShowCustomAgent(true);
+  }
+
+  const importedBuilds = savedCharacterBuilds.filter(isEnkaImportedBuild);
+  const importedAccountOptions = [...new Set(importedBuilds.map(getImportedBuildAccountLabel))].sort((left, right) => left.localeCompare(right));
+  const accountFilteredImportedBuilds = importAccountFilter === "ALL_ACCOUNTS" ? importedBuilds : importedBuilds.filter((build) => getImportedBuildAccountLabel(build) === importAccountFilter);
+  const normalizedImportedBuildSearch = importedBuildSearch.trim().toLowerCase();
+  const visibleImportedBuilds = normalizedImportedBuildSearch ? accountFilteredImportedBuilds.filter((build) => [build.agent, build.name, build.sourceLabel, build.mindscape, build.engine, ...build.driveSets, getImportedBuildAccountLabel(build)].some((value) => value?.toLowerCase().includes(normalizedImportedBuildSearch))) : accountFilteredImportedBuilds;
+  const personalCharacterBuilds = savedCharacterBuilds.filter((build) => !isEnkaImportedBuild(build));
+  const isFavorite = (type: FavoriteEntry["type"], id: string) => favoriteEntries.some((entry) => entry.type === type && entry.id === id);
+  function showActionToast(message: string) {
+    setActionToast(message);
+    if (actionToastTimer.current !== null) window.clearTimeout(actionToastTimer.current);
+    actionToastTimer.current = window.setTimeout(() => {
+      setActionToast("");
+      actionToastTimer.current = null;
+    }, 2600);
+  }
+
+  function toggleFavorite(type: FavoriteEntry["type"], id: string, label: string) {
+    const wasFavorite = favoriteEntries.some((entry) => entry.type === type && entry.id === id);
+    setFavoriteEntries((previous) => wasFavorite
+      ? previous.filter((entry) => entry.type !== type || entry.id !== id)
+      : [...previous, { type, id, label }]);
+    showActionToast(`${label} ${wasFavorite ? "removed from" : "added to"} favorites`);
+  }
+
+  function batchDeleteCharacterBuilds(imported: boolean) {
+    const builds = savedCharacterBuilds.filter((build) => isEnkaImportedBuild(build) === imported);
+    if (!builds.length) return;
+    const label = imported ? "imported builds" : "saved character builds";
+    if (!window.confirm(`Delete all ${builds.length} ${label}? This cannot be undone.`)) return;
+    const ids = new Set(builds.map((build) => build.id));
+    setSavedCharacterBuilds((previous) => previous.filter((build) => !ids.has(build.id)));
+    setTeamBuildSelections((previous) => previous.map((id) => ids.has(id) ? "" : id));
+    setCurrentSavedBuildId((id) => ids.has(id) ? "" : id);
+    if (imported) setSelectedImportedBuildIds([]);
+  }
+
+  return (
+    <main className={`app-shell ${appearance.labelAccentGradient.enabled ? "label-accent-gradient" : ""}`} onClickCapture={(event) => {
+      const target = event.target instanceof Element ? event.target.closest("button, [role='button'], [role='tab']") : null;
+      if (!target || target.getAttribute("aria-disabled") === "true") return;
+      const label = (target.getAttribute("aria-label") || target.getAttribute("title") || target.textContent || "").replace(/\s+/g, " ").trim();
+      if (/^(?:\+\s*)?(?:SAVE|ADD|DELETE|REMOVE|IMPORT|LOAD|UPDATE|OVERWRITE|CAPTURE|RESET|CLEAR|DOWNLOAD|UPLOAD|APPLY|EQUIP|BATCH SAVE|REGENERATE|FAVORITE|UNFAVORITE)\b/i.test(label)) showActionToast(`✓ ${label.slice(0, 64)}`);
+    }} style={{
+      "--user-accent": appearance.accent,
+      "--user-panel": appearance.panel,
+      "--user-panel-paint": appearance.panelGradient.enabled ? appearanceGradient(appearance.panelGradient.colors, appearance.panelGradient.style, appearance.panelGradient.angle, appearance.panelGradient.radius, appearance.panelGradient.x, appearance.panelGradient.y) : appearance.panel,
+      "--user-control": appearance.control,
+      "--user-border": appearance.border,
+      "--user-font-size-scale": appearance.fontScale,
+      "--user-sidebar-font-size-scale": appearance.sidebarFontScale,
+      "--user-font-size-delta": `${(appearance.fontScale - 1) * 12}px`,
+      "--user-sidebar-font-size-delta": `${(appearance.sidebarFontScale - 1) * 12}px`,
+      "--user-label-accent": appearance.labelAccent,
+      "--user-label-gradient": appearanceGradient(appearance.labelAccentGradient.colors, appearance.labelAccentGradient.style, appearance.labelAccentGradient.angle, appearance.labelAccentGradient.radius, appearance.labelAccentGradient.x, appearance.labelAccentGradient.y),
+      "--user-sidebar-active-background": appearance.sidebarActiveBackgroundGradient.enabled ? appearanceGradient(appearance.sidebarActiveBackgroundGradient.colors, appearance.sidebarActiveBackgroundGradient.style, appearance.sidebarActiveBackgroundGradient.angle, appearance.sidebarActiveBackgroundGradient.radius, appearance.sidebarActiveBackgroundGradient.x, appearance.sidebarActiveBackgroundGradient.y) : appearance.sidebarActiveBackground,
+      "--user-sidebar-active-text": appearance.sidebarActiveTextGradient.enabled ? appearanceGradient(appearance.sidebarActiveTextGradient.colors, appearance.sidebarActiveTextGradient.style, appearance.sidebarActiveTextGradient.angle, appearance.sidebarActiveTextGradient.radius, appearance.sidebarActiveTextGradient.x, appearance.sidebarActiveTextGradient.y) : appearance.sidebarActiveText,
+      "--user-sidebar": appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar,
+      "--user-text": appearance.text,
+      "--user-text-outline-shadow": appearance.textOutline ? (() => { const w = appearance.textOutlineWidth; const d = Number((w * 0.7).toFixed(2)); const c = appearance.textOutlineColor; return `${-w}px ${-w}px 0 ${c}, 0 ${-w}px 0 ${c}, ${w}px ${-w}px 0 ${c}, ${-w}px 0 0 ${c}, ${w}px 0 0 ${c}, ${-w}px ${w}px 0 ${c}, 0 ${w}px 0 ${c}, ${w}px ${w}px 0 ${c}, 0 0 ${w}px ${c}`; })() : "none",
+      "--user-background": appearance.gradient ? appearanceGradient(appearance.gradientColors, appearance.gradientStyle, appearance.gradientAngle, appearance.gradientRadius, appearance.gradientX, appearance.gradientY) : appearance.background,
+      "--user-font-family": appearance.fontDataUrl ? '"ZZZUserUploadedFont", Quicksand, sans-serif' : "Quicksand, sans-serif",
+      "--user-text-outline-color": appearance.textOutlineColor,
+      "--user-text-outline-width": appearance.textOutline ? `${appearance.textOutlineWidth}px` : "0px",
+    } as CSSProperties}>
+      <aside className="sidebar" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
+        <div className="brand">
+          <div className="brand-mark">Z</div>
+          <div>
+            <div className="brand-name">ZZZ DAMAGE</div>
+            <div className="brand-subtitle">CALCS</div>
+          </div>
+        </div>
+
+        <div className="side-label" style={{ fontSize: `${10 * appearance.sidebarFontScale}px`, lineHeight: 1.2 }}>WORKSPACE</div>
+
+        <nav className="navigation">
+          {navigation.map((item) => (
+            <button
+              key={item.name}
+              className={`nav-item ${activePage === item.name ? `active ${appearance.sidebarActiveTextGradient.enabled ? "gradient-active-text" : ""}` : ""}`}
+              style={{ fontSize: `${12 * appearance.sidebarFontScale}px`, lineHeight: 1.25, minHeight: `${44 * appearance.sidebarFontScale}px`, gap: 12, ...(activePage === item.name ? { background: appearance.sidebarActiveBackgroundGradient.enabled ? appearanceGradient(appearance.sidebarActiveBackgroundGradient.colors, appearance.sidebarActiveBackgroundGradient.style, appearance.sidebarActiveBackgroundGradient.angle, appearance.sidebarActiveBackgroundGradient.radius, appearance.sidebarActiveBackgroundGradient.x, appearance.sidebarActiveBackgroundGradient.y) : appearance.sidebarActiveBackground, color: appearance.sidebarActiveTextGradient.enabled ? undefined : appearance.sidebarActiveText } : {}) }}
+              onClick={() => setActivePage(item.name)}
+            >
+              <span className="nav-icon" style={{ display: "flex", flex: `0 0 ${24 * appearance.sidebarFontScale}px`, width: `${24 * appearance.sidebarFontScale}px`, height: `${24 * appearance.sidebarFontScale}px`, alignItems: "center", justifyContent: "center", lineHeight: 1, fontSize: `${18 * appearance.sidebarFontScale}px` }}>{item.icon}</span>
+              <span className="nav-label" style={{ display: "block", lineHeight: 1.25, fontSize: `${12 * appearance.sidebarFontScale}px` }}>{item.name}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="status-dot" />
+          <span>Calculator workspace</span>
+          <span className="version">V1.1</span>
+        </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div>
+            <div className="eyebrow">
+              ZENLESS ZONE ZERO / THEORYCRAFTING
+            </div>
+            <h1>{activePage}</h1>
+          </div>
+
+          <div className="topbar-actions">
+            <span className="online-label">
+              <span className="status-dot" /> LOCAL WORKSPACE
+            </span>
+            <button
+              className="outline-button"
+              onClick={() => setBuildName("New Build")}
+            >
+              + New Build
+            </button>
+          </div>
+        </header>
+
+        {activePage === "Damage Calculator" ? (
+          <>
+            <section className="welcome-row">
+              <div>
+                <h2>Damage Calculator</h2>
+                <p>Configure your agent, equipment, team, and enemy.</p>
+              </div>
+              <input
+                className="build-name"
+                value={buildName}
+                onChange={(event) => setBuildName(event.target.value)}
+                aria-label="Build name"
+              />
+            </section>
+
+            <div className="dashboard-grid">
+              <div className="left-column">
+                <section className="panel agent-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">01 / CHARACTER</div>
+                      <h3>Agent Configuration</h3>
+                    </div>
+                    <span className="tag">AGENT</span>
+                  </div>
+
+                  <div className="agent-layout">
+                    <div className="portrait-placeholder">
+                      {currentAgent.portrait ? (
+                        <img
+                          src={currentAgent.portrait}
+                          alt={currentAgent.name}
+                        />
+                      ) : (
+                        <>
+                          <span className="portrait-symbol">{selectedAgent ? "✦" : "?"}</span>
+                          <span>{selectedAgent ? "AGENT PORTRAIT" : "SELECT AN AGENT"}</span>
+                          <small>{currentAgent.name}</small>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="agent-controls">
+                      <label>SELECT AGENT</label>
+                      <input aria-label="Search agents for character selector" placeholder="Search agents..." value={mainAgentSearch} onFocus={() => setMainAgentDropdownOpen(true)} onChange={(event) => { setMainAgentSearch(event.target.value); setMainAgentDropdownOpen(true); }} />
+                      <div className="quick-group-tabs" role="group" aria-label="Filter agents by role">
+                        {(["DPS", "Support"] as const).map((group) => (
+                          <button type="button" key={group} className={mainAgentGroup === group ? "selected" : ""} onClick={() => changeMainAgentGroup(group)}>{group}</button>
+                        ))}
+                      </div>
+                      <select aria-label="Filter agents by specialty" value={mainAgentSpecialty} onChange={(event) => changeMainAgentSpecialty(event.target.value as AgentClass | "All")}>
+                        <option value="All">All specialties</option>
+                        {(mainAgentGroup === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                      </select>
+                      <select
+                        value={selectedAgent}
+                        size={mainAgentDropdownOpen || mainAgentSearch.trim() ? Math.min(7, mainAgentOptions.length + (selectedAgent ? 2 : 1)) : undefined}
+                        onChange={(event) => {
+                          if (event.target.value === "__reselect_current_agent__") {
+                            setMainAgentSearch("");
+                            setMainAgentDropdownOpen(false);
+                            return;
+                          }
+                          selectAgent(event.target.value);
+                        }}
+                      >
+                        {!selectedAgent && <option value="">Choose an Agent</option>}
+                        {selectedAgent && <option value={selectedAgent} hidden>{currentAgent.name}</option>}
+                        {selectedAgent && <option value="__reselect_current_agent__">Re-select {currentAgent.name}</option>}
+                        {mainAgentOptions.map((agent) => (
+                          <option key={agent.id} value={agent.name}>
+                            {agent.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="agent-meta">
+                        <div>
+                          <label>ELEMENT</label>
+                          <strong>{currentAgent.element}</strong>
+                        </div>
+                        <div>
+                          <label>SPECIALTY</label>
+                          <strong>{currentAgent.specialty}</strong>
+                        </div>
+                      </div>
+
+                      <label>MINDSCAPE CINEMA</label>
+                      <select
+                        value={mindscape}
+                        onChange={(event) => updateAgentMindscape(event.target.value)}
+                      >
+                        {currentAgent.mindscapes.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </select>
+                      <p className="muted-note">Skill level cap: {skillLevelCap(mindscape)} (M3 raises it to 14; M5 raises it to 16).</p>
+
+                      <button
+                        className="outline-button calculator-database-link"
+                        onClick={() => setActivePage("Agent Database")}
+                      >
+                        OPEN AGENT DATABASE →
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">02 / EQUIPMENT</div>
+                      <h3>W-Engine & Disc Drives</h3>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <div>
+                      <label>W-ENGINE · SIGNATURES AUTO-EQUIP ON AGENT CHANGE</label>
+                      <div className="quick-group-tabs" role="group" aria-label="Filter W-Engines by role">
+                        {(["DPS", "Support"] as const).map((group) => (
+                          <button type="button" key={group} className={engineGroup === group ? "selected" : ""} onClick={() => changeMainEngineGroup(group)}>{group}</button>
+                        ))}
+                      </div>
+                      <select aria-label="Filter W-Engines by specialty" value={mainEngineSpecialty} onChange={(event) => changeMainEngineSpecialty(event.target.value as AgentClass | "All")}>
+                        <option value="All">All specialties</option>
+                        {(engineGroup === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                      </select>
+                      <input aria-label="Search W-Engines in dropdown" placeholder="Search W-Engines..." value={engineSearch} onChange={(event) => setEngineSearch(event.target.value)} />
+                      <select
+                        value={engine}
+                        size={engineSearch.trim() ? Math.min(7, engineDropdownOptions.length + 1) : undefined}
+                        onChange={(event) => {
+                          const nextEngine = event.target.value;
+                          setEngineSearch("");
+                          setEngine(nextEngine);
+                          setEngineRefinement("W1"); setEngineEffectEnabled(false);
+                          const match = allWEngines.find((item) => item.name === nextEngine);
+                          if (match) {
+                            setEngineGroup(engineBelongsToGroup(match, "DPS") ? "DPS" : "Support");
+                            setMainEngineSpecialty(match.specialty as AgentClass);
+                          }
+                        }}
+                      >
+                        <option value="Select W-Engine">Select W-Engine</option>
+                        {engineDropdownOptions.map((item) => (
+                          <option key={item.id} value={item.name}>
+                            {item.name} ({item.rank}){item.exclusiveAgent ? ` · Signature for ${item.exclusiveAgent}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>W-ENGINE LEVEL · DATA AVAILABLE AT LEVEL 60</label>
+                      <select value="60" disabled>
+                        <option value="60">60</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {selectedWEngine && (
+                    <div className="selected-engine-summary">
+                      <strong>{selectedWEngine.name}</strong>
+                      <span>{selectedWEngine.rank}-Rank · {selectedWEngine.specialty}</span>
+                      <span>Lv. 60: {selectedWEngine.mainStat} {selectedWEngine.mainLv60} · {selectedWEngine.subStat} {selectedWEngine.subLv60}</span>
+                      {selectedWEngine.customBuffs?.length ? <span>Custom buffs: {selectedWEngine.customBuffs.map((buff) => `${buff.stat} +${buff.value}`).join(" · ")}</span> : null}
+                      {wEnginePassiveDescriptions[selectedWEngine.name] && <p className="engine-passive-description"><b>SIGNATURE PASSIVE</b> {wEnginePassiveDescriptions[selectedWEngine.name]}</p>}
+                      {selectedWEngine.sourceUrl && <a href={selectedWEngine.sourceUrl} target="_blank" rel="noreferrer">View engine details on Gachabase ↗</a>}
+                      <div className="engine-effect-controls">
+                        <label>REFINEMENT<select aria-label="W-Engine refinement" value={normalizeEngineRefinement(engineRefinement)} onChange={(event) => updateMainEngineRefinement(event.target.value)}>{[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}</select></label>
+                        {wEnginePassiveDescriptions[selectedWEngine.name] && hasConditionalEnginePassive(wEnginePassiveDescriptions[selectedWEngine.name]) && <button type="button" className={`engine-condition-button ${engineEffectEnabled ? "condition-active" : ""}`} aria-pressed={engineEffectEnabled} disabled={selectedWEngine.specialty !== currentAgent.specialty} onClick={() => setEngineEffectEnabled((active) => !active)}>{engineEffectEnabled ? "CONDITION ACTIVE ✓" : "CONDITION INACTIVE · CLICK TO ACTIVATE"}</button>}
+                        {wEngineTeamPassives[selectedWEngine.name] && <div className="engine-auto-passive">{!hasConditionalEnginePassive(wEnginePassiveDescriptions[selectedWEngine.name] ?? "") && <strong>{`PASSIVE AUTO APPLIED · ${normalizeEngineRefinement(engineRefinement)}`}</strong>}<small>{wEngineTeamPassives[selectedWEngine.name].map((passive) => `${passive.stat} +${passive.refinementValues?.[refinementIndex(engineRefinement)] ?? passive.value}% at modeled max stacks`).join(" · ")}</small><small>Applied to the team estimate when the wearer matches the engine specialty.</small></div>}
+                        {!wEngineTeamPassives[selectedWEngine.name] && <small className="engine-passive-model-note">Recognized passive bonuses are applied automatically at {normalizeEngineRefinement(engineRefinement)}. Conditional bonuses follow the active button.</small>}
+                      </div>
+                    </div>
+                  )}
+
+                  <input aria-label="Search Drive Disc sets in dropdowns" placeholder="Search Drive Disc sets..." value={discSearch} onChange={(event) => setDiscSearch(event.target.value)} />
+                  <div className="disc-slot-section">
+<div className="disc-set-composition">
+                      <label htmlFor="disc-assignment-mode">SET ASSIGNMENT</label>
+                      <select
+                        id="disc-assignment-mode"
+                        value={discSetAssignmentMode}
+                        onChange={(event) => {
+                          const mode = event.target.value as "Preset" | "Manual";
+                          if (mode === "Manual") setManualDiscSelections(discSelections);
+                          setDiscSetAssignmentMode(mode);
+                          setActiveDiscSetGroup(0);
+                        }}
+                      >
+                        <option value="Preset">Set Presets (Current System)</option>
+                        <option value="Manual">Manual (Original)</option>
+                      </select>
+                    </div>
+                                        
+                    <div className="disc-set-composition">
+                      {discSetAssignmentMode === "Preset" ? (
+                        <>
+                      <label htmlFor="disc-set-mode">PRESET PIECE CONFIGURATION</label>
+                      <select id="disc-set-mode" value={discSetMode} onChange={(event) => { setDiscSetMode(event.target.value as "4+2" | "2+2+2"); setActiveDiscSetGroup(0); }}>
+                        <option value="4+2">4-piece + 2-piece</option>
+                        <option value="2+2+2">2-piece + 2-piece + 2-piece</option>
+                      </select>
+                      <div className="disc-set-choice-grid">
+                        {Array.from({ length: discSetGroupCount }, (_, group) => {
+                          const pieceCount = discSetMode === "4+2" && group === 0 ? 4 : 2;
+                          return (
+                            <div key={group}>
+                              <label htmlFor={`disc-set-choice-${group}`}>{pieceCount}-PIECE SET {group + 1}</label>
+                              <select
+                                id={`disc-set-choice-${group}`}
+                                value={discSetChoices[group]}
+                                size={discSearch.trim() ? Math.min(7, discDropdownOptions.length + 1) : undefined}
+                                onChange={(event) => { setDiscSearch(""); setDiscSetChoices((previous) => previous.map((name, index) => index === group ? event.target.value : name)); }}
+                              >
+                                <option value="">Choose a Drive Disc set</option>
+                                {discDropdownOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                        </>
+                      ) : (
+                        <p className="muted-note">Choose a set independently for each of the six slots above.</p>
+                      )}
+                    </div>
+                    <div className="disc-slot-heading"><strong>SET EFFECTS</strong></div>
+{equippedDiscSets.length > 0 ? (
+                      <div className="active-disc-bonuses">
+                        {equippedDiscSets.map((item) => (
+                          <div className="active-disc-set" key={item.id}>
+                            <strong>{item.name} · {item.count}/6 pieces</strong>
+                            {item.count >= 2 && <span><b>2-piece active:</b> {item.twoPieceBonus}</span>}
+                            {item.count >= 4 && <span><b>4-piece active:</b> {item.fourPieceBonus}</span>}
+                            {item.name === "White Water Ballad" ? <small className="disc-set-calculation-note">White Water Ballad is included in damage estimates when its Ether Veil condition is active.</small> : item.name === "Fanged Metal" && item.count >= 4 ? <small className="disc-set-calculation-note">Its 35% damage bonus is modeled when Assault is active. Set the checkmark in the Rotation Builder.</small> : <small className="disc-set-calculation-note">Shown for reference; this set effect is not modeled in damage totals yet.</small>}
+                            {item.count < 2 && <span>Equip {2 - item.count} more to activate its 2-piece bonus.</span>}
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="muted-note">Choose sets here or browse the Drive Disc catalog. White Water Ballad and active Fanged Metal effects are included in damage estimates; other set bonuses are shown for reference.</p>}
+<hr className="disc-effects-divider" />
+                    <div className="disc-slot-heading">
+                      <strong>DRIVE DISC SLOTS</strong>
+                      <span>{discSelections.filter(Boolean).length} / 6 equipped</span>
+                    </div>
+                    <div className="disc-slot-grid">
+                      {discSelections.map((setName, index) => (
+                        <div className="disc-slot" key={index}>
+                          <label>SLOT {index + 1}</label>
+                          {discSetAssignmentMode === "Manual" ? (
+                            <select
+                              aria-label={`Set for Drive Disc slot ${index + 1}`}
+                              value={manualDiscSelections[index]}
+                              size={discSearch.trim() ? Math.min(7, discDropdownOptions.length + 1) : undefined}
+                              onChange={(event) => { setDiscSearch(""); setManualDiscSelections((previous) => previous.map((name, slot) => slot === index ? event.target.value : name)); }}
+                            >
+                              <option value="">No set</option>
+                              {discDropdownOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                            </select>
+                          ) : (
+                            <small className="disc-slot-set-name">{setName || "NO SET ASSIGNED"}</small>
+                          )}
+                          <label className="disc-main-label" htmlFor={`disc-main-${index}`}>{index < 3 ? "FIXED MAIN STAT · S-RANK LV. 15" : "MAIN STAT · S-RANK LV. 15"}</label>
+                          <div className="disc-main-row">
+                            {index < 3 ? (
+                              <strong className="fixed-disc-main-stat">{discMainStats[index].stat}</strong>
+                            ) : (
+                              <select
+                                id={`disc-main-${index}`}
+                                aria-label={`Drive Disc slot ${index + 1} main stat`}
+                                value={discMainStats[index].stat}
+                                onChange={(event) => {
+                                  const stat = event.target.value;
+                                  setDiscMainStats((previous) => previous.map((item, slot) => slot !== index
+                                    ? item
+                                    : { stat, value: stat ? String(driveMainStatValues[stat] ?? 30) : "" }));
+                                  const matchingSubstat = stat.endsWith(" DMG") ? "" : stat;
+                                  if (matchingSubstat) {
+                                    setDiscSubstats((previous) => previous.map((row, slot) => slot !== index
+                                      ? row
+                                      : row.map((item) => item.stat === matchingSubstat ? { ...item, stat: "" } : item)));
+                                  }
+                                }}
+                              >
+                                <option value="">Select main stat</option>
+                                {driveMainStatOptions[index].map((stat) => <option key={stat} value={stat}>{stat}</option>)}
+                              </select>
+                            )}
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              aria-label={`Drive Disc slot ${index + 1} main stat value`}
+                              placeholder="0"
+                              value={discMainStats[index].value}
+                              disabled={!discMainStats[index].stat}
+                              onChange={(event) => setDiscMainStats((previous) => previous.map((item, slot) => slot !== index
+                                ? item
+                                : { ...item, value: event.target.value }))}
+                            />
+                          </div>
+                          <div className="disc-substat-list">
+                            <small className="disc-roll-count">
+                              SUBSTATS {discSubstats[index].filter((item) => item.stat).length}/4 · UPGRADE ROLLS {discSubstats[index].reduce((total, item) => total + item.rolls, 0)}/5 {discSubstats[index].reduce((total, item) => total + item.rolls, 0) < 4 ? "· ADD TO 4 MIN" : "· VALID"}
+                            </small>
+                            {discSubstats[index].map((substat, subIndex) => {
+                              const baseValue = driveSubstatBaseValues[substat.stat] ?? 0;
+                              const currentValue = substat.stat ? baseValue * (substat.rolls + 1) : 0;
+                              const totalDiscRolls = discSubstats[index].reduce((total, item) => total + item.rolls, 0);
+                              return (
+                              <div className="disc-substat-row" key={subIndex}>
+                                <select
+                                  aria-label={`Drive Disc slot ${index + 1}, substat ${subIndex + 1} type`}
+                                  value={substat.stat}
+                                  onChange={(event) => updateDiscSubstatType(index, subIndex, event.target.value)}
+                                >
+                                  {driveSubstatOptions.filter((option) =>
+                                    !option || (option !== discMainStats[index].stat &&
+                                      !discSubstats[index].some((other, otherIndex) => otherIndex !== subIndex && other.stat === option))
+                                  ).map((option) => <option key={option || "empty"} value={option}>{option || `Substat ${subIndex + 1}`}</option>)}
+                                </select>
+                                <input
+                                  type="text"
+                                  readOnly
+                                  aria-label={`Drive Disc slot ${index + 1}, substat ${subIndex + 1} value`}
+                                  title={substat.stat ? `Base ${baseValue} + ${substat.rolls} upgrade rolls × ${baseValue}` : "Choose a substat"}
+                                  value={substat.stat ? `${formatStatValue(currentValue)}${percentageDriveSubstats.has(substat.stat) ? "%" : ""}` : ""}
+                                />
+                                <button type="button" className="disc-roll-button" aria-label={`Decrease one roll for slot ${index + 1} substat ${subIndex + 1}`} title="Decrease value" disabled={!substat.stat || substat.rolls === 0} onClick={() => adjustDiscSubstatRoll(index, subIndex, -1)}>−</button>
+                                <button type="button" className="disc-roll-button" aria-label={`Increase one roll for slot ${index + 1} substat ${subIndex + 1}`} title="Increase value" disabled={!substat.stat || totalDiscRolls >= 5} onClick={() => adjustDiscSubstatRoll(index, subIndex, 1)}>+</button>
+                                <small className="disc-roll-detail">Base {baseValue}{percentageDriveSubstats.has(substat.stat) ? "%" : ""} · {substat.rolls} added roll{substat.rolls === 1 ? "" : "s"}</small>
+                              </div>
+                            );})}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    
+                  </div>
+
+                  <div className="saved-character-build-controls">
+                    <div className="section-kicker">CHARACTER BUILDS</div>
+                    <button type="button" className="outline-button" onClick={() => setActivePage("Build Import")}>OPEN BUILD IMPORT</button>
+                    <div className="saved-character-build-actions">
+                      <label htmlFor="character-build-name">BUILD NAME</label>
+                      <input id="character-build-name" value={characterBuildName} onChange={(event) => setCharacterBuildName(event.target.value)} placeholder={`${currentAgent.name} Build`} />
+                      <button type="button" className="green-button" disabled={!selectedAgent} onClick={saveCurrentCharacterBuild}>SAVE CURRENT BUILD</button>
+                      <button type="button" className="outline-button" disabled={!savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name)} onClick={overwriteSelectedCharacterBuild}>OVERWRITE SELECTED</button>
+                      <select aria-label="Choose a saved build for the selected character" value={currentSavedBuildId} onChange={(event) => loadSavedCharacterBuild(event.target.value)}>
+                        <option value="">Choose saved {currentAgent.name} build</option>
+                        {savedCharacterBuilds.filter((item) => item.agent === currentAgent.name).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                      <button type="button" className="danger-button" disabled={!currentSavedBuildId} onClick={() => { setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== currentSavedBuildId)); setTeamBuildSelections((previous) => previous.map((id) => id === currentSavedBuildId ? "" : id)); setCurrentSavedBuildId(""); }}>DELETE SELECTED BUILD</button>
+                    </div>
+                    <p className="muted-note">Saved builds include this character’s W-Engine, Drive Disc main stats, substats, sets, and manual stat buffs. Select a saved build to load it.</p>
+                  </div>
+
+                  <div className="equipment-actions">
+                    <button
+                      className="outline-button"
+                      onClick={() => setActivePage("W-Engines")}
+                    >
+                      Browse W-Engines
+                    </button>
+                    <button
+                      className="outline-button"
+                      onClick={() => openDiscDrives()}
+                    >
+                      Configure Disc Drives
+                    </button>
+                  </div>
+                </section>
+
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">03 / PRE-COMBAT</div>
+                      <h3>Pre-Combat Stats · {currentAgent.specialty}</h3>
+                    </div>
+                    <span className="tag">MANUAL INPUT</span>
+                  </div>
+
+                  <div className="stats-grid">
+                    {statNames.map((stat) => (
+                      <div key={stat}>
+                        <label>
+                          {stat === "Laceration DMG"
+                            ? "LACERATION DMG (%)"
+                            : stat === "Overcrit"
+                              ? "OVERCRIT (%)"
+                            : stat === "Sheer Force"
+                              ? `SHEER FORCE · ${currentAgent.specialtyStats?.sheerForceAtkConversion ?? 0} ATK + ${currentAgent.specialtyStats?.sheerForceConversion ?? 0} HP`
+                              : stat.toUpperCase()}
+                        </label>
+                        <NumberStepper
+                          type="number"
+                          min="0"
+                          step={stat === "Energy Regen" ? "0.01" : "0.1"}
+                          placeholder="0"
+                          value={Object.prototype.hasOwnProperty.call(manualStatDrafts, stat) ? manualStatDrafts[stat] : getPreCombatTotal(stat)}
+                          readOnly={(stat === "Sheer Force" && currentAgent.specialtyStats?.sheerForceConversion !== undefined) || stat === "Overcrit"}
+                          className={(stat === "Sheer Force" && currentAgent.specialtyStats?.sheerForceConversion !== undefined) || stat === "Overcrit" ? "computed-stat" : ""}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setManualStatDrafts((previous) => ({ ...previous, [stat]: value }));
+                            updateStat(stat, value);
+                          }}
+                          onBlur={() => setManualStatDrafts((previous) => {
+                            const next = { ...previous };
+                            delete next[stat];
+                            return next;
+                          })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {selectedWEngine && (
+                    <div className="engine-stat-contribution">
+                      <strong>W-ENGINE STAT CONTRIBUTION · LEVEL 60</strong>
+                      <span>Agent base {selectedWEngine.mainStat}: {agentMainValue}; W-Engine main stat: +{engineMainValue}</span>
+                      <span>W-Engine secondary stat: {selectedWEngine.subStat} {selectedWEngine.subLv60}</span>
+                      <span>Pre-combat {selectedWEngine.mainStat} total: <b>{combinedMainValue}</b></span>
+                    </div>
+                  )}
+
+                  <p className="muted-note">
+                    {currentAgent.specialty === "Armorer"
+                      ? "Armorer Overcrit is the portion of pre-combat Crit Rate above 100%. It is shown separately and updates with Crit Rate and Drive Disc substats. Overcrit represents the additional Laceration check chance; skill-specific effects are not simulated."
+                      : currentAgent.specialty === "Rupture" && currentAgent.specialtyStats?.sheerForceConversion !== undefined
+                      ? `Sheer Force = ${currentAgent.specialtyStats.sheerForceAtkConversion ?? 0} × pre-combat ATK + ${currentAgent.specialtyStats.sheerForceConversion} × pre-combat Max HP. The field updates when either stat or W-Engine stats change.`
+                      : "Agent base stats fill these fields when you choose an agent. Edit them for your pre-combat build; selected W-Engine and Drive Disc substats are included in totals."}
+                  </p>
+                </section>
+              </div>
+
+              <div className="right-column">
+                <section className="panel team-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">04 / TEAM SETUP</div>
+                      <h3>Three-Agent Team</h3>
+                    </div>
+                    <span className="tag">3 SLOTS</span>
+                  </div>
+
+                  <div className="team-slots">
+                    {team.map((member, index) => (
+                      <div className="team-slot" key={index}>
+        <div className="team-slot-heading"><div className="slot-number">0{index + 1}</div>{member && <button type="button" className="team-slot-use-agent" onClick={() => selectMainTeamAgentForCalculator(index)}>SELECT AGENT</button>}</div>
+                        <div className="quick-group-tabs team-group-tabs" role="group" aria-label={`Filter team slot ${index + 1} by role`}>
+                          {(["DPS", "Support"] as const).map((group) => (
+                            <button type="button" key={group} className={teamGroups[index] === group ? "selected" : ""} onClick={() => changeTeamGroup(group, index)}>{group}</button>
+                          ))}
+                        </div>
+                        <select aria-label={`Filter team slot ${index + 1} by specialty`} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
+                          <option value="All">All specialties</option>
+                          {(teamGroups[index] === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                        </select>
+                        <div className="slot-portrait" style={{ width: "100%", overflow: "hidden" }}>
+                          {member ? (
+                            (() => {
+                              const teamAgent = allAgents.find((agent) => agent.name === member);
+                              return teamAgent?.portrait ? (
+                                <img src={teamAgent.portrait} alt={teamAgent.name + " icon"} loading="lazy" style={{ display: "block", width: "100%", height: "auto", maxWidth: "100%", objectFit: "contain", objectPosition: "center" }} />
+                              ) : "✦";
+                            })()
+                          ) : "+"}
+                        </div>
+                        <input aria-label={`Search agents for main team slot ${index + 1}`} placeholder="Search agents..." value={mainTeamAgentSearch[index]} onChange={(event) => setMainTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? event.target.value : search))} />
+                        <select
+                          value={member}
+                          size={mainTeamAgentSearch[index].trim() ? Math.min(7, allAgents.filter((agent) => agent.group === teamGroups[index] && (teamSpecialties[index] === "All" || agent.specialty === teamSpecialties[index]) && agent.name !== member && agent.name.toLowerCase().includes(mainTeamAgentSearch[index].trim().toLowerCase())).length + (member ? 2 : 1)) : undefined}
+                          onChange={(event) => {
+                            if (event.target.value === `__reselect_team_${index}__`) {
+                              setMainTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? "" : search));
+                              return;
+                            }
+                            addToTeam(event.target.value, index);
+                          }}
+                        >
+                          {!member && <option value="">Choose an Agent</option>}
+                          {member && <option value={member} hidden>{member}</option>}
+                          {member && <option value={`__reselect_team_${index}__`}>Re-select {member}</option>}
+                          {allAgents.filter((agent) => agent.group === teamGroups[index] && (teamSpecialties[index] === "All" || agent.specialty === teamSpecialties[index]) && agent.name !== member && agent.name.toLowerCase().includes(mainTeamAgentSearch[index].trim().toLowerCase())).map((agent) => (
+                            <option key={agent.id} value={agent.name}>
+                              {agent.name}
+                            </option>
+                          ))}
+                        </select>
+                        <label htmlFor={`main-team-mindscape-${index}`}>MINDSCAPE</label>
+                        <select id={`main-team-mindscape-${index}`} aria-label={`Mindscape for main team slot ${index + 1}`} value={teamMindscapes[index]} disabled={!member} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
+                          {(allAgents.find((agent) => agent.name === member)?.mindscapes ?? ["M0", "M1", "M2", "M3", "M4", "M5", "M6"]).map((level) => <option key={level} value={level}>{level}</option>)}
+                        </select>
+                        <label htmlFor={`main-team-engine-${index}`}>W-ENGINE</label>
+                        <select id={`main-team-engine-${index}`} aria-label={`W-Engine for main team slot ${index + 1}`} value={member ? getTeamEngineChoice(index, member) : ""} disabled={!member} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
+                          <option value="None">None equipped</option>
+                          {compatibleTeamEngines(member).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                        </select>
+                        <label htmlFor={`main-team-refinement-${index}`}>W-ENGINE REFINEMENT</label>
+                        <select id={`main-team-refinement-${index}`} aria-label={`W-Engine refinement for main team slot ${index + 1}`} value={teamEngineRefinements[index]} disabled={!member} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
+                          {[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}
+                        </select>
+                        {member && <div className="team-slot-build"><label htmlFor={`main-team-build-${index}`}>CHARACTER BUILD</label><select id={`main-team-build-${index}`} aria-label={`Saved build for team slot ${index + 1}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === member).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</select>{teamBuildSelections[index] && <button type="button" className="small-button danger-button" onClick={() => { const removeId = teamBuildSelections[index]; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button>}</div>}
+                        {member && (() => { const loadout = getTeamLoadoutSummary(index, member); return <div className="team-loadout-summary"><strong>BUILD LOADOUT</strong><span>W-Engine: {loadout.engine}</span><span>Drive Discs: {loadout.discs}</span></div>; })()}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="muted-note">
+                    Select up to three agents, choose a W-Engine for each slot, and optionally load a saved build. Supported team W-Engine passives are included at maximum stacks.
+                  </p>
+                </section>
+
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">05 / ENEMY</div>
+                      <h3>Enemy Configuration</h3>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <div>
+                      <label>ENEMY LEVEL (REFERENCE)</label>
+                      <NumberStepper
+                        type="number"
+                        value={enemyLevel}
+                        onChange={(event) => setEnemyLevel(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label>ENEMY ELEMENT</label>
+                      <select
+                        value={enemyElement}
+                        onChange={(event) => setEnemyElement(event.target.value)}
+                      >
+                        {["Physical", "Fire", "Ice", "Electric", "Ether"].map(
+                          (element) => (
+                            <option key={element}>{element}</option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label>ELEMENT RESISTANCE %</label>
+                      <NumberStepper
+                        type="number"
+                        value={enemyResistance}
+                        onChange={(event) =>
+                          setEnemyResistance(event.target.value)
+                        }
+                      />
+                    </div>
+                    <label className="ether-veil-toggle enemy-stun-toggle">
+                      <input type="checkbox" checked={enemyState === "Stunned"} onChange={(event) => setEnemyState(event.target.checked ? "Stunned" : "Normal")} />
+                      <span><strong>ENEMY IS STUNNED</strong><small>Applies the stun damage-taken multiplier to damage estimates.</small></span>
+                    </label>
+                    {currentAgent.name === "Ye Shunguang" && <label className="ether-veil-toggle enemy-stun-toggle">
+                      <input type="checkbox" checked={yeEnlightenedMindActive} onChange={(event) => setYeEnlightenedMindActive(event.target.checked)} />
+                      <span><strong>YE: ENLIGHTENED MIND ACTIVE</strong><small>Uses the stun damage multiplier for Ye’s damage even while the enemy is not stunned.</small></span>
+                    </label>}
+                    <div>
+                      <label>ENEMY DEFENSE</label>
+                      <NumberStepper type="number" min="0" step="0.1" value={enemyDefense} onChange={(event) => setEnemyDefense(event.target.value)} />
+                    </div>
+                    <div>
+                      <label>STUN DAMAGE-TAKEN MULTIPLIER %</label>
+                      <NumberStepper type="number" min="0" step="1" value={stunDamageMultiplier} onChange={(event) => setStunDamageMultiplier(event.target.value)} />
+                    </div>
+                  </div>
+                  {etherVeilToggleAvailable && <div className="ether-veil-controls"><label className="ether-veil-toggle"><input type="checkbox" checked={etherVeilActive} onChange={(event) => setEtherVeilActive(event.target.checked)} /><span><strong>ETHER VEIL ACTIVE</strong><small>Applies Veil bonuses; choose the source below. Rotation steps can override this with In Ether Veil.</small></span></label><label className="ether-veil-provider">VEIL SOURCE<select value={activeEtherVeilProvider} onChange={(event) => setEtherVeilProvider(event.target.value)}>{partyEtherVeilProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label></div>}
+                  <div className="form-grid damage-input-grid">
+                    <div>
+                      <label>ATTACK TYPE</label>
+                      <select value={attackType} onChange={(event) => setAttackType(event.target.value)}>{["Basic Attack", "Dodge Counter", "Dash Attack", "Quick Assist", "Assist Follow-Up", "Special Attack", "EX Special Attack", "Chain Attack", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select>
+                    </div>
+                    <div>
+                      <label>DAMAGE BASIS</label>
+                      <select value={damageBasis} onChange={(event) => setDamageBasis(event.target.value as "ATK" | "Sheer Force" | "Anomaly" | "Sharp")}>
+                        <option value="ATK">ATK scaling</option>
+                        {currentAgent.specialty === "Rupture" && <option value="Sheer Force">Sheer Force conversion</option>}
+                        {currentAgent.specialty === "Armorer" && <option value="Sharp">Sharp DMG (DEF scaling)</option>}
+                        <option value="Anomaly">Attribute Anomaly proc</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>{isAnomalyDamage ? "ANOMALY MULTIPLIER % OF ATK" : isSharpDamage ? "SHARP SKILL MULTIPLIER % OF DEF" : "SKILL MULTIPLIER %"}</label>
+                      <NumberStepper type="number" min="0" step="0.1" placeholder={isAnomalyDamage ? "Enter the proc multiplier" : "100"} value={isAnomalyDamage ? anomalyMultiplier : skillMultiplier} onChange={(event) => isAnomalyDamage ? setAnomalyMultiplier(event.target.value) : setSkillMultiplier(event.target.value)} />
+                    </div>
+                    {isAnomalyDamage && <>
+                      <div>
+                        <label>ANOMALY LEVEL MULTIPLIER (LV. 60 DEFAULT: 2)</label>
+                        <NumberStepper type="number" min="0" step="0.01" value={anomalyLevelMultiplier} onChange={(event) => setAnomalyLevelMultiplier(event.target.value)} />
+                      </div>
+                      <div>
+                        <label>ANOMALY DMG BONUS %</label>
+                        <NumberStepper type="number" step="0.1" value={anomalyDamageBonus} onChange={(event) => setAnomalyDamageBonus(event.target.value)} />
+                      </div>
+                      <div className="anomaly-crit-toggle">
+                        <label htmlFor="anomaly-can-crit">THIS ANOMALY CAN CRIT</label>
+                        <input id="anomaly-can-crit" type="checkbox" checked={anomalyCanCrit} onChange={(event) => setAnomalyCanCrit(event.target.checked)} />
+                      </div>
+                    </>}
+                    {isSharpDamage && <>
+                      <div>
+                        <label>MAIM MULTIPLIER % OF DEF</label>
+                        <NumberStepper type="number" min="0" step="0.1" placeholder="Enter multiplier for this skill" value={maimMultiplier} onChange={(event) => setMaimMultiplier(event.target.value)} />
+                      </div>
+                      <div>
+                        <label>MAIM INSTANCES (0–3)</label>
+                        <NumberStepper type="number" min="0" max="3" step="1" value={maimInstances} onChange={(event) => setMaimInstances(String(Math.min(3, Math.max(0, Number(event.target.value) || 0))))} />
+                      </div>
+                      <div>
+                        <label>SHARP DMG BONUS %</label>
+                        <NumberStepper type="number" step="0.1" value={sharpDamageBonus} onChange={(event) => setSharpDamageBonus(event.target.value)} />
+                      </div>
+                    </>}
+                    <div>
+                      <label>EXTRA DAMAGE BONUS %</label>
+                      <NumberStepper type="number" step="0.1" value={extraDamageBonus} onChange={(event) => setExtraDamageBonus(event.target.value)} />
+                    </div>
+                    <div>
+                      <label>CRIT MODE</label>
+                      <select disabled={isAnomalyDamage && !anomalyCanCrit} value={critMode} onChange={(event) => setCritMode(event.target.value as "Expected" | "Non-critical" | "Critical")}>
+                        <option>Expected</option><option>Non-critical</option><option>Critical</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="panel damage-panel">
+                  <div className="panel-heading">
+                    <div><div className="section-kicker">06 / RESULTS</div><h3>Damage Breakdown</h3></div>
+                    <span className="live-tag">ESTIMATE</span>
+                  </div>
+                  <div className="total-damage">
+                    <span>ESTIMATED ONE-HIT DAMAGE</span>
+                    <strong>{Math.round(estimatedDamage).toLocaleString()}</strong>
+                    <small>{resolvedDamageBasis === "Sharp" ? "Armorer Sharp DMG (DEF scaling)" : resolvedDamageBasis === "Anomaly" ? "Anomaly proc estimate" : resolvedDamageBasis === "Sheer Force" ? "Sheer Force scaling" : "ATK scaling"} · {isAnomalyDamage && !anomalyCanCrit ? "no crit" : critMode.toLowerCase() + " crit"}</small>
+                  </div>
+                  <div className="damage-list">
+                    {displayedDamageBreakdown.map((factor) => <div className="damage-row" key={factor.label}><span>{factor.label}</span><strong>{factor.display}</strong></div>)}
+                  </div>
+                  <p className="muted-note">Community formula estimate. Standard Anomaly procs use ATK × type multiplier × (Anomaly Proficiency ÷ 100) × Anomaly Level Multiplier. Polarity Disorder adds an AP-scaled term, and Abloom scales from the selected source anomaly element and AP. Sharp/Armorer uses DEF × skill multiplier, Sharp DMG bonus, and Laceration instead of CRIT DMG; over-100% CRIT Rate can trigger an extra Laceration check. Maim is calculated separately using its skill-specific multiplier and 0–3 consumed Gash stacks. Attacker is assumed Lv. 60; target DEF, resistance, and stun multiplier are manual. Supported team W-Engine passives are applied automatically at their maximum stated stacks.</p>
+                </section>
+                <section className="panel utility-page" id="buffs-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">07 / BUILD MODIFIERS</div>
+                      <h3>Buffs</h3>
+                      <p className="muted-note">Enter bonuses here; they are applied in Final Stats below.</p>
+                    </div>
+                    <button className="outline-button" onClick={() => setBuffs({})}>CLEAR BUFFS</button>
+                  </div>
+                  <div className="buff-grid">
+                    {buffDefinitions.map((item) => (
+                      <div className="buff-input" key={item.stat}>
+                        <label htmlFor={`buff-${item.stat}`}>{item.label.toUpperCase()} BUFF{item.unit ? ` (${item.unit})` : ""}</label>
+                        <NumberStepper
+                          id={`buff-${item.stat}`}
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          placeholder="0"
+                          value={buffs[item.stat] ?? ""}
+                          onChange={(event) => setBuffs((previous) => ({ ...previous, [item.stat]: event.target.value }))}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="muted-note">HP%, ATK%, and DEF% buffs scale the corresponding Pre-Combat total. Other buffs add directly to that stat. Configure character buff values in Team Builder and enable them for the current team.</p>
+                </section>
+
+                <section className="panel utility-page" id="final-stats-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <div className="section-kicker">08 / FINAL BUILD STATS</div>
+                      <h3>Final Stats · {currentAgent.name}</h3>
+                      <p className="muted-note">Agent, W-Engine, Drive Disc, and manual Buff values combined.</p>
+                    </div>
+                  </div>
+                  <div className="final-stats-grid">
+                    {statNames.map((stat) => {
+                      const percentStat = percentageDriveSubstats.has(stat) || ["PEN Ratio", "Overcrit", "Laceration DMG", elementDamageStat].includes(stat);
+                      return (
+                        <div className="final-stat-card" key={stat}>
+                          <span>{stat.toUpperCase()}</span>
+                          <strong>{getFinalStatTotal(stat)}{percentStat ? "%" : ""}</strong>
+                          <small>Pre-Combat: {getPreCombatTotal(stat)}{percentStat ? "%" : ""}</small>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </>
+        ) : activePage === "Build Import" ? (
+          <div className="build-import-page">
+            <section className="welcome-row">
+              <div>
+                <div className="section-kicker">PUBLIC SHOWCASE</div>
+                <h2>Build Import</h2>
+                <p>Import your visible Zenless Zone Zero agents and equipped builds from an in-game UID.</p>
+              </div>
+              <span className="tag">{savedCharacterBuilds.filter(isEnkaImportedBuild).length} IMPORTED</span>
+            </section>
+
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">ENKA NETWORK</div><h3>Import from UID or profile link</h3></div></div>
+              <div className="showcase-import-form">
+                <label htmlFor="showcase-import-uid">IN-GAME UID OR ENKA / FAE PROFILE LINK</label>
+                <div className="showcase-import-row"><input id="showcase-import-uid" inputMode="numeric" value={showcaseImportInput} onChange={(event) => setShowcaseImportInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void importShowcaseBuilds(); }} placeholder="Enter UID or paste a profile link" /><button type="button" className="green-button" disabled={showcaseImportLoading} onClick={() => void importShowcaseBuilds()}>{showcaseImportLoading ? "IMPORTING…" : "IMPORT SHOWCASE"}</button></div>
+                <small>Imports visible agents with their Mindscape, W-Engine, and Drive Discs. Keep Agent Display enabled in game. FAE links work when they include the in-game UID. Damage estimates use this calculator&apos;s stat and Drive Disc roll model.</small>
+                {showcaseImportStatus && <p className="showcase-import-status" role="status">{showcaseImportStatus}</p>}
+              </div>
+            </section>
+
+            <section className="panel">
+              <div className="panel-heading imported-builds-heading">
+                <div className="imported-builds-title"><span className="section-kicker">SAVED TO THIS BROWSER</span><span className="imported-builds-title-separator">·</span><h3>Imported builds</h3></div>
+                <div className="imported-build-manage">
+                  <span className="tag">{savedCharacterBuilds.filter(isEnkaImportedBuild).length} BUILDS</span>
+                  {isBatchSavingImportedBuilds ? <button type="button" className="outline-button" onClick={() => { setIsBatchSavingImportedBuilds(false); setSelectedImportedBuildIds([]); }}>CANCEL BATCH SAVE</button> : isRemovingImportedBuilds ? <button type="button" className="outline-button" onClick={() => { setIsRemovingImportedBuilds(false); setSelectedImportedBuildIds([]); }}>CANCEL REMOVE</button> : <>
+                    <button type="button" className="outline-button" onClick={() => { setIsBatchSavingImportedBuilds(true); setSelectedImportedBuildIds([]); }}>BATCH SAVE</button>
+                    <button type="button" className="danger-button" onClick={() => { setIsRemovingImportedBuilds(true); setSelectedImportedBuildIds([]); }}>REMOVE BUILD</button>
+                  </>}
+                  {(isRemovingImportedBuilds || isBatchSavingImportedBuilds) && <>
+                    <button type="button" className="outline-button" onClick={() => setSelectedImportedBuildIds(selectedImportedBuildIds.length > 0 && selectedImportedBuildIds.length === visibleImportedBuilds.length ? [] : visibleImportedBuilds.map((build) => build.id))}>{selectedImportedBuildIds.length > 0 && selectedImportedBuildIds.length === visibleImportedBuilds.length ? "CLEAR SELECTION" : "SELECT ALL"}</button>
+                    {isRemovingImportedBuilds ? <button type="button" className="danger-button" disabled={!selectedImportedBuildIds.length} onClick={() => removeImportedBuilds(selectedImportedBuildIds)}>REMOVE SELECTED ({selectedImportedBuildIds.length})</button> : <button type="button" className="green-button" disabled={!selectedImportedBuildIds.length} onClick={beginBatchSaveImportedBuilds}>SAVE SELECTED ({selectedImportedBuildIds.length})</button>}
+                  </>}
+                </div>
+              </div>
+              <div className="imported-account-filter"><label htmlFor="import-account-filter">SORT BY ACCOUNT</label><select id="import-account-filter" value={importAccountFilter} onChange={(event) => { setImportAccountFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ALL_ACCOUNTS">All accounts</option>{importedAccountOptions.map((account) => <option key={account} value={account}>{account}</option>)}</select><label className="imported-build-search-label" htmlFor="imported-build-search">SEARCH BUILDS</label><input id="imported-build-search" type="search" value={importedBuildSearch} onChange={(event) => { setImportedBuildSearch(event.target.value); setSelectedImportedBuildIds([]); }} placeholder="Agent, build, W-Engine, Drive Disc…" /></div>
+              <div className="imported-account-divider" />
+              {importedBuilds.length ? visibleImportedBuilds.length ? <div className="showcase-build-grid">{visibleImportedBuilds.map((build) => {
+                const agent = allAgents.find((item) => item.name === build.agent);
+                return <article className="showcase-build-card" key={build.id}>
+                  {(isRemovingImportedBuilds || isBatchSavingImportedBuilds) && <label className="imported-build-select"><input type="checkbox" checked={selectedImportedBuildIds.includes(build.id)} onChange={(event) => setSelectedImportedBuildIds((previous) => event.target.checked ? [...previous, build.id] : previous.filter((id) => id !== build.id))} />SELECT BUILD</label>}
+                  <div className="showcase-build-heading">{agent?.portrait && <img src={agent.portrait} alt={`${agent.name} portrait`} />}<div><strong>{build.agent}</strong><small>{build.name}</small>{build.sourceLabel && <small>{build.sourceLabel.replace(/\s+Enka:/, " | Enka:")}</small>}</div></div>
+                  <p><b>Mindscape</b> {build.mindscape} · <b>W-Engine</b> {build.engine}{build.engine !== "None" ? ` · ${build.engineRefinement ?? "W1"}` : ""}</p>
+                  <p><b>Drive Discs</b> {build.driveSets.length ? build.driveSets.join(" · ") : "None imported"}</p>
+                  <div className="showcase-team-slot-row"><label htmlFor={`import-team-slot-${build.id}`}>ADD CHARACTER TO TEAM SLOT<select id={`import-team-slot-${build.id}`} value={importTeamSlotsByBuild[build.id] ?? "0"} onChange={(event) => setImportTeamSlotsByBuild((previous) => ({ ...previous, [build.id]: event.target.value }))}>{[0, 1, 2].map((slot) => <option key={slot} value={slot}>Slot {slot + 1}{team[slot] ? ` · ${team[slot]}` : " · Empty"}</option>)}</select></label><button type="button" className="outline-button" onClick={() => addImportedBuildToTeam(build, Number(importTeamSlotsByBuild[build.id] ?? "0"))}>ADD TO TEAM</button></div>
+                  <div className="showcase-build-card-actions"><button type="button" className="outline-button" onClick={() => saveImportedBuildAsCharacterBuild(build)}>SAVE BUILD</button><button type="button" className="green-button" onClick={() => { loadSavedCharacterBuild(build.id); setActivePage("Damage Calculator"); }}>LOAD IN CALCULATOR</button></div>
+                </article>;
+              })}</div> : <div className="empty-database"><h3>{normalizedImportedBuildSearch ? "No matching builds" : "No builds for this account"}</h3><p>{normalizedImportedBuildSearch ? "Try a different search term or account." : "Choose another account to view its imported agents."}</p></div> : <div className="empty-database"><span>⇧</span><h3>No imported builds yet</h3><p>Enter your in-game UID above. Your Agent Display must be public for Enka to read the showcase.</p></div>}
+            </section>
+            {showcaseImportReviewStage && showcaseImportConflicts[showcaseImportConflictIndex] && (() => {
+              const conflict = showcaseImportConflicts[showcaseImportConflictIndex];
+              const duplicateAgent = allAgents.find((item) => item.name === conflict.incoming.agent);
+              return <div className="showcase-import-modal-backdrop"><section className="showcase-import-modal" role="alertdialog" aria-modal="true" aria-labelledby="showcase-import-modal-title">
+                <div className="section-kicker">{showcaseImportReviewStage === "duplicate" ? "BUILD CONFLICT" : "NAME YOUR BUILD"}</div>
+                {showcaseImportReviewStage === "duplicate" ? <>
+                  <div className="showcase-duplicate-heading">{duplicateAgent?.portrait && <img src={duplicateAgent.portrait} alt={`${duplicateAgent.name} portrait`} />}<h2 id="showcase-import-modal-title">DUPLICATE AGENT!</h2></div>
+                  <p>{conflict.incoming.agent} already has a different build saved from this UID. Would you like to update your build on this character, or add a separate build for this character?</p>
+                  <div className="showcase-import-modal-actions"><button type="button" className="green-button" onClick={() => beginShowcaseConflictResolution("update")}>UPDATE YOUR BUILD</button><button type="button" className="outline-button" onClick={() => beginShowcaseConflictResolution("separate")}>ADD A SEPARATE BUILD</button><button type="button" className="outline-button" onClick={() => { setShowcaseImportReviewStage(null); setShowcaseImportConflicts([]); setShowcaseImportStatus("Duplicate review canceled. New builds remain saved."); }}>CANCEL REVIEW</button></div>
+                </> : <>
+                  <h2 id="showcase-import-modal-title">Name this build</h2>
+                  <p>{showcaseImportChoice === "batch-copy" || showcaseImportChoice === "single-copy" ? "Name this saved build. The suggested name is filled in; edit it if you want a custom name." : "The suggested name is filled in. Edit it if you want a custom name."}</p>
+                  <label htmlFor="showcase-import-build-name">BUILD NAME<input id="showcase-import-build-name" autoFocus value={showcaseImportBuildName} onChange={(event) => setShowcaseImportBuildName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") saveShowcaseConflictResolution(); }} /></label>
+                  <div className="showcase-import-modal-actions">{showcaseImportChoice === "batch-copy" || showcaseImportChoice === "single-copy" ? <button type="button" className="outline-button" onClick={() => { const batchSave = showcaseImportChoice === "batch-copy"; setShowcaseImportReviewStage(null); setShowcaseImportConflicts([]); setShowcaseImportChoice(null); if (batchSave) { setIsBatchSavingImportedBuilds(false); setSelectedImportedBuildIds([]); setShowcaseImportStatus("Batch save canceled. Builds already saved remain in Character Builds."); } else { setShowcaseImportStatus("Save canceled."); } }}>{showcaseImportChoice === "batch-copy" ? "CANCEL BATCH SAVE" : "CANCEL"}</button> : <button type="button" className="outline-button" onClick={() => setShowcaseImportReviewStage("duplicate")}>BACK</button>}{showcaseImportChoice === "batch-copy" && <button type="button" className="outline-button" onClick={saveAllRemainingBatchBuilds}>SAVE ALL</button>}<button type="button" className="green-button" onClick={saveShowcaseConflictResolution}>{showcaseImportChoice === "batch-copy" && showcaseImportConflictIndex < showcaseImportConflicts.length - 1 ? "SAVE & NEXT" : "SAVE BUILD"}</button></div>
+                </>}
+              </section></div>;
+            })()}
+          </div>
+        ) : activePage === "Team Builder" ? (
+          <div className="team-builder-page">
+            <section className="welcome-row">
+              <div>
+                <div className="section-kicker">SQUAD PLANNING</div>
+                <h2>Three-Agent Team Builder</h2>
+                <p>Choose up to three agents, equip a W-Engine for each, and review their roles, elements, and factions together.</p>
+              </div>
+              <span className="tag">{team.filter(Boolean).length} / 3 SELECTED</span>
+            </section>
+            <section className="panel team-presets-panel">
+              <div className="panel-heading"><div><div className="section-kicker">TEAM PRESETS</div><h3>Save & Load Teams</h3></div></div>
+              <div className="team-presets-controls">
+                <div className="team-presets-save-group"><label>TEAM NAME<input value={teamPresetName} onChange={(event) => setTeamPresetName(event.target.value)} placeholder={`Team ${savedTeamPresets.length + 1}`} /></label><button type="button" className="green-button" disabled={!team.some(Boolean)} onClick={saveCurrentTeamPreset}>SAVE TEAM</button></div>
+                <div className="team-presets-divider" aria-hidden="true" />
+                <div className="team-presets-load-group"><label>SAVED TEAMS<select value={selectedTeamPresetId} onChange={(event) => setSelectedTeamPresetId(event.target.value)}><option value="">Choose a saved team</option>{savedTeamPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} · {preset.team.filter(Boolean).join(", ") || "Empty team"}</option>)}</select></label><button type="button" className="outline-button" disabled={!selectedTeamPresetId} onClick={() => loadTeamPreset(selectedTeamPresetId)}>LOAD TEAM</button><button type="button" className="outline-button danger-button" disabled={!selectedTeamPresetId} onClick={() => { setSavedTeamPresets((previous) => previous.filter((preset) => preset.id !== selectedTeamPresetId)); setSelectedTeamPresetId(""); }}>DELETE TEAM</button></div>
+              </div>
+              <p className="muted-note">Team presets save agent slots, mindscapes, W-Engines, refinements, and selected character builds in this browser.</p>
+            </section>
+            <div className="team-builder-grid">
+              {team.map((member, index) => {
+                const teamAgent = allAgents.find((agent) => agent.name === member);
+                const eligibleAgents = allAgents.filter((agent) => agent.group === teamGroups[index] && (teamSpecialties[index] === "All" || agent.specialty === teamSpecialties[index]) && agent.name !== member && agent.name.toLowerCase().includes(teamAgentSearch[index].trim().toLowerCase()));
+                return (
+                  <section className="panel team-builder-card" key={index}>
+                    <div className="panel-heading">
+                      <div><div className="section-kicker">TEAM SLOT 0{index + 1}</div><h3>{teamAgent?.name ?? "Choose an Agent"}</h3></div>
+                      {teamAgent && <span className="tag">{teamAgent.specialty}</span>}
+                    </div>
+                    <div className="team-builder-portrait" style={{ width: "100%", minHeight: "130px", overflow: "hidden" }}>
+                      {teamAgent?.portrait ? <img src={teamAgent.portrait} alt={teamAgent.name + " icon"} loading="lazy" style={{ display: "block", width: "100%", height: "auto", maxWidth: "100%", objectFit: "contain", objectPosition: "center" }} /> : <span>{teamAgent ? "✦" : "+"}</span>}
+                    </div>
+                    <div className="quick-group-tabs team-group-tabs" role="group" aria-label={"Filter team slot " + (index + 1) + " by role"}>
+                      {(["DPS", "Support"] as const).map((group) => <button type="button" key={group} className={teamGroups[index] === group ? "selected" : ""} onClick={() => changeTeamGroup(group, index)}>{group}</button>)}
+                    </div>
+                    <label htmlFor={"team-builder-specialty-" + index}>SPECIALTY</label>
+                    <select id={"team-builder-specialty-" + index} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
+                      <option value="All">All specialties</option>
+                      {(teamGroups[index] === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                    </select>
+                    <label htmlFor={"team-builder-agent-" + index}>AGENT</label>
+                    <input aria-label={"Search agents for team slot " + (index + 1)} placeholder="Search agents..." value={teamAgentSearch[index]} onChange={(event) => setTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? event.target.value : search))} />
+                    <select id={"team-builder-agent-" + index} value={member} size={teamAgentSearch[index].trim() ? Math.min(7, eligibleAgents.length + (member ? 2 : 1)) : undefined} onChange={(event) => {
+                      if (event.target.value === `__reselect_team_${index}__`) {
+                        setTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? "" : search));
+                        return;
+                      }
+                      addToTeam(event.target.value, index);
+                    }}>
+                      {!member && <option value="">Choose an Agent</option>}
+                      {member && <option value={member} hidden>{member}</option>}
+                      {member && <option value={`__reselect_team_${index}__`}>Re-select {member}</option>}
+                      {eligibleAgents.map((agent) => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
+                    </select>
+                    <label htmlFor={"team-builder-mindscape-" + index}>MINDSCAPE</label>
+                    <select id={"team-builder-mindscape-" + index} value={teamMindscapes[index]} disabled={!teamAgent} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
+                      {(teamAgent?.mindscapes ?? ["M0", "M1", "M2", "M3", "M4", "M5", "M6"]).map((level) => <option key={level} value={level}>{level}</option>)}
+                    </select>
+                    <label htmlFor={"team-builder-engine-" + index}>W-ENGINE</label>
+                    <select id={"team-builder-engine-" + index} value={teamAgent ? getTeamEngineChoice(index, teamAgent.name) : ""} disabled={!teamAgent} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
+                      <option value="None">None equipped</option>
+                      {teamAgent && compatibleTeamEngines(teamAgent.name).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                    </select>
+                    <label htmlFor={"team-builder-refinement-" + index}>W-ENGINE REFINEMENT</label>
+                    <select id={"team-builder-refinement-" + index} value={teamEngineRefinements[index]} disabled={!teamAgent} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
+                      {[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}
+                    </select>
+                    {teamAgent ? <div className="team-builder-details"><span>{teamAgent.element || "Element unavailable"}</span><span>{teamAgent.specialty || "Specialty unavailable"}</span><span>{teamAgent.faction || "Faction unavailable"}</span></div> : <p className="muted-note">Pick an agent for this slot.</p>}
+                    {teamAgent && <div className="team-build-picker"><label htmlFor={`team-build-${index}`}>SAVED BUILD</label><select id={`team-build-${index}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === teamAgent.name).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</select>{teamBuildSelections[index] && (() => { const selectedBuild = savedCharacterBuilds.find((savedBuild) => savedBuild.id === teamBuildSelections[index]); return selectedBuild ? <div className="saved-build-details"><span>Saved estimate: {Math.round(selectedBuild.damage).toLocaleString()}</span><button type="button" className="small-button danger-button" onClick={() => { const removeId = selectedBuild.id; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button></div> : null; })()}</div>}
+                    {teamAgent && (() => { const loadout = getTeamLoadoutSummary(index, teamAgent.name); return <div className="team-loadout-summary"><strong>BUILD LOADOUT</strong><span>W-Engine: {loadout.engine}</span><span>Drive Discs: {loadout.discs}</span></div>; })()}
+                    {teamAgent && <button type="button" className="outline-button team-clear-button" onClick={() => addToTeam("", index)}>Clear slot</button>}
+                  </section>
+                );
+              })}
+            </div>
+            <section className="panel team-summary-panel">
+              <div className="panel-heading"><div><div className="section-kicker">CURRENT SQUAD</div><h3>Team Overview</h3></div></div>
+              {team.some(Boolean) ? <div className="team-summary-list">{team.map((member, index) => { const teamAgent = allAgents.find((agent) => agent.name === member); return teamAgent ? <div className="team-summary-member" key={index}><strong>0{index + 1} · {teamAgent.name}</strong><span>{teamAgent.element} · {teamAgent.specialty} · {teamAgent.faction || "Faction unavailable"}</span></div> : <div className="team-summary-member empty" key={index}><strong>0{index + 1} · Empty slot</strong><span>Select an agent above to fill this position.</span></div>; })}</div> : <p className="muted-note">Your team overview will appear here after you select an agent.</p>}
+            </section>
+
+            <section className="panel ability-check-panel">
+              <div className="panel-heading">
+                <div><div className="section-kicker">SQUAD REQUIREMENTS</div><h3>Additional Ability Check</h3></div>
+                <span className="tag">{team.filter(Boolean).length} / 3</span>
+              </div>
+              <p className="muted-note">Each agent’s trigger is checked against the other selected agents. Set a custom agent’s additional ability and activation condition in its agent form.</p>
+              {abilityCheckMemberNames.length ? <div className="ability-check-list">{abilityCheckMemberNames.map((member) => {
+                const agent = allAgents.find((item) => item.name === member);
+                if (!agent) return null;
+                const rule = getAdditionalAbilityRule(agent.name);
+                const abilityMet = rule ? isAdditionalAbilityMet(agent.name) : false;
+                return <div className="ability-check-row" key={agent.id}>
+                  <div className="ability-check-agent">{agent.portrait ? <img src={agent.portrait} alt="" loading="lazy" /> : <span>✦</span>}<strong>{agent.name}</strong></div>
+                  <div className="ability-check-requirement">{rule ? <><span>{rule.requirement}</span>{rule.source && <a href={rule.source} target="_blank" rel="noreferrer">Gachabase source ↗</a>}</> : <span>Activation requirement has not been recorded for this agent.</span>}</div>
+                  <span className={rule ? abilityMet ? "ability-status met" : "ability-status unmet" : "ability-status unknown"}>{rule ? abilityMet ? "MET" : "NOT MET" : "UNAVAILABLE"}</span>
+                </div>;
+              })}</div> : <p className="muted-note">Add agents to see their Additional Ability status.</p>}
+            </section>
+
+            <section className="panel team-buffs-panel">
+              <div className="panel-heading"><div><div className="section-kicker">TEAM EFFECTS</div><h3>Character Buffs</h3></div></div>
+              <p className="muted-note">Additional Ability status and its live buff appear here. Buffs activate when the team requirement is met; custom IF / THEN values recalculate from pre-combat stats. Stun DMG passives also use the selected Mindscape, and stack-based bonuses assume max stacks.</p>
+              {etherVeilToggleAvailable && <div className="ether-veil-controls"><label className="ether-veil-toggle"><input type="checkbox" checked={etherVeilActive} onChange={(event) => setEtherVeilActive(event.target.checked)} /><span><strong>ETHER VEIL ACTIVE</strong><small>Shared with the calculator; choose which party member provides the active Veil.</small></span></label><label className="ether-veil-provider">VEIL SOURCE<select value={activeEtherVeilProvider} onChange={(event) => setEtherVeilProvider(event.target.value)}>{partyEtherVeilProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>{allAgents.find((agent) => agent.name === activeEtherVeilProvider)?.etherVeilDescription && <p className="ether-veil-description"><strong>{activeEtherVeilProvider}’s Ether Veil:</strong> {allAgents.find((agent) => agent.name === activeEtherVeilProvider)?.etherVeilDescription}</p>}</div>}
+              <div className="team-buff-list">
+                {[...new Set([...team.filter(Boolean), currentAgent.name].filter((member) => member && member !== "Choose an Agent"))].map((member) => {
+                  const memberMindscape = member === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(member);
+                  const presets = getTeamBuffPresets(member).filter((effect) => !effect.mindscape || memberMindscape >= effect.mindscape);
+                  const customRows = customTeamBuffRows[member] ?? [];
+                  const memberAbilityRule = getAdditionalAbilityRule(member);
+                  const memberAbilityMet = isAdditionalAbilityMet(member);
+                  const memberEffects: TeamBuffPreset[] = [...presets, ...(!presets.length && customRows.length === 0 ? [{ label: "Custom buff", stat: "ATK%", value: "", source: "" }] : []), ...customRows.map((label) => ({ label, stat: "ATK%", value: "", source: "" }))];
+                  return <section className="team-buff-agent" key={member}>
+                    <h4>{member}</h4>
+                    {memberAbilityRule && <div className="team-buff-ability-status"><strong>ADDITIONAL ABILITY</strong><span className={memberAbilityMet ? "ability-status met" : "ability-status unmet"}>{memberAbilityMet ? "MET" : "NOT MET"}</span><small>{memberAbilityRule.requirement}</small></div>}
+                    {memberEffects.map((effect) => {
+                      const effectKey = `${member}::${effect.label}`;
+                      const isAdditional = isAdditionalAbilityPreset(effect);
+                      const enabledByDefault = isAdditional ? memberAbilityMet && effect.conditionMet !== false && (!effect.selfOnly || currentAgent.name === member) && (!effect.requiresEtherVeil || isEtherVeilPresetActive(effect)) : effect.requiresEtherVeil ? isEtherVeilPresetActive(effect) : effect.stat === "Stun DMG Multiplier%";
+                      const setting = effect.dynamicValue ? getTeamBuffSetting(member, effect) : teamBuffSettings[effectKey] ?? { enabled: enabledByDefault, stat: effect.stat, value: effect.value };
+                      const abilityEffectLocked = (isAdditional && (!memberAbilityMet || (effect.selfOnly && currentAgent.name !== member))) || effect.conditionMet === false || Boolean(effect.requiresEtherVeil && !isEtherVeilPresetActive(effect));
+                      return <div className="team-buff-row" key={effectKey}>
+                        <label className="team-buff-toggle"><input type="checkbox" checked={abilityEffectLocked ? false : setting.enabled} disabled={abilityEffectLocked} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, enabled: event.target.checked } }))} /><strong>{effect.label}</strong><span>{effect.requiresEtherVeil && !isEtherVeilPresetActive(effect) ? "Veil inactive" : effect.conditionMet === false ? "IF condition not met" : isAdditional ? !memberAbilityMet ? "Needs team requirement" : effect.selfOnly && currentAgent.name !== member ? "Character only" : "Ability active" : "Active"}</span></label>
+                        {effect.source && <a className="team-buff-source" href={effect.source} target="_blank" rel="noreferrer">Source ↗</a>}
+                        <label>BUFF STAT<select value={setting.stat} disabled={effect.dynamicValue} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, stat: event.target.value } }))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                        <label>VALUE<NumberStepper type="number" step="0.1" value={setting.value} disabled={effect.dynamicValue} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, value: event.target.value } }))} /></label>
+                      </div>;
+                    })}
+                    <button type="button" className="action-button" onClick={() => setCustomTeamBuffRows((previous) => ({ ...previous, [member]: [...(previous[member] ?? []), `Custom buff ${(previous[member]?.length ?? 0) + 1}`] }))}>ADD CUSTOM EFFECT</button>
+                  </section>;
+                })}
+                {!abilityCheckMemberNames.length && <p className="muted-note">Add a character to configure its buff.</p>}
+              </div>
+            </section>
+          </div>
+        ) : activePage === "Agent Database" ? (
+          <section className="panel database-page">
+            <div className="database-heading">
+              <div>
+                <div className="section-kicker">AGENT COLLECTION</div>
+                <h2>Agent Database</h2>
+                <p className="muted-note">
+                  {visibleAgents.length} agents shown · {allAgents.length} total
+                  database entries
+                </p>
+              </div>
+              <button
+                className="green-button"
+                onClick={() => { setShowCustomAgent(!showCustomAgent); setEditingCustomAgentId(null); setCustomAgent(""); setCustomAgentRank("S"); setCustomAgentSpecialty(selectedClass !== "All" ? selectedClass : agentDatabaseGroup === "Support" ? "Support" : "Attack"); setCustomAgentElement("Physical"); setCustomAgentFaction("Unknown"); setCustomAgentFactionName(""); setCustomAgentHasAdditionalAbility(false); setCustomAgentAbilityTriggers([{ condition: "anyTeammate" }]); setCustomAgentAbilityEffectName(""); setCustomAgentAbilityBuffs([newCustomAbilityBuff()]); setCustomAgentAbilitySelfOnly(true); setCustomAgentSpecialElementName(""); setCustomAgentPortrait(""); setCustomAgentHasAftershock(false); setCustomAgentHasEtherVeil(false); setCustomAgentEtherVeilDescription(""); setCustomAgentEtherVeilBuffs([]); setCustomAgentIsVoidHunter(false); }}
+              >
+                + CUSTOM AGENT
+              </button>
+            </div>
+
+            <div className="agent-database-filters">
+              <label>FILTER BY GROUP<select value={agentDatabaseGroup} onChange={(event) => setAgentDatabaseGroup(event.target.value as "All" | "DPS" | "Support")}><option value="All">All groups</option><option value="DPS">DPS</option><option value="Support">Support</option></select></label>
+              <label>FILTER BY SPECIALTY<select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value as AgentClass | "All")}><option value="All">All specialties</option>{classOptions.map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</select></label>
+              <label>FILTER BY FACTION<select value={agentFactionFilter} onChange={(event) => setAgentFactionFilter(event.target.value)}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}</select></label>
+            </div>
+
+            <label className="agent-rank-filter">FILTER BY RANK<select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
+              <option value="All">All ranks</option>
+              <option value="S">S-Rank</option>
+              <option value="A">A-Rank</option>
+              <option value="Unranked">Unranked</option>
+            </select></label>
+
+            {showCustomAgent && (
+              <div className="custom-agent-box">
+                <div>
+                  <label>{editingCustomAgentId ? "EDIT CUSTOM AGENT NAME" : "NEW CUSTOM AGENT NAME"}</label>
+                  <input
+                    value={customAgent}
+                    onChange={(event) => setCustomAgent(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") addCustomAgent();
+                    }}
+                    placeholder="Enter future agent name"
+                  />
+                </div>
+                <div className="custom-agent-icon-picker" tabIndex={0} aria-label="Paste a custom agent icon" onPaste={(event) => {
+                  const image = Array.from(event.clipboardData.items).find((item) => item.type.startsWith("image/"))?.getAsFile();
+                  if (!image) return;
+                  event.preventDefault();
+                  const reader = new FileReader();
+                  reader.onload = () => { if (typeof reader.result === "string") setCustomAgentPortrait(reader.result); };
+                  reader.readAsDataURL(image);
+                }}>
+                  <label htmlFor="custom-agent-icon">IMAGE ICON</label>
+                  <small className="custom-agent-paste-hint">Click here and press Ctrl+V to paste an image, or choose a file.</small>
+                  <input id="custom-agent-icon" type="file" accept="image/*" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => { if (typeof reader.result === "string") setCustomAgentPortrait(reader.result); };
+                    reader.readAsDataURL(file);
+                  }} />
+                  {customAgentPortrait && <div className="custom-agent-icon-preview"><img src={customAgentPortrait} alt="Custom agent icon preview" /><button type="button" className="outline-button" onClick={() => { setCustomAgentPortrait(""); const picker = document.getElementById("custom-agent-icon") as HTMLInputElement | null; if (picker) picker.value = ""; }}>REMOVE ICON</button></div>}
+                </div>
+                <div className="custom-agent-class">
+                  <label>BASE ELEMENT</label>
+                  <select value={customAgentElement} onChange={(event) => setCustomAgentElement(event.target.value)}>
+                    {Array.from(new Set([...driveElementNames, customAgentElement])).map((element) => <option key={element} value={element}>{element}</option>)}
+                  </select>
+                </div>
+                <div className="custom-agent-class">
+                  <label>FACTION</label>
+                  <select value={customAgentFaction} onChange={(event) => setCustomAgentFaction(event.target.value)}>
+                    {factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}
+                    <option value="__custom__">Create a custom faction…</option>
+                  </select>
+                </div>
+                {customAgentFaction === "__custom__" && <label className="custom-agent-special-element">CUSTOM FACTION NAME<input value={customAgentFactionName} onChange={(event) => setCustomAgentFactionName(event.target.value)} placeholder="Enter faction name" /></label>}
+                <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentIsVoidHunter} onChange={(event) => setCustomAgentIsVoidHunter(event.target.checked)} /><span>IS THIS CHARACTER A VOID HUNTER?</span></label>
+                <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentHasEtherVeil} onChange={(event) => setCustomAgentHasEtherVeil(event.target.checked)} /><span>CAN THIS CHARACTER CREATE AN ETHER VEIL?</span></label>
+                {customAgentHasEtherVeil && <div className="custom-ether-veil-fields">
+                  <label>WHAT DOES THIS ETHER VEIL DO?<textarea value={customAgentEtherVeilDescription} onChange={(event) => setCustomAgentEtherVeilDescription(event.target.value)} placeholder="Describe the Veil's effect" rows={3} /></label>
+                  <div className="custom-veil-buffs">
+                    <strong>VEIL BUFFS</strong>
+                    {customAgentEtherVeilBuffs.map((buff, index) => <div className="custom-veil-buff" key={buff.id}>
+                      <strong>BUFF {index + 1}</strong>
+                      <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. Squad ATK bonus" /></label>
+                      <label>BUFF STAT<select value={buff.stat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                      {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
+                      <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => {
+                        if (item.id !== buff.id) return item;
+                        if (event.target.checked) return { ...item, ifThen: item.ifThen ?? { conditionStat: "HP", operator: ">", threshold: "12000", stepSize: "500", bonusPerStep: "4", maxBonus: "60" } };
+                        return { ...item, ifThen: undefined };
+                      }))} /><span>ADD AN IF / THEN CONDITION</span></label>
+                      {buff.ifThen && <div className="custom-ability-if-then">
+                        <strong>IF</strong>
+                        <label>STAT<select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                        <label>IS<select value={buff.ifThen.operator} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></select></label>
+                        <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
+                        <strong>THEN</strong>
+                        <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
+                        <label>ADD TO {buff.stat}<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.bonusPerStep} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, bonusPerStep: event.target.value } } : item))} /></label>
+                        <label>MAXIMUM {buff.stat} BONUS<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.maxBonus} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, maxBonus: event.target.value } } : item))} /></label>
+                        <small>Uses the character’s pre-combat stat. The Veil buff is calculated from each completed step, up to the maximum, and updates in Team → Character Buffs.</small>
+                      </div>}
+                      <button type="button" className="custom-ability-remove" onClick={() => setCustomAgentEtherVeilBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button>
+                    </div>)}
+                    <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentEtherVeilBuffs((previous) => [...previous, newCustomAbilityBuff()])}>+ ADD VEIL BUFF</button>
+                  </div>
+                </div>}
+                {customAgentIsVoidHunter && <label className="custom-agent-special-element">CUSTOM ELEMENT NAME<input value={customAgentSpecialElementName} onChange={(event) => setCustomAgentSpecialElementName(event.target.value)} placeholder="e.g. Genesis Flare" /></label>}
+                <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentHasAdditionalAbility} onChange={(event) => setCustomAgentHasAdditionalAbility(event.target.checked)} /><span>HAS AN ADDITIONAL ABILITY?</span></label>
+                {customAgentHasAdditionalAbility && <div className="custom-additional-ability-fields">
+                  <div className="custom-ability-triggers">
+                    {customAgentAbilityTriggers.map((trigger, index) => <div className="custom-ability-trigger-row" key={index}>
+                      <label>ACTIVATION REQUIREMENT<select value={trigger.condition} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { condition: event.target.value as CustomAbilityTrigger["condition"], specialty: event.target.value === "specialty" ? item.specialty ?? "Attack" : undefined } : item))}>
+                        <option value="anyTeammate">Another agent is on the team</option><option value="sameElement">Another agent shares this element</option><option value="sameFaction">Another agent shares this faction</option><option value="specialty">Another agent has a selected specialty</option><option value="always">Always active</option>
+                      </select></label>
+                      {trigger.condition === "specialty" && <label>TEAMMATE SPECIALTY<select value={trigger.specialty ?? "Attack"} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, specialty: event.target.value as AgentClass } : item))}>{["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</select></label>}
+                      {customAgentAbilityTriggers.length > 1 && <button type="button" className="custom-ability-remove" onClick={() => setCustomAgentAbilityTriggers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))}>REMOVE</button>}
+                    </div>)}
+                    <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentAbilityTriggers((previous) => [...previous, { condition: "anyTeammate" }])}>+ ADD REQUIREMENT</button>
+                  </div>
+                  <label>ABILITY EFFECT NAME<input value={customAgentAbilityEffectName} onChange={(event) => setCustomAgentAbilityEffectName(event.target.value)} placeholder="e.g. Squad ATK bonus" /></label>
+                  <label>APPLIES TO<select value={customAgentAbilitySelfOnly ? "self" : "squad"} onChange={(event) => setCustomAgentAbilitySelfOnly(event.target.value === "self")}><option value="self">This character only</option><option value="squad">Whole squad</option></select></label>
+                  <div className="custom-ability-buffs">
+                    {customAgentAbilityBuffs.map((buff, index) => <div className="custom-ability-buff" key={buff.id}>
+                      <div className="custom-ability-buff-heading"><strong>BUFF {index + 1}</strong><button type="button" className="custom-ability-remove" onClick={() => setCustomAgentAbilityBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button></div>
+                      <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. CRIT Rate bonus" /></label>
+                      <label>BUFF STAT<select value={buff.stat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                      {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
+                      <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => {
+                        if (item.id !== buff.id) return item;
+                        if (event.target.checked) return { ...item, ifThen: item.ifThen ?? { conditionStat: "HP", operator: ">", threshold: "12000", stepSize: "500", bonusPerStep: "4", maxBonus: "60" } };
+                        return { ...item, ifThen: undefined };
+                      }))} /><span>ADD AN IF / THEN CONDITION</span></label>
+                      {buff.ifThen && <div className="custom-ability-if-then">
+                        <strong>IF</strong>
+                        <label>STAT<select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                        <label>IS<select value={buff.ifThen.operator} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></select></label>
+                        <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
+                        <strong>THEN</strong>
+                        <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
+                        <label>ADD TO {buff.stat}<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.bonusPerStep} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, bonusPerStep: event.target.value } } : item))} /></label>
+                        <label>MAXIMUM {buff.stat} BONUS<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.maxBonus} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, maxBonus: event.target.value } } : item))} /></label>
+                        <small>Uses the character’s pre-combat stat. The buff value is calculated from each completed step, up to the maximum, and updates in Team → Character Buffs.</small>
+                      </div>}
+                    </div>)}
+                    <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentAbilityBuffs((previous) => [...previous, newCustomAbilityBuff()])}>+ ADD BUFF</button>
+                  </div>
+                </div>}
+                <div className="custom-agent-class">
+                  <label>AGENT SPECIALTY</label>
+                  <select value={customAgentSpecialty} onChange={(event) => setCustomAgentSpecialty(event.target.value as AgentClass)}>
+                    {["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                  </select>
+                </div>
+                <div className="custom-agent-class">
+                  <label>AGENT RANK</label>
+                  <select value={customAgentRank} onChange={(event) => setCustomAgentRank(event.target.value as "S" | "A")}>
+                    <option value="S">S-Rank</option>
+                    <option value="A">A-Rank</option>
+                  </select>
+                </div>
+                <div className="custom-agent-aftershock">
+                  <label>DOES THIS CHARACTER HAVE AN AFTERSHOCK?</label>
+                  <div>
+                    <button type="button" className={customAgentHasAftershock ? "selected" : "outline-button"} aria-pressed={customAgentHasAftershock} onClick={() => setCustomAgentHasAftershock(true)}>YES</button>
+                    <button type="button" className={!customAgentHasAftershock ? "selected" : "outline-button"} aria-pressed={!customAgentHasAftershock} onClick={() => setCustomAgentHasAftershock(false)}>NO</button>
+                  </div>
+                </div>
+                <div className="custom-agent-actions">
+                  <button
+                    className="green-button"
+                    onClick={addCustomAgent}
+                  >
+                    {editingCustomAgentId ? "SAVE CHANGES" : "ADD AGENT"}
+                  </button>
+                  <button
+                    className="outline-button"
+                    onClick={() => {
+                      setShowCustomAgent(false);
+                      setCustomAgent("");
+                      setCustomAgentRank("S");
+                      setCustomAgentSpecialty("Attack");
+                      setCustomAgentElement("Physical");
+                      setCustomAgentFaction("Unknown");
+                      setCustomAgentFactionName("");
+                      setCustomAgentHasAdditionalAbility(false);
+                      setCustomAgentAbilityTriggers([{ condition: "anyTeammate" }]);
+                      setCustomAgentAbilityEffectName("");
+                      setCustomAgentAbilityBuffs([newCustomAbilityBuff()]);
+                      setCustomAgentAbilitySelfOnly(true);
+                      setCustomAgentSpecialElementName("");
+                      setCustomAgentPortrait("");
+                      setCustomAgentHasAftershock(false);
+                      setCustomAgentHasEtherVeil(false);
+                      setCustomAgentEtherVeilDescription("");
+                      setCustomAgentEtherVeilBuffs([]);
+                      setCustomAgentIsVoidHunter(false);
+                      setEditingCustomAgentId(null);
+                    }}
+                  >
+                    CANCEL
+                  </button>
+                </div>
+                <p className="muted-note">
+                  Custom agents start with blank stats. You can fill them in
+                  from the Damage Calculator.
+                </p>
+              </div>
+            )}
+
+            {visibleAgents.length > 0 ? (
+              <div className="database-grid">
+                {visibleAgents.map((agent) => (
+                  <button
+                    className="database-agent"
+                    key={agent.id}
+                    aria-label={`Select ${agent.name} for the Damage Calculator`}
+                    onClick={() => {
+                      selectAgent(agent.name);
+                      setActivePage("Damage Calculator");
+                      showActionToast(`${agent.name} selected for Damage Calculator`);
+                    }}
+                  >
+                    <span className="database-portrait">
+                      {agent.portrait ? (
+                        <img src={agent.portrait} alt={agent.name} />
+                      ) : (
+                        "✦"
+                      )}
+                    </span>
+                    <strong>{agent.name}</strong>
+                    <small>{agent.specialElementName ? `${agent.specialElementName} (${agent.element})` : agent.element} / {agent.specialty}</small>
+                    {agent.faction && <small className="database-faction" style={{ color: factionTagColors[agent.faction] ?? "#a6b5aa" }}>{factionDisplayName(agent.faction)}</small>}
+                    {agent.rank && <span className={`agent-rank-badge agent-rank-${agent.rank.toLowerCase()}`}>{agent.rank}-RANK</span>}{(agent.isVoidHunter || voidHunterAgentNames.has(agent.name)) && <span className="agent-tag agent-tag-void-hunter">VOID HUNTER</span>}{grandmasterAgentNames.has(agent.name) && <span className="agent-tag agent-tag-grandmaster">GRANDMASTER</span>}{agent.specialty !== "Armorer" && (aftershockAgentNames.has(agent.name) || Boolean(agent.hasAftershock)) && <span className="agent-tag agent-tag-aftershock">AFTERSHOCK</span>}
+                    {agent.isCustom && (
+                      <span className="custom-label">CUSTOM</span>
+                    )}
+                    <span role="button" tabIndex={0} aria-pressed={isFavorite("agent", agent.id)} aria-label={`${isFavorite("agent", agent.id) ? "Unfavorite" : "Favorite"} ${agent.name}`} title={isFavorite("agent", agent.id) ? "Remove from favorites" : "Add to favorites"} className={`card-action favorite-star ${isFavorite("agent", agent.id) ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); } }}>★</span>
+                    {agent.isCustom && <span role="button" tabIndex={0} className="card-action" onClick={(event) => { event.stopPropagation(); editCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); editCustomAgent(agent); } }}>EDIT AGENT</span>}{agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-delete" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomAgent(agent); } }}>DELETE AGENT</span>}
+                    <span className="card-action">OPEN AGENT →</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-database">
+                <span>✦</span>
+                <h3>No agents in this class yet.</h3>
+                <p>
+                  Add a custom agent or choose another class to see more
+                  entries.
+                </p>
+              </div>
+            )}
+          </section>
+        ) : activePage === "W-Engines" ? (
+          <section className="panel database-page">
+            <div className="database-heading">
+              <div>
+                <div className="section-kicker">EQUIPMENT COLLECTION</div>
+                <h2>W-Engine Database</h2>
+                <p className="muted-note">
+                  {visibleWEngines.length} W-Engines shown · {allWEngines.length} in the catalog. Choose an engine to equip it in the calculator.
+                </p>
+              </div>
+              <div className="database-heading-actions">
+              <button className="outline-button" onClick={() => { setShowCustomWEngineForm((open) => !open); setEditingCustomWEngineId(null); setCustomWEngineDraft({ name: "", rank: "A", specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] }); }}>{showCustomWEngineForm ? "CANCEL CUSTOM W-ENGINE" : "+ CUSTOM W-ENGINE"}</button>
+              <a
+                className="green-button engine-source-button"
+                href="https://zzz.gachabase.net/w-engines/release/3.4.0?lang=en-US"
+                target="_blank"
+                rel="noreferrer"
+              >
+                OPEN GACHABASE CATALOG ↗
+              </a>
+              </div>
+            </div>
+
+            {showCustomWEngineForm && <section className="custom-equipment-form">
+              <h3>{editingCustomWEngineId ? "EDIT CUSTOM W-ENGINE" : "ADD CUSTOM W-ENGINE"}</h3>
+              <div className="custom-equipment-grid">
+                <label>NAME<input value={customWEngineDraft.name} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, name: event.target.value }))} /></label>
+                <label>RANK<select value={customWEngineDraft.rank} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, rank: event.target.value as WEngine["rank"] }))}>{["S", "A", "B"].map((rank) => <option key={rank} value={rank}>{rank}-Rank</option>)}</select></label>
+                <label>SPECIALTY<select value={customWEngineDraft.specialty} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, specialty: event.target.value }))}>{["Attack", "Anomaly", "Stun", "Support", "Defense", "Rupture", "Armorer"].map((specialty) => <option key={specialty}>{specialty}</option>)}</select></label>
+                <label>SIGNATURE AGENT<select value={customWEngineDraft.exclusiveAgent} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, exclusiveAgent: event.target.value }))}><option value="">N/A</option>{customAgents.filter((agent) => agent.specialty === customWEngineDraft.specialty).map((agent) => <option key={agent.id || agent.name} value={agent.name}>{agent.name}</option>)}</select></label>
+                <label>NOTES<textarea rows={2} value={customWEngineDraft.notes} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, notes: event.target.value }))} placeholder="Add W-Engine notes or effect details" /></label>
+                <label>MAIN STAT<select value={customWEngineDraft.mainStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, mainStat: event.target.value }))}>{["ATK", "HP", "DEF"].map((stat) => <option key={stat}>{stat}</option>)}</select></label>
+                <label>MAIN STAT VALUE<input type="number" min="0" step="1" value={customWEngineDraft.mainLv60} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, mainLv60: event.target.value }))} /></label>
+                <label>SUB STAT<select value={customWEngineDraft.subStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, subStat: event.target.value }))}>{["Crit Rate", "Crit DMG", "ATK", "DEF", "HP", "Impact", "Anomaly Proficiency", "Anomaly Mastery", "Energy Regen", "PEN", "PEN Ratio"].map((stat) => <option key={stat}>{stat}</option>)}</select></label>
+                <label>SUB STAT VALUE<input type="number" min="0" step="0.1" value={customWEngineDraft.subLv60} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, subLv60: event.target.value }))} /></label>
+                <label>ICON IMAGE<input id="custom-wengine-image" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (imageUrl) => setCustomWEngineDraft((draft) => ({ ...draft, imageUrl }))); }} />{customWEngineDraft.imageUrl && <span className="custom-item-image-preview"><img src={customWEngineDraft.imageUrl} alt="Custom W-Engine preview" /><button type="button" className="outline-button" onClick={(event) => { event.preventDefault(); setCustomWEngineDraft((draft) => ({ ...draft, imageUrl: "" })); const input = document.getElementById("custom-wengine-image") as HTMLInputElement | null; if (input) input.value = ""; }}>REMOVE IMAGE</button></span>}</label>
+              </div>
+              <div className="custom-buff-editor"><strong>W-ENGINE BUFFS</strong>{customWEngineDraft.buffs.map((buff, index) => <div className="custom-buff-row" key={index}><select aria-label={`W-Engine buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</select><input aria-label={`W-Engine buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: [...draft.buffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
+              <div className="custom-equipment-actions"><button className="green-button" onClick={addCustomWEngine}>{editingCustomWEngineId ? "SAVE CHANGES" : "ADD W-ENGINE"}</button><button className="outline-button" onClick={() => { setShowCustomWEngineForm(false); setEditingCustomWEngineId(null); setCustomWEngineDraft({ name: "", rank: "A", specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] }); }}>CANCEL</button></div>
+            </section>}
+
+            <div className="engine-filter-row">
+              <input value={engineSearch} onChange={(event) => setEngineSearch(event.target.value)} placeholder="Search W-Engines or exclusive agents" aria-label="Search W-Engines" />
+              <select value={engineRank} onChange={(event) => setEngineRank(event.target.value as "All" | "S" | "A" | "B")} aria-label="Filter by rarity">
+                {["All", "S", "A", "B"].map((rank) => <option key={rank} value={rank}>{rank === "All" ? "All rarities" : `${rank}-Rank`}</option>)}
+              </select>
+              <select value={engineSpecialty} onChange={(event) => setEngineSpecialty(event.target.value)} aria-label="Filter by specialty">
+                {["All", ...Array.from(new Set(allWEngines.map((item) => item.specialty)))].map((specialty) => <option key={specialty} value={specialty}>{specialty === "All" ? "All specialties" : specialty}</option>)}
+              </select>
+              <button className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); }}>
+                CLEAR FILTERS
+              </button>
+            </div>
+
+            {visibleWEngines.length ? (
+              <div className="database-grid engine-grid">
+                {visibleWEngines.map((item) => (
+                  <button className={`database-agent engine-card ${engine === item.name ? "engine-selected" : ""}`} key={item.id} onClick={() => selectWEngine(item.name)}>
+                    <span className={`engine-rank rank-${item.rank}`}>{item.rank}</span>
+                    <span className="engine-portrait">
+                      {item.imageUrl ? <img src={item.imageUrl} alt={`${item.name} W-Engine`} loading="lazy" /> : <span aria-hidden="true">⚔</span>}
+                    </span>
+                    <strong>{item.name}</strong>
+                    {item.id.startsWith("custom-") && <span className="custom-label">CUSTOM</span>}
+                    <span role="button" tabIndex={0} aria-pressed={isFavorite("wengine", item.id)} aria-label={`${isFavorite("wengine", item.id) ? "Unfavorite" : "Favorite"} ${item.name}`} title={isFavorite("wengine", item.id) ? "Remove from favorites" : "Add to favorites"} className={`card-action favorite-star ${isFavorite("wengine", item.id) ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); toggleFavorite("wengine", item.id, item.name); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggleFavorite("wengine", item.id, item.name); } }}>★</span>
+                    <small>{item.specialty}{item.exclusiveAgent ? ` · Signature for ${item.exclusiveAgent}` : " · No signature agent listed"}</small>
+                    {wEnginePassiveDescriptions[item.name] && <small className="engine-card-passive">{wEnginePassiveDescriptions[item.name]}</small>}
+                    {item.customBuffs?.length ? <small className="engine-card-passive">{item.customBuffs.map((buff) => `${buff.stat} +${buff.value}`).join(" · ")}</small> : null}
+                    {item.notes && <small className="engine-card-passive">{item.notes}</small>}
+                    <small>Lv. 60: {item.mainStat} {item.mainLv60}</small>
+                    <small>{item.subStat} {item.subLv60}</small>
+                    {item.id.startsWith("custom-") && <><span role="button" tabIndex={0} className="card-action" onClick={(event) => { event.stopPropagation(); setEditingCustomWEngineId(item.id); setCustomWEngineDraft({ name: item.name, rank: item.rank, specialty: item.specialty, exclusiveAgent: item.exclusiveAgent, mainStat: item.mainStat, mainLv60: item.mainLv60, subStat: item.subStat, subLv60: item.subLv60, imageUrl: item.imageUrl ?? "", notes: item.notes ?? "", buffs: item.customBuffs ?? [] }); setShowCustomWEngineForm(true); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setEditingCustomWEngineId(item.id); setCustomWEngineDraft({ name: item.name, rank: item.rank, specialty: item.specialty, exclusiveAgent: item.exclusiveAgent, mainStat: item.mainStat, mainLv60: item.mainLv60, subStat: item.subStat, subLv60: item.subLv60, imageUrl: item.imageUrl ?? "", notes: item.notes ?? "", buffs: item.customBuffs ?? [] }); setShowCustomWEngineForm(true); } }}>EDIT W-ENGINE</span><span role="button" tabIndex={0} className="card-action custom-agent-delete" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomWEngine(item); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomWEngine(item); } }}>DELETE W-ENGINE</span></>}
+                    <span className="card-action">{engine === item.name ? "EQUIPPED ✓" : "EQUIP W-ENGINE →"}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-database"><span>⚙</span><h3>No W-Engines match those filters.</h3><p>Try another name, rarity, or specialty.</p></div>
+            )}
+            <p className="muted-note">Level 60 base stats and secondary stats are shown for reference. Supported team passives from the selected W-Engine are included automatically in damage estimates.</p>
+          </section>
+        ) : activePage === "Disc Drives" ? (
+          <section className="panel database-page">
+            <div className="database-heading">
+              <div>
+                <div className="section-kicker">EQUIPMENT COLLECTION</div>
+                <h2>Drive Disc Database</h2>
+                <p className="muted-note">{visibleDiscDrives.length} sets shown · {allDiscDrives.length} in the Gachabase 3.4.0 catalog. {discSetAssignmentMode === "Manual" ? `Choose a set for slot ${activeDiscSetGroup + 1}.` : `Choose a set for group ${activeDiscSetGroup + 1}.`}</p>
+              </div>
+              <div className="database-heading-actions"><button className="outline-button" onClick={() => { setShowCustomDiscDriveForm((open) => !open); setEditingCustomDiscDriveId(null); setCustomDiscDriveDraft({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [], fourPieceBuffs: [] }); }}>{showCustomDiscDriveForm ? "CANCEL CUSTOM SET" : "+ CUSTOM DRIVE DISC"}</button><a className="green-button engine-source-button" href="https://zzz.gachabase.net/drive-discs/release/3.4.0?lang=en-US" target="_blank" rel="noreferrer">OPEN GACHABASE CATALOG ↗</a></div>
+            </div>
+
+            {showCustomDiscDriveForm && <section className="custom-equipment-form">
+              <h3>{editingCustomDiscDriveId ? "EDIT CUSTOM DRIVE DISC SET" : "ADD CUSTOM DRIVE DISC SET"}</h3>
+              <div className="custom-equipment-grid">
+                <label>SET NAME<input value={customDiscDriveDraft.name} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, name: event.target.value }))} /></label>
+                <label>4-PIECE EFFECT<textarea value={customDiscDriveDraft.fourPieceEffect} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceEffect: event.target.value }))} rows={2} /></label>
+                <label>ICON IMAGE<input id="custom-disc-image" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (imageUrl) => setCustomDiscDriveDraft((draft) => ({ ...draft, imageUrl }))); }} />{customDiscDriveDraft.imageUrl && <span className="custom-item-image-preview"><img src={customDiscDriveDraft.imageUrl} alt="Custom Drive Disc preview" /><button type="button" className="outline-button" onClick={(event) => { event.preventDefault(); setCustomDiscDriveDraft((draft) => ({ ...draft, imageUrl: "" })); const input = document.getElementById("custom-disc-image") as HTMLInputElement | null; if (input) input.value = ""; }}>REMOVE IMAGE</button></span>}</label>
+              </div>
+              <div className="custom-category-auto">
+                <label>BONUS CATEGORY<select value={customDiscDriveDraft.category} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, category: event.target.value }))}>{Array.from(new Set(allDiscDrives.map((item) => item.category))).map((category) => <option key={category}>{category}</option>)}</select></label>
+                <p><strong>AUTOMATIC 2-PIECE EFFECT</strong><span>{driveTwoPieceCategoryEffects[customDiscDriveDraft.category]?.description ?? `${customDiscDriveDraft.category} bonus`}</span></p>
+              </div>
+              <div className="custom-buff-editor"><strong>4-PIECE BUFFS</strong>{customDiscDriveDraft.fourPieceBuffs.map((buff, index) => <div className="custom-buff-row" key={index}><select aria-label={`4-piece buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</select><input aria-label={`4-piece buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: [...draft.fourPieceBuffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
+              <div className="custom-equipment-actions"><button className="green-button" onClick={addCustomDiscDrive}>{editingCustomDiscDriveId ? "SAVE CHANGES" : "ADD DRIVE DISC SET"}</button><button className="outline-button" onClick={() => { setShowCustomDiscDriveForm(false); setEditingCustomDiscDriveId(null); setCustomDiscDriveDraft({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [], fourPieceBuffs: [] }); }}>CANCEL</button></div>
+            </section>}
+
+            <div className="engine-filter-row disc-filter-row">
+              <input value={discSearch} onChange={(event) => setDiscSearch(event.target.value)} placeholder="Search sets or bonuses" aria-label="Search Drive Disc sets" />
+              <select value={discCategory} onChange={(event) => setDiscCategory(event.target.value)} aria-label="Filter Drive Disc sets by bonus type">
+                {["All", ...Array.from(new Set(allDiscDrives.map((item) => item.category)))].map((category) => <option key={category} value={category}>{category === "All" ? "All bonus types" : category}</option>)}
+              </select>
+              <select value={String(activeDiscSetGroup)} onChange={(event) => setActiveDiscSetGroup(Number(event.target.value))} aria-label="Choose Drive Disc set group">
+                {Array.from({ length: discSetGroupCount }, (_, index) => <option key={index} value={index}>{discSetAssignmentMode === "Manual" ? `Slot ${index + 1}` : `${discSetMode === "4+2" && index === 0 ? "4-piece set" : "2-piece set"} ${index + 1}`}</option>)}
+              </select>
+              <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); }}>CLEAR FILTERS</button>
+            </div>
+
+            {visibleDiscDrives.length ? (
+              <div className="database-grid disc-grid">
+                {visibleDiscDrives.map((item) => (
+                  <button className={`database-agent disc-card ${discSelections[activeDiscSetGroup] === item.name ? "engine-selected" : ""}`} key={item.id} onClick={() => equipDiscDrive(item.name)}>
+                    <span className="disc-portrait">{item.imageUrl ? <img src={item.imageUrl} alt={`${item.name} Drive Disc set`} loading="lazy" /> : <span aria-hidden="true">◉</span>}</span>
+                    <strong>{item.name}</strong>
+                    {item.id.startsWith("custom-") && <span className="custom-label">CUSTOM</span>}
+                    <span role="button" tabIndex={0} aria-pressed={isFavorite("disc", item.id)} aria-label={`${isFavorite("disc", item.id) ? "Unfavorite" : "Favorite"} ${item.name}`} title={isFavorite("disc", item.id) ? "Remove from favorites" : "Add to favorites"} className={`card-action favorite-star ${isFavorite("disc", item.id) ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); toggleFavorite("disc", item.id, item.name); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggleFavorite("disc", item.id, item.name); } }}>★</span>
+                    <small>{item.category}</small>
+                    <span className="disc-bonus"><b>2-PIECE</b>{item.twoPieceBonus}{item.twoPieceBuffs?.length ? ` · ${item.twoPieceBuffs.map((buff) => `${buff.stat} +${buff.value}`).join(" · ")}` : ""}</span>
+                    <span className="disc-bonus"><b>4-PIECE</b>{item.fourPieceBonus}{item.fourPieceBuffs?.length ? ` · ${item.fourPieceBuffs.map((buff) => `${buff.stat} +${buff.value}`).join(" · ")}` : ""}</span>
+                    {item.id.startsWith("custom-") && <span role="button" tabIndex={0} className="card-action" onClick={(event) => { event.stopPropagation(); setEditingCustomDiscDriveId(item.id); setCustomDiscDriveDraft({ name: item.name, category: item.category, twoPieceEffect: item.twoPieceEffect ?? "", fourPieceEffect: item.fourPieceEffect ?? item.fourPieceBonus, imageUrl: item.imageUrl ?? "", twoPieceBuffs: item.twoPieceBuffs ?? [], fourPieceBuffs: item.fourPieceBuffs ?? [] }); setShowCustomDiscDriveForm(true); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setEditingCustomDiscDriveId(item.id); setCustomDiscDriveDraft({ name: item.name, category: item.category, twoPieceEffect: item.twoPieceEffect ?? "", fourPieceEffect: item.fourPieceEffect ?? item.fourPieceBonus, imageUrl: item.imageUrl ?? "", twoPieceBuffs: item.twoPieceBuffs ?? [], fourPieceBuffs: item.fourPieceBuffs ?? [] }); setShowCustomDiscDriveForm(true); } }}>EDIT DRIVE DISC</span>}
+                    <span className="card-action">{discSelections[activeDiscSetGroup] === item.name ? (discSetAssignmentMode === "Manual" ? "SELECTED FOR THIS SLOT" : "SELECTED FOR THIS GROUP") : discSetAssignmentMode === "Manual" ? `SELECT FOR SLOT ${activeDiscSetGroup + 1} →` : `SELECT FOR ${activeDiscGroupPieces}-PIECE GROUP →`}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-database"><span>◉</span><h3>No Drive Disc sets match those filters.</h3><p>Try another set name or bonus type.</p></div>
+            )}
+            <p className="muted-note">Built-in set details are sourced from Gachabase. Custom set stat buffs apply when the matching 2-piece or 4-piece count is equipped; effect text is shown for reference.</p>
+          </section>
+        ) : activePage === "Rotations" ? (
+          <div className="rotation-page">
+            <section className="welcome-row">
+              <div><h2>Rotation Builder</h2><p>Build a character-specific action sequence and estimate its damage with the current calculator setup.</p></div>
+              <span className="tag">{currentAgent.name} · {currentAgent.specialty}</span>
+            </section>
+
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">{currentAgent.isCustom ? "CUSTOM MOVES" : "GACHABASE MOVES"}</div><h3>{currentAgent.name}’s rotation</h3></div><div className="rotation-header-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}</div></div>
+              <div className={`rotation-setup-grid ${currentAgent.isCustom ? "has-custom-moves" : selectedAgent ? "has-rotation-order" : ""}`}><div className="rotation-setup-agent">
+              <div className="rotation-agent-picture-row"><div className="rotation-custom-agent-picture" aria-label={`${currentAgent.name} portrait`}>{currentAgent.portrait ? <img src={currentAgent.portrait} alt={currentAgent.name} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span aria-hidden="true">{currentAgent.name.slice(0, 1).toUpperCase()}</span>}</div>{selectedAgent && <div className="rotation-portrait-actions"><label className="outline-button">UPLOAD IMAGE<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (dataUrl) => setAgentPortraitOverrides((saved) => ({ ...saved, [currentAgent.id]: dataUrl }))); event.currentTarget.value = ""; }} /></label>{agentPortraitOverrides[currentAgent.id] && <button type="button" className="outline-button" onClick={() => setAgentPortraitOverrides((saved) => { const next = { ...saved }; delete next[currentAgent.id]; return next; })}>RESET IMAGE</button>}</div>}</div>
+              <label className="rotation-agent-picker">AGENT<select value={selectedAgent} onChange={(event) => {
+                if (event.target.value === "__reselect_current_agent__") {
+                  return;
+                }
+                selectAgent(event.target.value);
+              }}>
+                {!selectedAgent && <option value="">Choose an Agent</option>}
+                {selectedAgent && <option value={selectedAgent} hidden>{currentAgent.name}</option>}
+                {selectedAgent && <option value="__reselect_current_agent__">Re-select {currentAgent.name}</option>}
+                {allAgents.filter((agent) => agent.name !== selectedAgent).map((agent) => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
+              </select></label>
+              <label className="rotation-build-picker">CHARACTER BUILD<select aria-label="Choose a character build for this rotation" value={savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name) ? currentSavedBuildId : ""} onChange={(event) => { if (event.target.value) loadSavedCharacterBuild(event.target.value); }} disabled={!selectedAgent}><option value="">Current calculator setup · {mindscape}</option>{savedCharacterBuilds.filter((item) => item.agent === currentAgent.name).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mindscape}</option>)}</select><small>Selecting a build loads its saved stats, equipment, buffs, and Mindscape for this rotation.</small></label>
+              </div>
+              {(currentAgent.isCustom || selectedAgent) && <div className="rotation-setup-right">
+              {currentAgent.isCustom && <section className="custom-move-manager"><div className="custom-move-manager-heading"><div><div className="section-kicker">CUSTOM MOVE LIBRARY</div><h3>Manage {currentAgent.name}’s moves</h3></div><div className="custom-move-manager-actions">{showCustomMoveLibrary && <button className="outline-button" onClick={() => setShowCustomRotationMoveForm((open) => !open)}>{showCustomRotationMoveForm ? "CANCEL NEW MOVE" : "ADD NEW MOVE"}</button>}<button className="outline-button" aria-expanded={showCustomMoveLibrary} onClick={() => setShowCustomMoveLibrary((visible) => !visible)}>{showCustomMoveLibrary ? "HIDE CUSTOM MOVE LIBRARY" : "SHOW CUSTOM MOVE LIBRARY"}</button></div></div><div className="custom-move-library-content" hidden={!showCustomMoveLibrary}>{showCustomRotationMoveForm && <div className="custom-rotation-move-form"><label className="custom-rotation-move-input">TYPE<select value={customRotationMoveType} onChange={(event) => setCustomRotationMoveType(event.target.value)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select></label><label className="custom-rotation-move-input">SKILL NAME<input value={customRotationMoveName} onChange={(event) => { setCustomRotationMoveName(event.target.value); }} placeholder="e.g. Quick Jab" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); } }} /></label><label className="custom-rotation-move-input">SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScaling} onChange={(event) => setCustomRotationMoveScaling(event.target.value)} /></label><button className="green-button" onClick={() => { const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); }}>ADD MOVE</button></div>}
+{currentAgent.isCustom && (customRotationMovesByAgent[currentAgent.name] ?? []).length > 0 && <div className="custom-rotation-move-presets"><strong>SAVED MOVE PRESETS</strong>{(customRotationMovesByAgent[currentAgent.name] ?? []).map((move) => { const separator = move.indexOf(":"); const savedType = separator >= 0 ? move.slice(0, separator) : "Basic atk"; const savedName = separator >= 0 ? move.slice(separator + 1).trim() : move; const updatePreset = (type: string, name: string) => { const nextMove = `${type}: ${name}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).map((item) => item === move ? nextMove : item) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; if (agentScalings[move] !== undefined) { agentScalings[nextMove] = agentScalings[move]; delete agentScalings[move]; } return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((stepsByAgent) => ({ ...stepsByAgent, [currentAgent.name]: (stepsByAgent[currentAgent.name] ?? []).map((step) => step.ability === move ? { ...step, ability: nextMove } : step) })); }; return <div className="custom-rotation-preset-row" key={move}><label>TYPE<select value={savedType} onChange={(event) => updatePreset(event.target.value, savedName)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select></label><label>SKILL NAME<input value={savedName} onChange={(event) => updatePreset(savedType, event.target.value)} /></label><label>SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"} onChange={(event) => setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [move]: event.target.value } }))} /></label><button className="outline-button" onClick={() => { const step = newRotationStep(move, currentAgent.name, skillLevelCap(mindscape)); step.multiplier = customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD TO ROTATION</button><button className="danger-button" onClick={() => { setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).filter((item) => item !== move) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; delete agentScalings[move]; return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((steps) => ({ ...steps, [currentAgent.name]: (steps[currentAgent.name] ?? []).filter((step) => step.ability !== move) })); }}>DELETE MOVE</button></div>; })}</div>}
+{currentAgent.isCustom && !(customRotationMovesByAgent[currentAgent.name] ?? []).length && <p className="muted-note custom-move-empty">No saved move presets yet. Add a custom move to start a library for this character.</p>}
+
+              </div></section>}
+
+              {selectedAgent && <section className="panel team-rotation-panel"><div className="panel-heading"><div><div className="section-kicker">TEAM ROTATIONS</div><h3>Set character rotation order</h3></div><button className="outline-button" aria-expanded={showTeamRotationOrder} onClick={() => setShowTeamRotationOrder((visible) => !visible)}>{showTeamRotationOrder ? "HIDE ROTATION ORDER" : "SHOW ROTATION ORDER"}</button></div>{showTeamRotationOrder && <><div className="team-rotation-list">{orderedRotationAgents.map((member, index) => { const memberAgent = allAgents.find((agent) => agent.name === member); const isCurrent = member === currentAgent.name; const steps = rotationStepsByAgent[member] ?? []; const hasBuild = isCurrent || teamBuildSelections.some((id) => savedCharacterBuilds.some((build) => build.id === id && build.agent === member)); const damage = isCurrent ? calculateRotationDamage(steps) : calculateTeammateRotationDamage(member, "exclude"); return <article className="team-rotation-item" key={member}><div className="rotation-order-index">{String(index + 1).padStart(2, "0")}</div><div className="team-rotation-agent-portrait">{memberAgent?.portrait ? <img src={memberAgent.portrait} alt={`${member} portrait`} /> : <span aria-hidden="true">{member.slice(0, 1).toUpperCase()}</span>}</div><div className="team-rotation-agent-details"><strong>{member}{isCurrent ? " · ACTIVE AGENT" : ""}</strong><small>{steps.length} actions · estimated {Math.round(damage).toLocaleString()} damage{hasBuild ? " · assigned build" : " · base stats"}</small></div><div className="rotation-order-controls"><button className="outline-button" aria-label={`Move ${member} earlier`} title="Move earlier" disabled={index === 0} onClick={() => moveRotationAgent(member, -1)}>↑</button><button className="outline-button" aria-label={`Move ${member} later`} title="Move later" disabled={index === orderedRotationAgents.length - 1} onClick={() => moveRotationAgent(member, 1)}>↓</button>{!isCurrent && <button className="outline-button" onClick={() => selectAgent(member)}>EDIT</button>}</div></article>; })}</div><p className="muted-note">Set the order the characters take their turns in. Teammate rotations are included in the team damage total when you capture a comparison build; assign saved builds to use their build stats.</p></>}</section>}
+              {currentAgent.name === "Sunbringer" && <div className="rotation-header-actions sunbringer-embermark-controls"><label>EMBERMARK TO DETONATE<NumberStepper type="number" min="0" step="1" value={sunbringerEmbermark} onChange={(event) => setSunbringerEmbermark(event.target.value)} /></label><button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Emberburst", currentAgent.name, skillLevelCap(mindscape)), isEmberburst: true, embermark: sunbringerEmbermark, multiplier: "0", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD EMBERBURST</button><small>Emberburst uses the entered Embermark amount as direct HP damage.</small></div>}
+              {selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <div className="rotation-header-actions rotation-maim-actions"><button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button></div>}
+              </div>}
+</div>
+              <div className="rotation-save-controls">
+                <label>ROTATION NAME<input value={rotationName} onChange={(event) => setRotationName(event.target.value)} placeholder={`${currentAgent.name} Rotation`} /></label>
+                <label>ROTATION DURATION (SECONDS)<NumberStepper type="number" min="0" step="0.1" value={rotationDurationByAgent[currentAgent.name] ?? ""} onChange={(event) => setRotationDurationByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} placeholder="Enter time" /></label>
+                <button className="green-button" onClick={saveCurrentRotation} disabled={!selectedAgent}>SAVE ROTATION</button>
+                <div className="rotation-saved-picker"><label>SAVED ROTATIONS<select value={savedRotations.some((item) => item.id === selectedRotationId && item.agent === currentAgent.name) ? selectedRotationId : ""} onChange={(event) => loadSavedRotation(event.target.value)}><option value="">Choose a saved rotation</option>{savedRotations.filter((item) => item.agent === currentAgent.name).map((item) => { const savedBuild = savedCharacterBuilds.find((build) => build.id === item.buildId); return <option key={item.id} value={item.id}>{item.name} · {savedBuild?.name ?? "Current setup"} · {item.mindscape ?? "M0"}</option>; })}</select></label>{(() => { const saved = savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name); return <button type="button" className={`favorite-toggle ${saved && isFavorite("rotation", saved.id) ? "is-favorite" : ""}`} aria-pressed={Boolean(saved && isFavorite("rotation", saved.id))} aria-label={saved && isFavorite("rotation", saved.id) ? "Remove rotation from favorites" : "Add rotation to favorites"} title={saved ? "Toggle rotation favorite" : "Save a rotation to favorite it"} disabled={!saved} onClick={() => saved && toggleFavorite("rotation", saved.id, saved.name)}>{saved && isFavorite("rotation", saved.id) ? "★" : "☆"}</button>; })()}</div>
+                <button className="danger-button" disabled={!savedRotations.some((item) => item.id === selectedRotationId)} onClick={() => { setSavedRotations((previous) => previous.filter((item) => item.id !== selectedRotationId)); setSelectedRotationId(""); }}>DELETE ROTATION</button>
+              </div>
+              <p className="muted-note">Rotations are saved separately for each agent on this device. Skill levels cap at {skillLevelCap(mindscape)} for {mindscape}. Move multipliers default to Gachabase Level 12 values, with multi-hit rows summed for a complete action; higher levels scale automatically by an estimated 4.6% of the Lv. 12 value per level. Moves with no direct damage use 0%. Hits repeats the action. Anomaly Proc is available for every agent; set its multiplier as a percent of ATK. Its damage uses current AP, anomaly level, bonuses, crit setting, and target defenses. Maim values are separate for Armorer moves.</p>
+              {(() => { const steps = rotationStepsByAgent[currentAgent.name] ?? []; const options = currentAgent.isCustom ? (customRotationMovesByAgent[currentAgent.name] ?? []) : [...rotationAbilityOptions(currentAgent.name, sunnaCatGazeEligible || steps.some((item) => Boolean(item.sunnasCatGaze)), currentAgent.name === "Sunbringer" || steps.some((item) => item.isEmberburst), aftershockEligible || steps.some((item) => item.isAftershock)), "__ANOMALY_PROC__"]; const saveSteps = (next: RotationStep[]) => setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: next })); const stepDamage = calculateRotationStepDamage; const total = steps.reduce((sum, step) => sum + stepDamage(step), 0); const stackResourceName = currentAgent.name === "Cissia" ? "Venom" : (kitStackResourceNamesByAgent[currentAgent.name]?.trim() || "Kit stacks"); return <><div className="rotation-total cissia-venom-panel"><div className="kit-resource-summary"><button className="outline-button" onClick={() => setKitStackResourceVisibleByAgent((previous) => ({ ...previous, [currentAgent.name]: !(previous[currentAgent.name] ?? true) }))}>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? "HIDE RESOURCE" : "SHOW RESOURCE"}</button>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><hr className="kit-resource-divider" /><span>{`${stackResourceName.toUpperCase()} REMAINING`}</span><strong>{kitStacksAfter(currentAgent.name, steps[steps.length - 1] ?? { id: -1, ability: "", multiplier: "0", hits: "0", maimMultiplier: "0", maimInstances: "0" })}</strong></>}</div>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <div className="kit-resource-settings">{currentAgent.name === "Cissia" ? <><label>STARTING VENOM<NumberStepper type="number" min="0" step="1" value={cissiaStartingVenomByAgent.Cissia ?? (Number(mindscape.replace("M", "")) >= 1 ? "6" : "3")} onChange={(event) => setCissiaStartingVenomByAgent((previous) => ({ ...previous, Cissia: event.target.value }))} /></label><button className="outline-button" onClick={() => setCissiaStartingVenomByAgent((previous) => { const { Cissia: _cissia, ...rest } = previous; return rest; })}>USE MINDscape DEFAULT</button></> : <><label>STARTING {stackResourceName.toUpperCase()}<NumberStepper type="number" min="0" step="1" value={kitStartingStacksByAgent[currentAgent.name] ?? "0"} onChange={(event) => setKitStartingStacksByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label><label>RESOURCE NAME<input type="text" maxLength={40} value={kitStackResourceNamesByAgent[currentAgent.name] ?? ""} placeholder="Kit stacks" onChange={(event) => setKitStackResourceNamesByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label></>}</div>}</div><div className="rotation-step-list">{steps.length ? steps.map((step, index) => <article className="rotation-step" key={step.id}><div className="rotation-step-heading"><strong>{String(index + 1).padStart(2, "0")}</strong><div className="rotation-step-actions"><button className="outline-button" aria-label={`Move action ${index + 1} up`} title="Move action up" disabled={index === 0} onClick={() => { const reordered = [...steps]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; saveSteps(reordered); }}>↑</button><button className="outline-button" aria-label={`Move action ${index + 1} down`} title="Move action down" disabled={index === steps.length - 1} onClick={() => { const reordered = [...steps]; [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]]; saveSteps(reordered); }}>↓</button><button className="small-button danger-button" onClick={() => saveSteps(steps.filter((item) => item.id !== step.id))}>REMOVE</button></div></div>{(!currentAgent.isCustom || options.length > 0) && <label>{currentAgent.isCustom ? "Custom move" : "Gachabase ability"}<select value={step.anomalyProc ? "__ANOMALY_PROC__" : currentAgent.isCustom && !options.includes(step.ability) ? "" : step.ability} onChange={(event) => { const next = steps.map((item) => { if (item.id !== step.id) return item; const ability = event.target.value; if (ability === "__ANOMALY_PROC__") return configureAnomalyProcStep(item, item.anomalyType ?? defaultAnomalyType(currentAgent.element), currentAgent.element, currentAgent.name, mindscape); const level12 = level12AbilityDamage(currentAgent.name, ability); return { ...item, ability, anomalyProc: false, cissiaVenomGain: "0", cissiaExtraEnergy: ability === "EX Special Attack: Venomous Bite" ? (item.cissiaExtraEnergy ?? "0") : "0", multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, Number(item.skillLevel) || 12), maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, Number(item.skillLevel) || 12), maimInstances: level12?.maimMultiplier && Number(level12.maimMultiplier) > 0 ? "1" : "0" }; }); saveSteps(next); }}>{currentAgent.isCustom && <option value="">Choose a custom move</option>}{options.map((ability) => <option key={ability} value={ability}>{ability === "__ANOMALY_PROC__" ? "Anomaly Proc" : ability}</option>)}</select></label>}{step.isAftershock && <label>AFTERSHOCK SOURCE<select value={step.aftershockProvider ?? teamAftershockProviders[0] ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, aftershockProvider: event.target.value, skillLevel: String(aftershockSkillCap(event.target.value)), multiplier: aftershockStepMultiplier(event.target.value), hits: "1" } : item))}>{teamAftershockProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>}{!agentMoveCatalogByName.has(currentAgent.name) && !currentAgent.isCustom && !step.anomalyProc && <label>Exact move title (optional)<input value={step.ability} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, ability: event.target.value } : item))} placeholder="Copy the full move name from Gachabase" /></label>}<>{step.anomalyProc && <label>Anomaly type<select value={step.anomalyType ?? defaultAnomalyType(currentAgent.element)} onChange={(event) => { const type = event.target.value; saveSteps(steps.map((item) => item.id === step.id ? configureAnomalyProcStep(item, type, currentAgent.element, currentAgent.name, mindscape) : item)); }}>{anomalyProcTypes.map((type) => <option key={type.name} value={type.name}>{type.name}{type.name === "Abloom" ? " (AP-scaled)" : type.name === "Polarity Disorder" ? " (base + AP)" : ` (${type.multiplier}% ATK)`}</option>)}</select></label>}<div className="rotation-input-grid">{!step.anomalyProc && step.ability !== "Venom Count" && <label>Skill level (max {step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)})<NumberStepper type="number" min="1" max={step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)} step="1" value={step.skillLevel ?? "12"} onChange={(event) => { const levelCap = step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape); const value = Math.min(levelCap, Math.max(1, Number(event.target.value) || 1)); const oldLevel = Number(step.skillLevel) || 12; saveSteps(steps.map((item) => item.id === step.id ? { ...item, skillLevel: String(value), multiplier: scaleMoveMultiplier(item.multiplier, oldLevel, value), maimMultiplier: scaleMoveMultiplier(item.maimMultiplier, oldLevel, value) } : item)); }} /></label>}{(!step.anomalyProc || step.anomalyType !== "Abloom") && step.ability !== "Venom Count" && <label>{step.anomalyProc ? step.anomalyType === "Polarity Disorder" ? "Original Disorder base multiplier (% ATK)" : step.anomalyType === "Abloom" ? "Abloom base multiplier (% ATK)" : "Anomaly proc multiplier override (% ATK)" : "Multiplier (%)"}<NumberStepper type="number" min="0" step="0.1" value={step.multiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, multiplier: event.target.value } : item))} /></label>}{step.anomalyProc && step.anomalyType === "Polarity Disorder" && <><label>Polarity skill level<NumberStepper type="number" min="1" max="16" step="1" value={step.polaritySkillLevel ?? "12"} onChange={(event) => { const level = Math.min(16, Math.max(1, Number(event.target.value) || 1)); saveSteps(steps.map((item) => item.id === step.id ? { ...item, polaritySkillLevel: String(level), apMultiplier: String(725 + 225 * level) } : item)); }} /></label><label>Polarity share of original Disorder (%)<NumberStepper type="number" min="0" step="0.1" value={step.originalDisorderShare ?? "15"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, originalDisorderShare: event.target.value } : item))} /></label><label>AP multiplier (%)<NumberStepper type="number" min="0" step="1" value={step.apMultiplier ?? "3425"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, apMultiplier: event.target.value } : item))} /></label></>}{step.anomalyProc && step.anomalyType === "Abloom" && <><label>Source Anomaly element<select value={step.sourceAnomalyElement ?? "Physical"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyElement: event.target.value } : item))}>{Object.keys(abloomApRates).map((element) => <option key={element} value={element}>{element}</option>)}</select></label><label>Source Anomaly Proficiency (blank uses current AP)<NumberStepper type="number" min="0" step="1" value={step.sourceAnomalyAp ?? ""} placeholder={`Current build AP (${Math.round(Number(getFinalStatTotal("Anomaly Proficiency")) || 0)})`} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyAp: event.target.value } : item))} /></label></>}{currentAgent.name === "Cissia" && step.ability === "Venom Count" ? ((kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? <div className="rotation-cissia-count"><span>Venom after this move</span><strong>{cissiaVenomStacksAfter(step)}</strong></div> : null) : <label>{currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? "Corrode Bone triggers" : "Hits"}<NumberStepper type="number" min="0" step="1" value={step.hits} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, hits: event.target.value } : item))} /></label>}{currentAgent.name !== "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><label>{stackResourceName} gained<NumberStepper type="number" min="0" step="1" value={step.kitStackGain ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackGain: event.target.value } : item))} /></label><label>{stackResourceName} spent<NumberStepper type="number" min="0" step="1" value={step.kitStackSpend ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackSpend: event.target.value } : item))} /></label><div className="rotation-cissia-count"><span>{stackResourceName} after this move</span><strong>{kitStacksAfter(currentAgent.name, step)}</strong></div></>}{currentAgent.name === "Cissia" && step.ability === "EX Special Attack: Venomous Bite" && <label>Extra energy consumed<NumberStepper type="number" min="0" max="60" step="20" value={step.cissiaExtraEnergy ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, cissiaExtraEnergy: String(Math.min(60, Math.max(0, Number(event.target.value) || 0))) } : item))} /></label>}{currentAgent.name === "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <small className="form-hint">Venom after this move: {cissiaVenomStacksAfter(step)}. Kit gains are applied automatically; Corrode Bone consumes one stack per trigger, and Serpent&apos;s Kiss cashes out all remaining Venom.</small>}<label className="rotation-stun-check"><input type="checkbox" checked={step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive))} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inStun: event.target.checked } : item))} /><span>In Stun</span></label>{etherVeilToggleAvailable && <label className="rotation-veil-check"><input type="checkbox" checked={step.inEtherVeil ?? etherVeilActive} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inEtherVeil: event.target.checked } : item))} /><span>In Ether Veil</span></label>}{teamHasFangedMetalFourPiece && <label className="rotation-fanged-check"><input type="checkbox" checked={step.fangedMetalActive === true} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, fangedMetalActive: event.target.checked } : item))} /><span>Fanged Metal 4pc</span></label>}{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div><div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
+            </section>
+            <section className="panel"><div className="panel-heading"><div><div className="section-kicker">SOURCE</div><h3>Level 12 move data</h3></div></div><p className="muted-note">Move names and Lv. 12 multipliers are sourced from Gachabase for {currentAgent.name}. <a href={currentAgentMoveData?.source ?? "https://zzz.gachabase.net/agents/release/3.4.0?lang=en-US"} target="_blank" rel="noreferrer">Open agent source ↗</a> Multi-hit rows are summed for each complete move. Zero values are retained for moves with no direct damage multiplier.</p></section>
+          </div>
+        ) : activePage === "Build Comparison" ? (
+          <div className="comparison-page">
+            <section className="comparison-hero">
+              <div><span className="section-kicker">ZZZ DAMAGE LAB · BUILD ANALYSIS</span><h2>BUILD COMPARISON</h2><p>Compare builds under the same target and rotation settings.</p></div>
+              <button className="green-button" onClick={() => { setComparisonBuilds([null, null]); setComparisonBuildNames(["Build A", "Build B"]); setComparisonBuildNotes(["", ""]); setComparisonBaselineIndex(0); }}>CLEAR ALL BUILDS</button>
+            </section>
+            <section className="panel">
+              <div className="comparison-report-heading"><div><div className="section-kicker">DAMAGE REPORT</div><h3>BUILD PERFORMANCE</h3><p>Choose a baseline build; all report percentages compare against it.</p><label className="comparison-baseline-picker">COMPARE ALL AGAINST<select value={comparisonBaselineIndex} onChange={(event) => setComparisonBaselineIndex(Number(event.target.value))}>{comparisonBuilds.map((snapshot, index) => <option value={index} key={index}>{String.fromCharCode(65 + index)} · {snapshot?.name ?? comparisonBuildNames[index] ?? `Build ${String.fromCharCode(65 + index)}`}</option>)}</select></label></div><div className="comparison-actions"><button className="green-button comparison-add" onClick={() => { setComparisonBuilds((current) => [...current, null]); setComparisonBuildNames((current) => [...current, `Build ${String.fromCharCode(65 + current.length)}`]); setComparisonBuildNotes((current) => [...current, ""]); }}>+ ADD BUILD</button><button className="outline-button comparison-export" onClick={openComparisonPreview} disabled={!comparisonBuilds.some(Boolean)}>PREVIEW COMPARISON</button></div></div>
+              <div className="comparison-inline-preview" aria-label="Comparison image preview">{comparisonPreviewLoading ? <div className="comparison-inline-preview-placeholder">Updating comparison image…</div> : comparisonPreviewUrl ? <img src={comparisonPreviewUrl} alt="Current build comparison report" /> : <div className="comparison-inline-preview-placeholder">Capture a build to preview the comparison image here.</div>}</div>
+              <section className="comparison-capture-section" aria-label="Capture builds for comparison">
+                <div className="comparison-loadouts-heading"><div><div className="section-kicker">CAPTURE SETUPS</div><h3>CAPTURE BUILDS</h3></div><span>Capture the current agent setup into a comparison slot</span></div>
+                <div className="comparison-capture-grid">{comparisonBuilds.map((snapshot, slot) => <div className="comparison-capture-slot" key={slot}><b className="comparison-capture-letter">{String.fromCharCode(65 + slot)}</b><div className="comparison-capture-fields"><label>BUILD NAME<input value={snapshot?.name ?? comparisonBuildNames[slot] ?? `Build ${String.fromCharCode(65 + slot)}`} onChange={(event) => renameComparisonBuild(slot, event.target.value)} placeholder={`Build ${String.fromCharCode(65 + slot)}`} /></label><label>NOTES<textarea value={snapshot?.notes ?? comparisonBuildNotes[slot] ?? ""} onChange={(event) => updateComparisonBuildNotes(slot, event.target.value)} placeholder="Add notes for this build" rows={2} /></label></div><div className="comparison-capture-actions"><small>{snapshot ? `Saved ${snapshot.agent} setup` : "Ready for current setup"}</small><div><button className="green-button comparison-capture" disabled={!selectedAgent} onClick={() => captureComparisonBuild(slot)}>{snapshot ? "UPDATE CAPTURE" : "CAPTURE BUILD"}</button>{slot > 0 && <button className="comparison-remove" onClick={() => { setComparisonBuilds((current) => current.filter((_, index) => index !== slot)); setComparisonBuildNames((current) => current.filter((_, index) => index !== slot)); setComparisonBuildNotes((current) => current.filter((_, index) => index !== slot)); setComparisonBaselineIndex((current) => current === slot ? 0 : current > slot ? current - 1 : current); }} aria-label={`Remove Build ${String.fromCharCode(65 + slot)}`}>×</button>}</div></div></div>)}</div>
+              </section>
+              <section className="comparison-loadouts" aria-label="Compared teams and equipment">
+                <div className="comparison-loadouts-heading"><div><div className="section-kicker">LOADOUT OVERVIEW</div><h3>TEAM & EQUIPMENT</h3></div><span>Captured setup for each build</span></div>
+                <div className="comparison-loadout-grid">{comparisonBuilds.map((snapshot, index) => {
+                  const members = snapshot ? (snapshot.team.filter(Boolean).length ? snapshot.team.filter(Boolean) : [snapshot.agent]) : [];
+                  return <article className="comparison-loadout" key={index}>
+                    <div className="comparison-loadout-title"><b>{String.fromCharCode(65 + index)}</b><span><strong>{snapshot?.name ?? comparisonBuildNames[index] ?? `Build ${String.fromCharCode(65 + index)}`}</strong><small>{snapshot ? `${snapshot.agent} · ${snapshot.element} ${snapshot.specialty}` : "No build captured"}</small></span><button className="green-button comparison-use-team" disabled={!snapshot} onClick={() => snapshot && loadCapturedTeam(snapshot)}>USE TEAM</button></div>
+                    <div className="comparison-loadout-body">
+                      <div className="comparison-team-icons">{members.length ? members.map((name, memberIndex) => { const agent = allAgents.find((item) => item.name === name); return <span className="comparison-team-icon" key={`${name}-${memberIndex}`} title={name}>{agent?.portrait ? <img src={agent.portrait} alt={name} /> : <i>{name.slice(0, 1)}</i>}</span>; }) : <span className="comparison-empty">Capture a build to show its team</span>}</div>
+                      <div className="comparison-loadout-notes"><div><small>TEAM</small><strong>{snapshot ? members.join(" · ") : "Capture a build to show its team"}</strong></div><div><small>EQUIPMENT</small><strong>{snapshot ? `${snapshot.engine || "No W-Engine"} ${snapshot.engineRefinement ?? ""} · ${snapshot.driveSets.length ? snapshot.driveSets.join(" / ") : "No Drive Disc sets"}` : "Capture a build to show equipment"}</strong></div>{snapshot?.engineEffect && <div><small>W-ENGINE EFFECT</small><strong>{snapshot.engineEffect}</strong></div>}{snapshot?.notes?.trim() && <div><small>NOTES</small><strong>{snapshot.notes}</strong></div>}</div>
+                    </div>
+                  </article>;
+                })}</div>
+              </section>
+              <div className="comparison-table-wrap">
+                <table className="comparison-table comparison-report-table">
+                  <thead><tr><th>Build / Agent</th><th>One-hit DMG</th><th>% DMG</th><th>Rotation DMG</th><th>Rotation DPS</th><th>% Rotation</th><th>% DPS</th></tr></thead>
+                  <tbody>
+                {comparisonBuilds.map((snapshot, slot) => {
+                  const baseline = comparisonBuilds[comparisonBaselineIndex];
+                  const buildLabel = `Build ${String.fromCharCode(65 + slot)}`;
+                  const damagePercent = snapshot && baseline && baseline.damage !== 0 ? snapshot.damage / baseline.damage * 100 : null;
+                  const rotationPercent = snapshot && baseline && baseline.rotationDamage !== 0 ? snapshot.rotationDamage / baseline.rotationDamage * 100 : null;
+                  const rotationDps = snapshot && snapshot.rotationDurationSeconds > 0 ? snapshot.rotationDamage / snapshot.rotationDurationSeconds : null;
+                  const baselineDps = baseline && baseline.rotationDurationSeconds > 0 ? baseline.rotationDamage / baseline.rotationDurationSeconds : null;
+                  const dpsPercent = rotationDps !== null && baselineDps !== null && baselineDps !== 0 ? rotationDps / baselineDps * 100 : null;
+                  return (
+                    <tr className={slot === comparisonBaselineIndex ? "comparison-baseline-row" : ""} key={slot}>
+                      <td><div className="comparison-name-cell"><b>{String.fromCharCode(65 + slot)}</b><span><strong>{snapshot?.name ?? comparisonBuildNames[slot] ?? buildLabel}</strong><small>{snapshot ? `${snapshot.agent} · ${snapshot.element} ${snapshot.specialty}` : "No snapshot captured"}</small></span>{slot === comparisonBaselineIndex && <em>BASELINE</em>}</div></td>
+                      <td className="comparison-number">{snapshot ? Math.round(snapshot.damage).toLocaleString() : "—"}</td>
+                      <td className="comparison-number comparison-percent">{damagePercent === null ? "—" : `${damagePercent.toFixed(2)}%`}</td>
+                      <td className="comparison-number">{snapshot ? Math.round(snapshot.rotationDamage).toLocaleString() : "—"}<small>{snapshot?.rotationName ?? ""}</small></td>
+                      <td className="comparison-number">{rotationDps === null ? "—" : Math.round(rotationDps).toLocaleString()}<small>{snapshot?.rotationDurationSeconds ? `${snapshot.rotationDurationSeconds}s duration` : "Add duration"}</small></td>
+                      <td className="comparison-number comparison-percent">{rotationPercent === null ? "—" : `${rotationPercent.toFixed(2)}%`}</td>
+                      <td className="comparison-number comparison-percent">{dpsPercent === null ? "—" : `${dpsPercent.toFixed(2)}%`}</td>
+                    </tr>
+                  );
+                })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="comparison-report-foot">Rotation DPS is rotation damage divided by the duration entered in Rotations. Add a duration to each rotation before capturing it; percentages are relative to the selected baseline.</div>
+            </section>
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">FINAL STATS</div><h3>Side-by-side comparison</h3></div></div>
+              {comparisonBuilds[0] && comparisonBuilds[1] ? (
+                <div className="comparison-table-wrap comparison-stat-wrap">
+                  <table className="comparison-table">
+                    <thead><tr><th>Stat</th><th>{comparisonBuilds[0].name}</th><th>{comparisonBuilds[1].name}</th><th>B − A</th></tr></thead>
+                    <tbody>{statNames.map((stat) => {
+                      const valueA = Number(comparisonBuilds[0]?.stats[stat] ?? 0);
+                      const valueB = Number(comparisonBuilds[1]?.stats[stat] ?? 0);
+                      const delta = valueB - valueA;
+                      const precision = stat === "Energy Regen" ? 2 : 1;
+                      const unit = percentageDriveSubstats.has(stat) || ["PEN Ratio", "Overcrit", "Laceration DMG", elementDamageStat].includes(stat) ? "%" : "";
+                      return <tr key={stat}><th>{stat}</th><td>{valueA.toFixed(precision)}{unit}</td><td>{valueB.toFixed(precision)}{unit}</td><td className={delta > 0 ? "comparison-positive" : delta < 0 ? "comparison-negative" : ""}>{delta > 0 ? "+" : ""}{delta.toFixed(precision)}{unit}</td></tr>;
+                    })}</tbody>
+                  </table>
+                </div>
+              ) : <p className="muted-note">Capture both Build A and Build B to see their final-stat differences.</p>}
+            </section>
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">DAMAGE COMPARISON</div><h3>Estimated one-hit damage</h3></div></div>
+              {comparisonBuilds[0] && comparisonBuilds[1] ? (() => {
+                const damageA = comparisonBuilds[0]?.damage ?? 0;
+                const damageB = comparisonBuilds[1]?.damage ?? 0;
+                const difference = damageB - damageA;
+                const percentDifference = damageA === 0 ? null : (difference / damageA) * 100;
+                return <div className="comparison-damage-values">
+                  <div><span>{comparisonBuilds[0]?.name}</span><strong>{Math.round(damageA).toLocaleString()}</strong></div>
+                  <div><span>{comparisonBuilds[1]?.name}</span><strong>{Math.round(damageB).toLocaleString()}</strong></div>
+                  <div><span>B − A</span><strong className={difference > 0 ? "comparison-positive" : difference < 0 ? "comparison-negative" : ""}>{difference > 0 ? "+" : ""}{Math.round(difference).toLocaleString()}</strong><small>{percentDifference === null ? "—" : (percentDifference > 0 ? "+" : "") + percentDifference.toFixed(1) + "%"}</small></div>
+                </div>;
+              })() : <p className="muted-note">Capture both builds to compare their saved damage estimates.</p>}
+              <p className="muted-note">Each snapshot stores its damage settings and estimate at capture time. Update either snapshot after changing settings.</p>
+            </section>
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">ROTATION COMPARISON</div><h3>Saved rotation damage</h3></div></div>
+              {comparisonBuilds[0] && comparisonBuilds[1] ? (() => {
+                const damageA = comparisonBuilds[0]?.rotationDamage ?? 0;
+                const damageB = comparisonBuilds[1]?.rotationDamage ?? 0;
+                const difference = damageB - damageA;
+                const percentDifference = damageA === 0 ? null : difference / damageA * 100;
+                return <div className="comparison-damage-values">
+                  <div><span>{comparisonBuilds[0]?.name} · {comparisonBuilds[0]?.rotationName}</span><strong>{Math.round(damageA).toLocaleString()}</strong></div>
+                  <div><span>{comparisonBuilds[1]?.name} · {comparisonBuilds[1]?.rotationName}</span><strong>{Math.round(damageB).toLocaleString()}</strong></div>
+                  <div><span>B − A rotation damage</span><strong className={difference > 0 ? "comparison-positive" : difference < 0 ? "comparison-negative" : ""}>{difference > 0 ? "+" : ""}{Math.round(difference).toLocaleString()}</strong><small>{percentDifference === null ? "—" : (difference > 0 ? "+" : "") + percentDifference.toFixed(1) + "%"}</small></div>
+                </div>;
+              })() : <p className="muted-note">Capture both builds with their saved or current rotations to compare rotation damage.</p>}
+              <p className="muted-note">Rotation estimates are captured with the selected build and its current calculator settings.</p>
+            </section>
+          </div>
+        ) : activePage === "Favorites" ? (
+          <div className="favorites-page">
+            <section className="welcome-row"><div><div className="section-kicker">SAVED SHORTCUTS</div><h2>Favorites</h2><p>Star agents, W-Engines, Drive Disc sets, and rotations to keep them here.</p></div><span className="tag">{favoriteEntries.length} FAVORITES</span></section>
+            <section className="panel favorites-panel"><div className="favorites-section"><div className="panel-heading"><div><div className="section-kicker">AGENT DATABASE</div><h3>Agents</h3></div></div>{allAgents.filter((item) => isFavorite("agent", item.id)).map((item) => <article className="favorite-entry" key={item.id}>{item.portrait ? <img src={item.portrait} alt="" /> : <span className="favorite-entry-icon">✦</span>}<strong>{item.name}</strong><button type="button" className="outline-button" onClick={() => { selectAgent(item.name); setActivePage("Damage Calculator"); }}>OPEN AGENT</button><button type="button" className="favorite-toggle is-favorite" aria-label={`Unfavorite ${item.name}`} title="Remove from favorites" onClick={() => toggleFavorite("agent", item.id, item.name)}>★</button></article>)}</div>
+              <div className="favorites-section"><div className="panel-heading"><div><div className="section-kicker">EQUIPMENT COLLECTION</div><h3>W-Engines</h3></div></div>{allWEngines.filter((item) => isFavorite("wengine", item.id)).map((item) => <article className="favorite-entry" key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className="favorite-entry-icon">⚔</span>}<strong>{item.name}</strong><button type="button" className="outline-button" onClick={() => setActivePage("W-Engines")}>OPEN W-ENGINES</button><button type="button" className="favorite-toggle is-favorite" aria-label={`Unfavorite ${item.name}`} title="Remove from favorites" onClick={() => toggleFavorite("wengine", item.id, item.name)}>★</button></article>)}</div>
+              <div className="favorites-section"><div className="panel-heading"><div><div className="section-kicker">EQUIPMENT COLLECTION</div><h3>Drive Disc Sets</h3></div></div>{allDiscDrives.filter((item) => isFavorite("disc", item.id)).map((item) => <article className="favorite-entry" key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className="favorite-entry-icon">◉</span>}<strong>{item.name}</strong><button type="button" className="outline-button" onClick={() => setActivePage("Disc Drives")}>OPEN DRIVE DISCS</button><button type="button" className="favorite-toggle is-favorite" aria-label={`Unfavorite ${item.name}`} title="Remove from favorites" onClick={() => toggleFavorite("disc", item.id, item.name)}>★</button></article>)}</div>
+              <div className="favorites-section"><div className="panel-heading"><div><div className="section-kicker">ROTATION BUILDER</div><h3>Rotations</h3></div></div>{savedRotations.filter((item) => isFavorite("rotation", item.id)).map((item) => <article className="favorite-entry" key={item.id}><span className="favorite-entry-icon">↻</span><strong>{item.agent} · {item.name}</strong><button type="button" className="outline-button" onClick={() => { loadSavedRotation(item.id); setActivePage("Rotations"); }}>OPEN ROTATION</button><button type="button" className="favorite-toggle is-favorite" aria-label={`Unfavorite ${item.name}`} title="Remove from favorites" onClick={() => toggleFavorite("rotation", item.id, item.name)}>★</button></article>)}</div>
+              {!favoriteEntries.length && <div className="empty-database"><span>☆</span><h3>No favorites yet</h3><p>Use the star on an agent, W-Engine, Drive Disc set, or saved rotation to add it here.</p></div>}
+            </section>
+          </div>
+        ) : activePage === "Batch Delete" ? (
+          <div className="batch-delete-page">
+            <section className="welcome-row"><div><div className="section-kicker">DATA MANAGEMENT</div><h2>Batch Delete</h2><p>Remove saved items in bulk. Each action asks you to confirm before deleting.</p></div><span className="tag">LOCAL DATA</span></section>
+            <section className="panel"><div className="batch-delete-grid">
+              <article className="batch-delete-item"><div><h3>Saved character builds</h3><p>Builds saved from the calculator or copied from imported builds.</p><span>{personalCharacterBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!personalCharacterBuilds.length} onClick={() => batchDeleteCharacterBuilds(false)}>DELETE ALL BUILDS</button></article>
+              <article className="batch-delete-item"><div><h3>Imported builds</h3><p>Removes imported showcase builds from the Build Import page.</p><span>{importedBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!importedBuilds.length} onClick={() => batchDeleteCharacterBuilds(true)}>DELETE ALL IMPORTS</button></article>
+              <article className="batch-delete-item"><div><h3>Saved rotations</h3><p>Deletes saved rotation presets while leaving the current editor steps intact.</p><span>{savedRotations.length} items</span></div><button type="button" className="danger-button" disabled={!savedRotations.length} onClick={() => { if (!window.confirm(`Delete all ${savedRotations.length} saved rotations? This cannot be undone.`)) return; setSavedRotations([]); setSelectedRotationId(""); }}>DELETE ALL ROTATIONS</button></article>
+              <article className="batch-delete-item"><div><h3>Saved team presets</h3><p>Deletes named teams saved from the Team Builder page.</p><span>{savedTeamPresets.length} items</span></div><button type="button" className="danger-button" disabled={!savedTeamPresets.length} onClick={() => { if (!window.confirm(`Delete all ${savedTeamPresets.length} saved team presets? This cannot be undone.`)) return; setSavedTeamPresets([]); setSelectedTeamPresetId(""); }}>DELETE ALL TEAMS</button></article>
+              <article className="batch-delete-item"><div><h3>Custom agents</h3><p>Deletes custom agents and their associated saved builds, rotations, and team assignments.</p><span>{customAgents.length} items</span></div><button type="button" className="danger-button" disabled={!customAgents.length} onClick={() => { if (!window.confirm(`Delete all ${customAgents.length} custom agents and their associated data? This cannot be undone.`)) return; [...customAgents].forEach(deleteCustomAgent); }}>DELETE ALL CUSTOM AGENTS</button></article>
+              <article className="batch-delete-item"><div><h3>Custom W-Engines</h3><p>Deletes W-Engines added to the custom catalog.</p><span>{customWEngines.length} items</span></div><button type="button" className="danger-button" disabled={!customWEngines.length} onClick={() => { if (!window.confirm(`Delete all ${customWEngines.length} custom W-Engines? This cannot be undone.`)) return; const engineNames = new Set(customWEngines.map((item) => item.name)); setCustomWEngines([]); setTeamEngineSelections((previous) => previous.map((name) => engineNames.has(name) ? "" : name)); if (engineNames.has(engine)) { setEngine("Select W-Engine"); setEngineEffectEnabled(false); } }}>DELETE ALL W-ENGINES</button></article>
+              <article className="batch-delete-item"><div><h3>Custom Drive Disc sets</h3><p>Deletes Drive Disc sets added to the custom catalog.</p><span>{customDiscDrives.length} items</span></div><button type="button" className="danger-button" disabled={!customDiscDrives.length} onClick={() => { if (!window.confirm(`Delete all ${customDiscDrives.length} custom Drive Disc sets? This cannot be undone.`)) return; setCustomDiscDrives([]); }}>DELETE ALL DISC SETS</button></article>
+            </div></section>
+          </div>
+        ) : activePage === "Appearance" ? (
+          <div className="appearance-page">
+            <section className="welcome-row">
+              <div><div className="section-kicker">PERSONALIZATION</div><h2>Appearance</h2><p>Choose the colors and background style for this workspace.</p></div>
+              <span className="tag">SAVED IN THIS BROWSER</span>
+            </section>
+            <section className="panel">
+              <div className="panel-heading"><div><div className="section-kicker">CUSTOM THEME</div><h3>Color and background</h3></div><button type="button" className="outline-button" onClick={() => setAppearance(defaultAppearance)}>RESET DEFAULTS</button></div>
+              <div className="appearance-grid">
+                <label className="appearance-color-control">ACCENT COLOR<div><DraggableColorPicker value={appearance.accent} label="accent" onChange={(value) => setAppearance((previous) => ({ ...previous, accent: value }))} /><code>{appearance.accent.toUpperCase()}</code></div></label>
+                <div className="appearance-theme-picker"><ThemeColorPicker label="PANEL COLOR" color={appearance.panel} settings={appearance.panelGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, panel: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, panelGradient: { ...previous.panelGradient, ...patch } }))} /><code>{appearance.panel.toUpperCase()}</code></div>
+                <label className="appearance-color-control">INPUT COLOR<div><DraggableColorPicker value={appearance.control} label="input and control" onChange={(value) => setAppearance((previous) => ({ ...previous, control: value }))} /><code>{appearance.control.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">BORDER COLOR<div><DraggableColorPicker value={appearance.border} label="border" onChange={(value) => setAppearance((previous) => ({ ...previous, border: value }))} /><code>{appearance.border.toUpperCase()}</code></div></label>
+                <label className="appearance-size-control">WEBSITE TEXT SIZE <div><input type="range" min="0.75" max="1.5" step="0.05" value={appearance.fontScale} onChange={(event) => setAppearance((previous) => ({ ...previous, fontScale: Number(event.target.value) }))} /><output>{Math.round(appearance.fontScale * 100)}%</output></div></label>
+                <label className="appearance-size-control">SIDEBAR TEXT SIZE <div><input type="range" min="0.75" max="1.5" step="0.05" value={appearance.sidebarFontScale} onChange={(event) => setAppearance((previous) => ({ ...previous, sidebarFontScale: Number(event.target.value) }))} /><output>{Math.round(appearance.sidebarFontScale * 100)}%</output></div></label>
+                <div className="appearance-theme-picker"><ThemeColorPicker label="SECTION LABELS & BADGES" color={appearance.labelAccent} settings={appearance.labelAccentGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, labelAccent: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, labelAccentGradient: { ...previous.labelAccentGradient, ...patch } }))} /><code>{appearance.labelAccent.toUpperCase()}</code></div>
+                <div className="appearance-theme-picker"><ThemeColorPicker label="ACTIVE SIDEBAR BACKGROUND" color={appearance.sidebarActiveBackground} settings={appearance.sidebarActiveBackgroundGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, sidebarActiveBackground: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, sidebarActiveBackgroundGradient: { ...previous.sidebarActiveBackgroundGradient, ...patch } }))} /><code>{appearance.sidebarActiveBackground.toUpperCase()}</code></div>
+                <div className="appearance-theme-picker"><ThemeColorPicker label="ACTIVE SIDEBAR TEXT" color={appearance.sidebarActiveText} settings={appearance.sidebarActiveTextGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, sidebarActiveText: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, sidebarActiveTextGradient: { ...previous.sidebarActiveTextGradient, ...patch } }))} /><code>{appearance.sidebarActiveText.toUpperCase()}</code></div>
+                <AppearanceColorPicker label="BACKGROUND" solidColor={appearance.background} gradientColors={appearance.gradientColors} gradient={appearance.gradient} gradientStyle={appearance.gradientStyle} gradientAngle={appearance.gradientAngle} gradientRadius={appearance.gradientRadius} gradientX={appearance.gradientX} gradientY={appearance.gradientY}
+                  onSolidChange={(value) => setAppearance((previous) => ({ ...previous, background: value, gradientColors: [value, ...previous.gradientColors.slice(1)] }))}
+                  onGradientChange={(value) => setAppearance((previous) => ({ ...previous, gradient: value }))}
+                  onGradientColorsChange={(colors) => setAppearance((previous) => ({ ...previous, background: colors[0] ?? previous.background, gradientEnd: colors[colors.length - 1] ?? previous.gradientEnd, gradientColors: colors }))}
+                  onGradientStyleChange={(value) => setAppearance((previous) => ({ ...previous, gradientStyle: value, gradient: true }))}
+                  onGradientAngleChange={(value) => setAppearance((previous) => ({ ...previous, gradientAngle: value, gradient: true }))}
+                  onGradientRadiusChange={(value) => setAppearance((previous) => ({ ...previous, gradientRadius: value, gradient: true }))}
+                  onGradientPositionChange={(axis, value) => setAppearance((previous) => ({ ...previous, [axis === "x" ? "gradientX" : "gradientY"]: value, gradient: true }))} />
+                <AppearanceColorPicker label="SIDEBAR" solidColor={appearance.sidebar} gradientColors={appearance.sidebarGradientColors} gradient={appearance.sidebarGradient} gradientStyle={appearance.sidebarGradientStyle} gradientAngle={appearance.sidebarGradientAngle} gradientRadius={appearance.sidebarGradientRadius} gradientX={appearance.sidebarGradientX} gradientY={appearance.sidebarGradientY}
+                  onSolidChange={(value) => setAppearance((previous) => ({ ...previous, sidebar: value, sidebarGradientColors: [value, ...previous.sidebarGradientColors.slice(1)] }))}
+                  onGradientChange={(value) => setAppearance((previous) => ({ ...previous, sidebarGradient: value }))}
+                  onGradientColorsChange={(colors) => setAppearance((previous) => ({ ...previous, sidebar: colors[0] ?? previous.sidebar, sidebarGradientEnd: colors[colors.length - 1] ?? previous.sidebarGradientEnd, sidebarGradientColors: colors }))}
+                  onGradientStyleChange={(value) => setAppearance((previous) => ({ ...previous, sidebarGradientStyle: value, sidebarGradient: true }))}
+                  onGradientAngleChange={(value) => setAppearance((previous) => ({ ...previous, sidebarGradientAngle: value, sidebarGradient: true }))}
+                  onGradientRadiusChange={(value) => setAppearance((previous) => ({ ...previous, sidebarGradientRadius: value, sidebarGradient: true }))}
+                  onGradientPositionChange={(axis, value) => setAppearance((previous) => ({ ...previous, [axis === "x" ? "sidebarGradientX" : "sidebarGradientY"]: value, sidebarGradient: true }))} />
+                <label className="appearance-color-control">TEXT COLOR<div><DraggableColorPicker value={appearance.text} label="text" onChange={(value) => setAppearance((previous) => ({ ...previous, text: value }))} /><code>{appearance.text.toUpperCase()}</code></div></label>
+                <div className="appearance-color-control"><span>CUSTOM FONT</span><div className="appearance-font-actions"><label className="font-upload-button">{appearance.fontName ? "CHANGE FONT" : "UPLOAD FONT"}<input type="file" accept=".woff,.woff2,.ttf,.otf,font/woff,font/woff2,font/ttf,font/otf" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const extension = file.name.split(".").pop()?.toLowerCase() ?? ""; if (!["woff", "woff2", "ttf", "otf"].includes(extension)) { setFontUploadStatus("Choose a WOFF, WOFF2, TTF, or OTF font file."); return; } if (file.size > 2 * 1024 * 1024) { setFontUploadStatus("Font files must be 2 MB or smaller."); return; } const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === "string") { setAppearance((previous) => ({ ...previous, fontDataUrl: reader.result as string, fontFormat: extension, fontName: file.name })); setFontUploadStatus(`${file.name} loaded and saved in this browser.`); } }; reader.onerror = () => setFontUploadStatus("Could not read that font file."); reader.readAsDataURL(file); event.currentTarget.value = ""; }} /></label>{appearance.fontName && <button type="button" className="outline-button" onClick={() => { setAppearance((previous) => ({ ...previous, fontDataUrl: "", fontFormat: "", fontName: "" })); setFontUploadStatus("Custom font removed."); }}>REMOVE FONT</button>}</div>{appearance.fontName && <small className="appearance-font-name">{appearance.fontName}</small>}{fontUploadStatus && <small className="appearance-font-status" role="status">{fontUploadStatus}</small>}</div>
+                <div className="appearance-color-control appearance-outline-controls"><span>FONT OUTLINE</span><label className="appearance-outline-toggle"><input type="checkbox" checked={appearance.textOutline} onChange={(event) => setAppearance((previous) => ({ ...previous, textOutline: event.target.checked }))} /> ENABLE TEXT OUTLINE</label>{appearance.textOutline && <><label>OUTLINE COLOR<div><DraggableColorPicker value={appearance.textOutlineColor} label="outline" onChange={(value) => setAppearance((previous) => ({ ...previous, textOutlineColor: value }))} /><code>{appearance.textOutlineColor.toUpperCase()}</code></div></label><label>OUTLINE SIZE<div className="appearance-outline-size"><input type="range" min="0.5" max="3" step="0.5" value={appearance.textOutlineWidth} onChange={(event) => setAppearance((previous) => ({ ...previous, textOutlineWidth: Number(event.target.value) }))} /><code>{appearance.textOutlineWidth}px</code></div></label></>}</div>
+              </div>
+              <div className="appearance-preview" style={{ background: appearance.gradient ? appearanceGradient(appearance.gradientColors, appearance.gradientStyle, appearance.gradientAngle, appearance.gradientRadius, appearance.gradientX, appearance.gradientY) : appearance.background, color: appearance.text, fontFamily: 'Quicksand, sans-serif', fontWeight: 600, WebkitTextStroke: appearance.textOutline ? `${appearance.textOutlineWidth}px ${appearance.textOutlineColor}` : undefined }}><aside style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar }}>SIDEBAR PREVIEW</aside><div className="appearance-panel-preview" style={{ background: appearance.panelGradient.enabled ? appearanceGradient(appearance.panelGradient.colors, appearance.panelGradient.style, appearance.panelGradient.angle, appearance.panelGradient.radius, appearance.panelGradient.x, appearance.panelGradient.y) : appearance.panel, borderColor: appearance.border }}>PANEL PREVIEW</div><div><span style={{ color: appearance.accent }}>ACCENT PREVIEW</span><strong>Custom workspace colors</strong><small>Your style is saved on this device and restored when you reload.</small></div></div>
+            </section>
+          </div>
+        ) : (
+          <section className="panel page-placeholder">
+            <div className="section-kicker">ZZZ DAMAGE CALCS</div>
+            <h2>{activePage}</h2>
+            <p>
+              This workspace is planned and will be built as part of the next
+              development stages.
+            </p>
+            <button
+              className="green-button"
+              onClick={() => setActivePage("Damage Calculator")}
+            >
+              RETURN TO CALCULATOR
+            </button>
+          </section>
+        )}
+
+        <footer>
+          ZZZ DAMAGE CALCS <span>•</span> COMMUNITY THEORYCRAFTING PROJECT
+        </footer>
+      </section>
+
+      {showComparisonPreview && <div className="comparison-preview-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowComparisonPreview(false); }}><section className="comparison-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="comparison-preview-heading">
+        <div className="comparison-preview-dialog-heading"><h2 id="comparison-preview-heading">Comparison Preview</h2><button type="button" aria-label="Close preview" onClick={() => setShowComparisonPreview(false)}>×</button></div>
+        <div className="comparison-preview-editor">
+          <label htmlFor="comparison-preview-title">Title<input id="comparison-preview-title" value={comparisonPreviewTitle} onChange={(event) => { setComparisonPreviewTitle(event.target.value); setComparisonPreviewDirty(true); }} placeholder="Title of comparison" /></label>
+          <label htmlFor="comparison-preview-description">Description<textarea id="comparison-preview-description" value={comparisonPreviewDescription} onChange={(event) => { setComparisonPreviewDescription(event.target.value); setComparisonPreviewDirty(true); }} placeholder={`Baseline: ${comparisonBuilds[comparisonBaselineIndex]?.name ?? `Build ${String.fromCharCode(65 + comparisonBaselineIndex)}`} · Captured team, equipment, and damage results`} rows={2} /></label>
+          <details className="comparison-image-appearance"><summary>EDIT IMAGE APPEARANCE</summary><div className="comparison-image-appearance-reset"><span>Customize the comparison image independently.</span><button type="button" className="outline-button" onClick={() => { setComparisonImageAppearance(imageAppearanceFromSite(appearance)); setComparisonPreviewDirty(true); }}>RESET IMAGE STYLE</button></div><div className="comparison-image-appearance-grid">
+            <AppearanceColorPicker label="IMAGE BACKGROUND" solidColor={comparisonImageAppearance.background} gradientColors={comparisonImageAppearance.gradientColors} gradient={comparisonImageAppearance.gradient} gradientStyle={comparisonImageAppearance.gradientStyle} gradientAngle={comparisonImageAppearance.gradientAngle} gradientRadius={comparisonImageAppearance.gradientRadius} gradientX={comparisonImageAppearance.gradientX} gradientY={comparisonImageAppearance.gradientY}
+              onSolidChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, background: value, gradientColors: [value, ...previous.gradientColors.slice(1)] })); setComparisonPreviewDirty(true); }}
+              onGradientChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, gradient: value })); setComparisonPreviewDirty(true); }}
+              onGradientColorsChange={(colors) => { setComparisonImageAppearance((previous) => ({ ...previous, background: colors[0] ?? previous.background, gradientColors: colors })); setComparisonPreviewDirty(true); }}
+              onGradientStyleChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, gradientStyle: value, gradient: true })); setComparisonPreviewDirty(true); }}
+              onGradientAngleChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, gradientAngle: value, gradient: true })); setComparisonPreviewDirty(true); }}
+              onGradientRadiusChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, gradientRadius: value, gradient: true })); setComparisonPreviewDirty(true); }}
+              onGradientPositionChange={(axis, value) => { setComparisonImageAppearance((previous) => ({ ...previous, [axis === "x" ? "gradientX" : "gradientY"]: value, gradient: true })); setComparisonPreviewDirty(true); }} />
+            <AppearanceColorPicker label="IMAGE PANELS" solidColor={comparisonPanelColor} gradientColors={comparisonPanelGradient.colors} gradient={comparisonPanelGradient.enabled} gradientStyle={comparisonPanelGradient.style} gradientAngle={comparisonPanelGradient.angle} gradientRadius={comparisonPanelGradient.radius} gradientX={comparisonPanelGradient.x} gradientY={comparisonPanelGradient.y}
+              onSolidChange={(value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panel: value, panelGradient: { ...panelGradient, colors: [value, ...panelGradient.colors.slice(1)] } }; }); setComparisonPreviewDirty(true); }}
+              onGradientChange={(value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panelGradient: { ...panelGradient, enabled: value } }; }); setComparisonPreviewDirty(true); }}
+              onGradientColorsChange={(colors) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panel: colors[0] ?? previous.panel ?? defaultAppearance.panel, panelGradient: { ...panelGradient, colors, enabled: true } }; }); setComparisonPreviewDirty(true); }}
+              onGradientStyleChange={(value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panelGradient: { ...panelGradient, style: value, enabled: true } }; }); setComparisonPreviewDirty(true); }}
+              onGradientAngleChange={(value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panelGradient: { ...panelGradient, angle: value, enabled: true } }; }); setComparisonPreviewDirty(true); }}
+              onGradientRadiusChange={(value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panelGradient: { ...panelGradient, radius: value, enabled: true } }; }); setComparisonPreviewDirty(true); }}
+              onGradientPositionChange={(axis, value) => { setComparisonImageAppearance((previous) => { const panelGradient = previous.panelGradient ?? gradientControl(previous.panel ?? defaultAppearance.panel); return { ...previous, panelGradient: { ...panelGradient, [axis]: value, enabled: true } }; }); setComparisonPreviewDirty(true); }} />
+            <label>IMAGE PANEL BORDER<div><DraggableColorPicker value={comparisonPanelBorder} label="image panel border" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, panelBorder: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonPanelBorder.toUpperCase()}</code></div></label>
+            <label>IMAGE ACCENT<div><DraggableColorPicker value={comparisonImageAppearance.accent} label="image accent" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, accent: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.accent.toUpperCase()}</code></div></label>
+            <label>IMAGE TEXT<div><DraggableColorPicker value={comparisonImageAppearance.text} label="image text" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, text: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.text.toUpperCase()}</code></div></label>
+            <label className="comparison-image-outline-toggle"><input type="checkbox" checked={comparisonImageAppearance.textOutline} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, textOutline: event.target.checked })); setComparisonPreviewDirty(true); }} /> OUTLINE TEXT</label>
+            {comparisonImageAppearance.textOutline && <><label>OUTLINE COLOR<div><DraggableColorPicker value={comparisonImageAppearance.textOutlineColor} label="image outline" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, textOutlineColor: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.textOutlineColor.toUpperCase()}</code></div></label><label>OUTLINE SIZE<div className="comparison-image-outline-size"><input type="range" min="0.5" max="3" step="0.5" value={comparisonImageAppearance.textOutlineWidth} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, textOutlineWidth: Number(event.target.value) })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.textOutlineWidth}px</code></div></label></>}
+            <small>Image text uses Quicksand SemiBold 600.</small>
+          </div></details>
+          <div className="comparison-preview-actions"><button type="button" className="outline-button" disabled={!comparisonPreviewUrl || comparisonPreviewLoading || comparisonPreviewDirty} onClick={downloadComparisonPreview}>DOWNLOAD IMAGE</button><button type="button" className="green-button" onClick={() => { try { window.localStorage.setItem("zzz-damage-lab-comparison-preview", JSON.stringify({ title: comparisonPreviewTitle, description: comparisonPreviewDescription, imageAppearance: comparisonImageAppearance })); } catch { /* Keep the saved form values for this session. */ } setShowComparisonPreview(false); void generateComparisonPreview(); }}>SAVE</button></div>
+          <div className="comparison-preview-regenerate"><span>{comparisonPreviewLoading ? "Generating preview…" : comparisonPreviewDirty ? "Changes need a new preview." : comparisonPreviewUrl ? "Preview ready." : "No preview image?"}</span><button type="button" disabled={comparisonPreviewLoading} onClick={() => void generateComparisonPreview()}>{comparisonPreviewUrl ? "Regenerate now" : "Generate now"}</button></div>
+        </div>
+        <div className="comparison-preview-image-wrap">{comparisonPreviewLoading ? <div className="comparison-preview-loading">Preparing comparison preview…</div> : comparisonPreviewUrl ? <img src={comparisonPreviewUrl} alt="Comparison report preview" /> : <div className="comparison-preview-loading">No preview image yet. Generate one to review it here.</div>}</div>
+      </section></div>}
+
+      {pendingDeleteCustomAgent && <div className="agent-delete-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDeleteCustomAgent(null); }}><section className="agent-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-agent-question"><div className="agent-delete-portrait">{pendingDeleteCustomAgent.portrait ? <img src={pendingDeleteCustomAgent.portrait} alt={`${pendingDeleteCustomAgent.name} icon`} /> : <span aria-hidden="true">✦</span>}</div><h2 id="delete-agent-question">Are you sure you want to <span className="agent-delete-word">DELETE</span> <strong>{pendingDeleteCustomAgent.name}</strong>?</h2><div className="agent-delete-actions"><button className="outline-button" onClick={() => setPendingDeleteCustomAgent(null)}>CANCEL</button><button className="danger-button" onClick={() => { deleteCustomAgent(pendingDeleteCustomAgent); setPendingDeleteCustomAgent(null); }}>DELETE AGENT</button></div></section></div>}
+      {pendingDeleteCustomWEngine && <div className="agent-delete-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDeleteCustomWEngine(null); }}><section className="agent-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-wengine-question"><div className="agent-delete-portrait">{pendingDeleteCustomWEngine.imageUrl ? <img src={pendingDeleteCustomWEngine.imageUrl} alt={`${pendingDeleteCustomWEngine.name} icon`} /> : <span aria-hidden="true">⚔</span>}</div><h2 id="delete-wengine-question">Are you sure you want to <span className="agent-delete-word">DELETE</span> <strong>{pendingDeleteCustomWEngine.name}</strong>?</h2><div className="agent-delete-actions"><button className="outline-button" onClick={() => setPendingDeleteCustomWEngine(null)}>CANCEL</button><button className="danger-button" onClick={() => { deleteCustomWEngine(pendingDeleteCustomWEngine); setPendingDeleteCustomWEngine(null); }}>DELETE W-ENGINE</button></div></section></div>}
+      <style jsx global>{`
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #080b09; color: #e8eee9; font-family: Quicksand, sans-serif; font-weight: 600; }
+        button, input, select { font: inherit; }
+        button { cursor: pointer; }
+        .app-shell { min-height: 100vh; display: flex; background: #080b09; }
+        .sidebar { width: 245px; flex-shrink: 0; min-height: 100vh; padding: 27px 17px; background: #0c110d; border-right: 1px solid #1d3021; display: flex; flex-direction: column; }
+        .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 35px; }
+        .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; color: #061009; background: #39ed70; font-weight: 900; font-size:calc(25px + var(--user-font-size-delta, 0px)); box-shadow: 0 0 22px #27e75a33; }
+        .brand-name { font-size:calc(13px + var(--user-font-size-delta, 0px)); letter-spacing: 1.4px; font-weight: 900; color: #e9f5eb; }
+        .brand-subtitle { margin-top: 3px; font-size:calc(11px + var(--user-font-size-delta, 0px)); letter-spacing: 4px; color: #42e875; font-weight: 800; }
+        .side-label, .eyebrow, .section-kicker { font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 1.5px; color: #6c9275; font-weight: 800; }
+        .side-label { padding: 0 10px 12px; }
+        .navigation { display: grid; gap: 6px; }
+        .nav-item { width: 100%; display: flex; align-items: center; gap: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #9eafa1; text-align: left; padding: 12px 11px; font-size:calc(12px + var(--user-font-size-delta, 0px)); transition: .15s; }
+        .nav-item:hover, .nav-item.active { color: #4af17a; background: #14231a; border-color: #244a2e; }
+        .nav-icon { flex: 0 0 24px; width: 24px; display: flex; align-items: center; justify-content: center; line-height: 1; text-align: center; }
+        .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid #1d3021; color: #75917b; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .status-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #39ed70; box-shadow: 0 0 9px #39ed70; }
+        .version { margin-left: auto; color: #4d6853; }
+        .main-area { min-width: 0; flex: 1; padding: 29px 34px 18px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 23px; border-bottom: 1px solid #1d3021; }
+        h1 { margin: 7px 0 0; font-size:calc(25px + var(--user-font-size-delta, 0px)); letter-spacing: -.6px; }
+        .topbar-actions { display: flex; align-items: center; gap: 18px; }
+        .online-label { display: flex; align-items: center; gap: 8px; color: #8eaa94; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: 1px; }
+        .outline-button, .green-button { border-radius: 7px; padding: 10px 13px; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .4px; }
+        .danger-button, .action-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 8px 12px; border-radius: 6px; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .4px; line-height: 1; cursor: pointer; }
+        .danger-button { color: #fff; background: #8f202b; border: 1px solid #df5560; }
+        .danger-button:hover:not(:disabled) { background: #b52b38; border-color: #ff7780; }
+        .danger-button:disabled { cursor: not-allowed; opacity: .45; }
+        .action-button { color: #7df39b; background: #14281a; border: 1px solid #39734a; }
+        .action-button:hover { color: #07120a; background: #72ff98; border-color: #72ff98; }
+        .outline-button { background: #101811; color: #b9cbbd; border: 1px solid #294b32; }
+        .outline-button:hover { border-color: #40e872; color: #4af17a; }
+        .green-button { background: #39ed70; border: 1px solid #39ed70; color: #061009; }
+        .green-button:hover { background: #72ff98; }
+        .welcome-row { display: flex; justify-content: space-between; align-items: end; padding: 24px 0 18px; }
+        h2 { margin: 0 0 5px; font-size:calc(18px + var(--user-font-size-delta, 0px)); }
+        .welcome-row p, .page-placeholder p { margin: 0; color: #829687; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .build-name { width: 155px; }
+        .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 16px; align-items: start; }
+        .left-column, .right-column { display: grid; gap: 16px; min-width: 0; }
+        .panel { min-width: 0; padding: 19px; border: 1px solid #1e3825; border-radius: 11px; background: #0d140f; box-shadow: 0 8px 25px #00000014; }
+        .panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+        h3 { margin: 5px 0 0; font-size:calc(15px + var(--user-font-size-delta, 0px)); }
+        .tag, .live-tag { padding: 5px 8px; border-radius: 5px; color: #53ed7c; background: #14281a; border: 1px solid #285234; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .8px; }
+        .live-tag { color: #a5d9af; }
+        .agent-layout { display: grid; grid-template-columns: 125px 1fr; gap: 17px; }
+        .portrait-placeholder { min-height: 164px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; border: 1px dashed #31563a; border-radius: 8px; color: #73947a; background: radial-gradient(ellipse at center, #1a3522 0%, #0d170f 75%); font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: 1px; overflow: hidden; }
+        .portrait-placeholder img { width: 100%; height: 164px; object-fit: contain; }
+        .portrait-symbol { color: #45ef77; font-size:calc(36px + var(--user-font-size-delta, 0px)); text-shadow: 0 0 20px #39ed7066; }
+        .portrait-placeholder small { color: #b9d9c0; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .agent-controls { display: grid; align-content: start; gap: 8px; }
+        .agent-controls select[size], .form-grid > div > select[size], .team-slot select[size], .team-builder-card select[size] { margin-top: 7px; }
+        .team-slot input[aria-label^="Search agents"] { margin-bottom: 5px; }
+        .team-builder-card > input[aria-label^="Search agents"] { margin-bottom: 5px; }
+        .form-grid > div > input[aria-label^="Search W-Engines"] { margin: 7px 0; }
+        input[aria-label="Search Drive Disc sets in dropdowns"] { margin: 10px 0 12px; }
+        .quick-group-tabs { display: flex; gap: 5px; }
+        .quick-group-tabs button { flex: 1; padding: 7px 9px; border: 1px solid #29432f; border-radius: 5px; color: #9ab6a0; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .6px; }
+        .quick-group-tabs button:hover { border-color: #39ed70; color: #4af17a; }
+        .quick-group-tabs button.selected { color: #061009; background: #39ed70; border-color: #39ed70; }
+        .team-group-tabs { margin: 6px 0 8px; }
+        .team-group-tabs button { padding: 6px 3px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        label { display: block; margin-bottom: 6px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .8px; }
+        input, select { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #29432f; border-radius: 6px; outline: none; background: #101a13; color: #dce9df; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        input:focus, select:focus { border-color: #39ed70; box-shadow: 0 0 0 2px #39ed7015; }
+        input.computed-stat { color: #4af17a; background: #14231a; border-color: #285a35; cursor: default; }
+        select option { background: #101a13; }
+        .agent-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 0 3px; }
+        .agent-meta strong { display: block; font-size:calc(11px + var(--user-font-size-delta, 0px)); color: #d7e7da; }
+        .calculator-database-link { justify-self: start; margin-top: 7px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+        .equipment-actions { display: flex; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .utility-page { margin-top: 25px; }
+        .buff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .buff-input { display: grid; gap: 6px; }
+        .final-stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+        .final-stat-card { display: grid; gap: 7px; min-height: 85px; padding: 13px; border: 1px solid #244a2e; border-radius: 7px; background: #101811; }
+        .final-stat-card span { color: #8eaa94; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .final-stat-card strong { color: #4af17a; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .final-stat-card small { color: #718a76; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .saved-character-build-controls { display: grid; gap: 8px; padding: 12px; margin: 12px 0; border: 1px solid #285a35; border-radius: 7px; background: #101811; }
+        .showcase-import-form { display: grid; width: min(100%, 620px); gap: 7px; padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #0d140f; }
+        .showcase-import-form label { margin: 0; }
+        .showcase-import-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+        .showcase-import-form small, .showcase-import-status { margin: 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.5; }
+        .showcase-import-status { color: #4be978; }
+        .showcase-import-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: rgb(0 0 0 / 78%); }
+        .showcase-import-modal { display: grid; width: min(100%, 520px); gap: 12px; padding: 20px; border: 1px solid #39734a; border-radius: 9px; background: #101811; box-shadow: 0 18px 60px rgb(0 0 0 / 55%); }
+        .showcase-import-modal h2 { margin: 0; color: #e5f0e8; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .showcase-duplicate-heading { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+        .showcase-duplicate-heading img { width: 76px; height: 76px; flex: 0 0 76px; object-fit: contain; border: 1px solid #31583b; border-radius: 6px; background: #0d140f; }
+        .showcase-duplicate-heading h2 { color: #ff5b64; font-weight: 900; }
+        .showcase-import-modal p { margin: 0; color: #a7b9ab; font-size:calc(13px + var(--user-font-size-delta, 0px)); line-height: 1.55; }
+        .showcase-import-modal label { display: grid; gap: 6px; margin: 0; }
+        .showcase-import-modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 3px; }
+        .build-import-page { display: grid; gap: 15px; }
+        .showcase-build-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+        .showcase-build-card { display: grid; align-content: start; gap: 9px; min-width: 0; padding: 12px; border: 1px solid #294b32; border-radius: 7px; background: #101811; }
+        .imported-build-manage { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+        .imported-builds-heading { margin-bottom: 0; }
+        .imported-builds-title { display: flex; align-items: baseline; gap: 8px; }
+        .imported-builds-title h3 { margin: 0; color: #edf1ed; font-size:calc(19px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .imported-builds-title-separator { color: #91a997; }
+        .imported-account-filter { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .imported-account-filter label { margin: 0; }
+        .imported-account-filter select { width: min(100%, 320px); font-weight: 700; }
+        .imported-build-search-label { margin-left: 10px !important; }
+        .imported-account-filter input[type="search"] { width: min(100%, 360px); }
+        .imported-account-divider { height: 1px; margin: 8px 0; background: #29432f; }
+        @media (max-width: 700px) { .imported-account-filter { align-items: stretch; flex-wrap: wrap; } .imported-build-search-label { margin-left: 0 !important; } .imported-account-filter input[type="search"] { flex: 1 1 100%; } }
+        .imported-build-select { display: flex; align-items: center; gap: 6px; margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .imported-build-select input { width: 14px; min-height: 14px; margin: 0; accent-color: #35e875; }
+        .showcase-build-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .showcase-build-heading { display: flex; align-items: center; gap: 9px; min-width: 0; }
+        .showcase-build-heading img { width: 42px; height: 42px; object-fit: contain; border: 1px solid #31583b; border-radius: 5px; background: #0d140f; }
+        .showcase-build-heading div { display: grid; min-width: 0; gap: 3px; }
+        .showcase-build-heading strong { color: #dce9df; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .showcase-build-heading small, .showcase-build-card p { margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); line-height: 1.5; overflow-wrap: anywhere; }
+        .showcase-build-card p b { color: #c6d8ca; }
+        .showcase-build-card button { justify-self: start; margin-top: 3px; }
+        .showcase-build-card-actions button { margin-top: 0; }
+        .showcase-team-slot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+        .showcase-team-slot-row label { margin: 0; }
+        .saved-character-build-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .saved-character-build-actions select { min-width: 200px; }
+        .saved-character-build-actions input { min-width: 155px; }
+        .team-slot-build { display: grid; gap: 5px; margin-top: 9px; }
+        .team-build-picker { display: grid; gap: 6px; margin-top: 10px; }
+        .team-loadout-summary { display: grid; gap: 4px; margin-top: 8px; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #91a996; font-size:calc(9px + var(--user-font-size-delta, 0px)); overflow-wrap: anywhere; }
+        .team-loadout-summary strong { color: #4be978; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .6px; }
+        .saved-build-details { display: grid; gap: 5px; color: #91a996; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .team-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .team-slot { min-width: 0; padding: 9px; border: 1px solid #213b28; border-radius: 7px; background: #101811; }
+        .team-slot-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+        .team-slot-use-agent { min-height: 30px; padding: 5px 7px; border: 1px solid #285234; border-radius: 6px; color: #c5d9ca; background: #101811; font-size: 8px; font-weight: 900; letter-spacing: .25px; white-space: nowrap; }
+        .team-slot-use-agent:hover { color: #061009; background: var(--user-accent, #39ed70); border-color: var(--user-accent, #39ed70); }
+        .slot-number { color: #4be978; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 900; }
+        .slot-portrait { display: grid; place-items: center; min-width: 0; min-height: 78px; margin: 8px 0; overflow: hidden; border: 1px dashed #31583b; border-radius: 5px; color: #45ef77; background: radial-gradient(circle, #1b3824, #101811); font-size:calc(25px + var(--user-font-size-delta, 0px)); }
+        .slot-portrait img { display: block; width: 100%; height: auto; max-width: 100%; object-fit: contain; }
+        .rotation-page { display: grid; gap: 15px; }
+        .rotation-setup-grid { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 1.6fr); align-items: stretch; gap: 14px; }
+        .rotation-setup-agent { display: grid; min-width: 0; align-content: start; }
+        .rotation-setup-right { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+        .rotation-setup-right::before { position: absolute; z-index: 0; top: 0; bottom: 0; left: -7px; width: 1px; background: #29432f; content: ""; pointer-events: none; }
+        .rotation-setup-grid.has-rotation-order { grid-template-columns: minmax(260px, .75fr) minmax(0, 1.6fr); }
+        .rotation-setup-grid:not(.has-custom-moves):not(.has-rotation-order) { grid-template-columns: minmax(0, 1fr); }
+        .rotation-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+        .rotation-maim-actions { align-content: end; }
+        .custom-rotation-move-input { display: grid; gap: 4px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .custom-rotation-move-input input, .custom-rotation-move-input select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-rotation-move-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 8px; margin-top: 10px; }
+        .rotation-agent-picture-row { display: flex; align-items: flex-start; margin: 10px 0 12px; }
+        .rotation-portrait-actions { display: grid; align-content: center; gap: 6px; margin-left: 10px; }
+        .rotation-portrait-actions label { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); cursor: pointer; }
+        .rotation-portrait-actions input[type="file"] { display: none; }
+        .rotation-portrait-actions button { min-height: 32px; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .custom-move-manager { display: grid; min-width: 0; align-self: start; align-content: start; gap: 14px; margin: 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #101811; }
+        .custom-move-manager-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .custom-move-manager-heading h3 { margin-top: 4px; }
+        .custom-move-manager-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+        .custom-move-library-content { display: grid; gap: 14px; }
+        .custom-move-library-content[hidden] { display: none; }
+        .custom-move-manager .custom-rotation-move-form { margin-top: 0; }
+        .custom-move-manager .custom-rotation-move-presets { display: grid; grid-template-columns: 1fr; gap: 9px; width: 100%; }
+        .custom-move-manager .custom-rotation-preset-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto; align-items: end; gap: 8px; width: 100%; }
+        .custom-move-empty { margin: 0; }
+        .team-rotation-panel { align-self: start; }
+        .rotation-custom-agent-picture { display: grid; place-items: center; align-self: center; flex: 0 0 125px; width: 125px; height: 164px; margin-right: auto; overflow: hidden; border: 1px solid #31583b; border-radius: 6px; color: #45ef77; background: radial-gradient(circle, #1b3824, #101811); font-size:calc(28px + var(--user-font-size-delta, 0px)); font-weight: 900; }
+        .rotation-custom-agent-picture img { display: block; object-fit: contain; }
+        .custom-rotation-move-presets { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+        .custom-rotation-move-presets > strong { align-self: center; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
+        .custom-rotation-move-presets label { display: grid; gap: 4px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .custom-rotation-move-presets input, .custom-rotation-move-presets select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-rotation-preset-row { display: flex; align-items: end; flex-wrap: wrap; gap: 7px; }
+        .sunbringer-embermark-controls { justify-content: flex-start; align-items: end; margin: auto 0 10px; padding: 10px; border: 1px solid #31583b; border-radius: 6px; background: #15231a; }
+        .sunbringer-embermark-controls label { display: grid; min-width: 210px; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .sunbringer-embermark-controls small { color: #a7b9aa; }
+        .rotation-agent-picker { display: grid; gap: 6px; max-width: 320px; margin: 12px 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-agent-picker select { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .rotation-save-controls { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto minmax(180px, 1.2fr) auto; align-items: end; gap: 9px; margin: 12px 0; }
+        .rotation-save-controls label { display: grid; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-save-controls input, .rotation-save-controls select { width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        @media (max-width: 850px) { .rotation-setup-grid.has-custom-moves, .rotation-setup-grid.has-rotation-order { grid-template-columns: minmax(0, 1fr); } .rotation-setup-right::before { display: none; } .rotation-setup-grid .team-rotation-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .custom-rotation-move-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .custom-move-manager .custom-rotation-preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .rotation-step-list { display: grid; gap: 10px; margin-top: 16px; }
+        .team-rotation-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .team-rotation-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #31583b; border-radius: 7px; background: #15231a; }
+        .team-rotation-item > div { display: grid; gap: 4px; }
+        .team-rotation-agent-portrait { display: grid; flex: 0 0 42px; place-items: center; width: 42px; height: 50px; overflow: hidden; border: 1px solid #31583b; border-radius: 5px; background: #101811; }
+        .team-rotation-agent-portrait img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        .team-rotation-agent-portrait span { align-self: center; justify-self: center; color: #45ef77; font-weight: 900; }
+        .team-rotation-agent-details { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+        .team-rotation-item small { color: #a7b9aa; }
+        .rotation-order-index { display: grid !important; place-items: center; width: 28px; height: 28px; border: 1px solid #39e56e; border-radius: 50%; color: #39e56e; font-weight: 800; }
+        .rotation-order-controls { display: flex; align-items: center; gap: 6px; }
+        .rotation-order-controls .outline-button { min-width: 32px; padding: 6px 9px; }
+        .rotation-step { display: grid; gap: 10px; padding: 13px; border: 1px solid #285a35; border-radius: 7px; background: #101811; }
+        .rotation-step-actions { display: flex; align-items: center; gap: 6px; } .rotation-step-actions .outline-button { min-width: 32px; padding: 5px 9px; }
+        .rotation-step-heading { display: flex; justify-content: space-between; align-items: center; color: #45ef77; }
+        .rotation-step label { display: grid; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-step label.rotation-stun-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; } .rotation-step label.rotation-stun-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
+        .rotation-step label.rotation-fanged-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .rotation-step label.rotation-fanged-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
+        .rotation-step label.rotation-veil-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .rotation-step label.rotation-veil-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
+        .rotation-step select, .rotation-step input { width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .rotation-total.cissia-venom-panel { grid-template-columns: minmax(220px, .85fr) minmax(360px, 1.15fr); align-items: stretch; gap: 0; margin-top: 8px; padding: 10px 14px; } .kit-resource-summary { display: grid; align-content: center; gap: 5px; padding-right: 18px; } .kit-resource-settings { display: flex; align-items: center; gap: 14px; padding-left: 18px; border-left: 1px solid #31503a; } .kit-resource-settings label { display: grid; flex: 1; min-width: 0; gap: 5px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; } .kit-resource-summary span { color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; } .kit-resource-summary strong { color: #45ef77; font-size:calc(18px + var(--user-font-size-delta, 0px)); } .kit-resource-divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid #31503a; } .cissia-venom-panel .number-stepper { width: 100%; } .cissia-venom-panel button { white-space: nowrap; } .rotation-cissia-count { display: grid; align-content: end; gap: 7px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 700; } .rotation-cissia-count strong { color: #45ef77; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .rotation-input-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+        .rotation-step-total { display: flex; justify-content: space-between; align-items: center; color: #879a8b; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .rotation-step-total strong, .rotation-total strong { color: #45ef77; font-size:calc(18px + var(--user-font-size-delta, 0px)); }
+        .rotation-total { display: grid; gap: 5px; margin-top: 14px; padding: 15px; border: 1px solid #39ed70; border-radius: 7px; background: #112017; }
+        .rotation-total span { color: #90a695; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .rotation-total small { color: #829687; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-page a { color: #45ef77; }
+        .rotation-build-picker { display: grid; gap: 5px; max-width: 420px; margin: 12px 0; color: #a9b8ad; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .rotation-build-picker select { padding: 9px 8px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-build-picker small { color: #7f9083; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 400; letter-spacing: 0; }
+        @media (max-width: 700px) { .rotation-save-controls { grid-template-columns: 1fr 1fr; } }
+        .comparison-page { display: grid; gap: 15px; }
+        .comparison-hero { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 20px 22px; border: 1px solid #4c5850; background: linear-gradient(115deg, #292a29, #171b19 65%, #202322); box-shadow: inset 0 0 0 2px #101311; }
+        .comparison-hero h2 { margin: 4px 0; color: #f0f2ef; font-size: clamp(24px, 4vw, 38px); font-weight: 950; letter-spacing: 1.5px; }
+        .comparison-hero p { margin: 0; color: #a8b2ac; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadouts { padding: 13px 15px; border: 1px solid #444b46; background: #1b211e; }
+        .comparison-capture-section { margin-top: 12px; padding: 13px 15px; border: 1px solid #444b46; background: #202622; }
+        .comparison-capture-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .comparison-capture-slot { display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: 1px solid #354139; background: #121815; }
+        .comparison-capture-letter { display: grid; place-items: center; width: 26px; height: 30px; border: 1px solid #59625c; color: #d6ddd8; background: #111714; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .comparison-capture-fields { display: grid; grid-template-columns: minmax(100px, .8fr) minmax(130px, 1.2fr); align-items: start; gap: 7px; min-width: 0; }
+        .comparison-capture-fields label { display: grid; gap: 4px; color: #85928a; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-capture-fields input, .comparison-capture-fields textarea { width: 100%; min-width: 0; padding: 6px 7px; border: 1px solid #354139; border-radius: 4px; color: #e2e7e3; background: #0b100c; font-size:calc(10px + var(--user-font-size-delta, 0px)); resize: vertical; }
+        .comparison-capture-actions { display: grid; justify-items: end; gap: 5px; }
+        .comparison-capture-actions > small { color: #85928a; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-capture-actions > div { display: flex; align-items: center; }
+        .comparison-loadouts-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 11px; }
+        .comparison-loadouts-heading h3 { margin: 4px 0 0; color: #edf1ed; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadouts-heading > span { color: #89958e; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .comparison-loadout { display: grid; gap: 10px; min-width: 0; padding: 11px; border: 1px solid #354139; background: #121815; }
+        .comparison-loadout-title { display: flex; align-items: center; gap: 9px; padding-bottom: 8px; border-bottom: 1px solid #29332c; }
+        .comparison-use-team { margin-left: auto; padding: 6px 10px; white-space: nowrap; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout-title > b { display: grid; place-items: center; width: 25px; height: 29px; border: 1px solid #59625c; color: #d6ddd8; background: #111714; font-size:calc(14px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout-title > span, .comparison-loadout > div:not(.comparison-loadout-title) { display: grid; gap: 4px; min-width: 0; }
+        .comparison-loadout-title strong { color: #e2e7e3; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout-title small, .comparison-loadout > div > small { color: #85928a; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout > div > strong { color: #bdc8c0; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 600; overflow-wrap: anywhere; }
+        .comparison-loadout-body { display: flex !important; align-items: center; gap: 12px !important; }
+        .comparison-team-icons { display: flex !important; flex: 0 0 auto; align-items: center; gap: 4px !important; }
+        .comparison-team-icon { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border: 1px solid #56645a; background: #202923; }
+        .comparison-team-icon img { width: 100%; height: 100%; object-fit: contain; }
+        .comparison-team-icon i { color: #d1ddd4; font-size:calc(12px + var(--user-font-size-delta, 0px)); font-style: normal; }
+        .comparison-loadout-notes { display: grid !important; gap: 8px !important; min-width: 0; }
+        .comparison-loadout-notes > div { display: grid; gap: 3px; min-width: 0; }
+        .comparison-loadout-notes small { color: #85928a; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-loadout-notes strong { color: #bdc8c0; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 600; overflow-wrap: anywhere; }
+        .comparison-report-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 15px; border: 1px solid #444b46; background: #292a29; }
+        .comparison-report-heading h3 { margin: 4px 0; color: #f1f2ef; font-size:calc(16px + var(--user-font-size-delta, 0px)); letter-spacing: .3px; }
+        .comparison-report-heading p { margin: 0; color: #a6ada8; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-baseline-picker { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #adb8b0; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .comparison-baseline-picker select { min-width: 140px; padding: 6px 8px; border: 1px solid #4e5a52; border-radius: 4px; background: #111714; color: #e0e7e2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+        .comparison-export { padding: 8px 10px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-export:disabled { opacity: .45; cursor: not-allowed; }
+        .comparison-report-heading > span { color: #b1bab4; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .comparison-report-table { min-width: 1180px; background: #151c19; }
+        .comparison-report-table thead th { color: #e0e5e1; background: #111714; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-report-table tbody td { height: 66px; color: #abb6af; }
+        .comparison-report-table tbody tr:nth-child(2) { background: #1d2622; }
+        .comparison-report-table .comparison-baseline-row { background: #222724; }
+        .comparison-name-cell { display: flex; align-items: center; gap: 9px; min-width: 180px; text-align: left; }
+        .comparison-name-cell > b { display: grid; place-items: center; width: 28px; height: 34px; border: 1px solid #59625c; background: #111714; color: #d6ddd8; font-size:calc(15px + var(--user-font-size-delta, 0px)); }
+        .comparison-name-cell > span, .comparison-team-cell { display: grid; gap: 5px; white-space: normal; }
+        .comparison-name-cell strong, .comparison-team-cell strong { color: #e2e7e3; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-name-cell small, .comparison-team-cell small, .comparison-number small { display: block; margin-top: 4px; color: #85928a; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-name-cell em { padding: 3px 5px; background: #39433d; color: #c6cec8; font-size:calc(7px + var(--user-font-size-delta, 0px)); font-style: normal; font-weight: 800; }
+        .comparison-team-cell { min-width: 150px; text-align: left; }
+        .comparison-number { color: #c0cac3 !important; font-variant-numeric: tabular-nums; }
+        .comparison-percent { color: #e1e7e3 !important; font-weight: 800; }
+        .comparison-capture { min-width: 74px; padding: 7px 8px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .comparison-add { flex: 0 0 auto; padding: 9px 12px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-remove { margin-left: 5px; padding: 4px 8px; border: 1px solid #59645d; border-radius: 4px; background: #171d19; color: #aeb8b1; cursor: pointer; }
+        .comparison-remove:hover { border-color: #db827b; color: #ffaaa2; }
+        .comparison-empty { color: #727e76; font-size:calc(9px + var(--user-font-size-delta, 0px)); white-space: normal; }
+        .comparison-report-foot { margin-top: 10px; color: #87938b; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+        .comparison-card { min-width: 0; padding: 14px; border: 1px solid #285a35; border-radius: 7px; background: #101811; }
+        .comparison-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .comparison-card-heading h3 { margin: 6px 0 0; color: #e8eee9; font-size:calc(15px + var(--user-font-size-delta, 0px)); }
+        .comparison-details { display: grid; gap: 8px; margin-top: 15px; color: #b9d9c0; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-damage-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 900px); margin: 12px auto 0; }
+        .comparison-stat-wrap { width: min(100%, 900px); margin-inline: auto; }
+        .comparison-damage-values > div { display: grid; gap: 7px; padding: 12px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
+        .comparison-damage-values span { color: #91a996; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-damage-values strong { color: #e8eee9; font-size:calc(19px + var(--user-font-size-delta, 0px)); }
+        .comparison-damage-values small { color: #91a996; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-table-wrap { overflow-x: auto; margin-top: 12px; }
+        .comparison-table { width: 100%; border-collapse: collapse; font-size:calc(10px + var(--user-font-size-delta, 0px)); text-align: right; }
+        .comparison-table th, .comparison-table td { padding: 9px 10px; border-bottom: 1px solid #213928; white-space: nowrap; }
+        .comparison-table thead th { color: #4af17a; background: #101811; }
+        .comparison-table th:first-child { text-align: left; }
+        .comparison-positive { color: #4af17a; }
+        .comparison-negative { color: #ff8c83; }
+        .ether-veil-toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid #365a43; border-radius: 5px; background: #101811; cursor: pointer; }
+        .ether-veil-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 12px; }
+        .ether-veil-controls .ether-veil-toggle { flex: 1 1 260px; margin-top: 0; }
+        .ether-veil-provider { display: flex; flex-direction: column; gap: 5px; min-width: 180px; padding: 10px 12px; border: 1px solid #365a43; border-radius: 5px; color: #8f9c93; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .ether-veil-provider select { width: 100%; padding: 6px 8px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; }
+        .ether-veil-toggle input { width: 16px; height: 16px; accent-color: #45ef77; }
+        .ether-veil-toggle span { display: grid; gap: 3px; }
+        .ether-veil-toggle strong { color: #dce7df; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
+        .ether-veil-toggle small, .disc-set-calculation-note { color: #8f9c93; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        @media (max-width: 700px) { .comparison-hero { align-items: flex-start; flex-direction: column; padding: 15px; } .comparison-loadout-grid, .comparison-capture-grid { grid-template-columns: 1fr; } .comparison-loadouts-heading { align-items: flex-start; flex-direction: column; } .comparison-report-heading { align-items: flex-start; flex-direction: column; } .comparison-capture-slot { grid-template-columns: 26px minmax(0, 1fr); } .comparison-capture-fields { grid-template-columns: 1fr; } .comparison-capture-actions { grid-column: 2; justify-items: start; } .comparison-loadout-body { align-items: flex-start; } .comparison-team-icon { width: 34px; height: 34px; } .comparison-damage-values { grid-template-columns: 1fr; } }
+        .comparison-damage-note h3 { margin: 7px 0; font-size:calc(14px + var(--user-font-size-delta, 0px)); }
+        .team-builder-page { display: grid; gap: 15px; }
+        .batch-delete-page, .favorites-page { display: grid; gap: 15px; }
+        .batch-delete-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+        .batch-delete-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; padding: 13px; border: 1px solid var(--user-border, #285a35); border-radius: 7px; background: var(--user-control, #101811); }
+        .batch-delete-item > div { display: grid; gap: 4px; min-width: 0; }
+        .batch-delete-item h3 { margin: 0; color: #e6eee7; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .batch-delete-item p, .batch-delete-item span { margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .batch-delete-item .danger-button { flex: 0 0 auto; }
+        .favorites-panel { display: grid; gap: 16px; }
+        .favorites-section { display: grid; gap: 8px; }
+        .favorites-section .panel-heading { margin-bottom: 0; }
+        .favorite-entry { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 38px; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--user-border, #285a35); border-radius: 6px; background: var(--user-control, #101811); }
+        .favorite-entry > img, .favorite-entry-icon { display: grid; place-items: center; width: 42px; height: 42px; object-fit: contain; border-radius: 5px; background: #14281a; color: #44ef78; font-size: 22px; }
+        .favorite-entry > strong { min-width: 0; color: #dce9df; overflow-wrap: anywhere; }
+        .favorite-toggle { display: inline-grid; place-items: center; width: 38px; height: 36px; padding: 0; border: 1px solid #31583b; border-radius: 5px; background: #101811; color: #000000; -webkit-text-stroke: .8px #c9d8cc; font-size: 23px; line-height: 1; cursor: pointer; }
+        .favorite-toggle:hover, .favorite-toggle.is-favorite, .favorite-star.is-favorite { color: #ffd52e; -webkit-text-stroke: 0; border-color: #b18b32; }
+        .database-agent > .favorite-star.is-favorite { color: #ffd52e; -webkit-text-stroke: 0; border-color: #b18b32; background: #29230f; }
+        .favorite-toggle:disabled { opacity: .45; cursor: not-allowed; }
+        .database-agent > .favorite-star { position: absolute; z-index: 3; top: 8px; left: 8px; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 1px solid #31583b; border-radius: 6px; background: #101811; color: #000000; -webkit-text-stroke: 1px #c9d8cc; font-size: 29px; line-height: 1; cursor: pointer; }
+        .database-agent > .favorite-star:hover { border-color: #b18b32; }
+        .rotation-saved-picker { display: flex; align-items: end; gap: 6px; min-width: 0; }
+        .rotation-saved-picker label { flex: 1; min-width: 0; }
+        @media (max-width: 620px) { .batch-delete-item { align-items: flex-start; flex-direction: column; } .favorite-entry { grid-template-columns: 38px minmax(0, 1fr) 36px; } .favorite-entry > img, .favorite-entry-icon { width: 38px; height: 38px; } .favorite-entry > .outline-button { grid-column: 2 / 4; justify-self: start; } }
+        .team-presets-panel { min-width: 0; }
+        .team-presets-controls { display: grid; grid-template-columns: minmax(180px, 1fr) 1px minmax(280px, 1.5fr); align-items: stretch; gap: 14px; }
+        .team-presets-save-group, .team-presets-load-group { display: flex; align-items: end; gap: 8px; min-width: 0; }
+        .team-presets-save-group label, .team-presets-load-group label { flex: 1; }
+        .team-presets-divider { align-self: stretch; width: 1px; background: var(--user-border, #285a35); }
+        .team-presets-controls label { display: grid; gap: 5px; min-width: 0; color: #83aa8d; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
+        .team-presets-controls input, .team-presets-controls select { width: 100%; min-width: 0; padding: 9px 8px; }
+        .team-presets-panel > .muted-note { margin-top: 8px; }
+        .team-builder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .team-builder-card { min-width: 0; }
+        .team-builder-card > label { display: block; margin-top: 10px; }
+        .team-builder-card select { padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .team-builder-card > input { width: 100%; margin-top: 8px; padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .team-builder-portrait { display: grid; place-items: center; width: 100%; min-width: 0; min-height: 130px; margin: 12px 0; overflow: hidden; border: 1px solid #31583b; border-radius: 6px; background: radial-gradient(circle, #1b3824, #101811); color: #45ef77; font-size:calc(30px + var(--user-font-size-delta, 0px)); }
+        .team-builder-portrait img { display: block; width: 100%; height: auto; max-width: 100%; object-fit: contain; }
+        .team-builder-card .team-group-tabs { margin-bottom: 10px; }
+        .team-builder-details { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .team-builder-details span { padding: 5px 7px; border: 1px solid #285a35; border-radius: 4px; color: #b9d9c0; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .team-clear-button { width: 100%; margin-top: 10px; }
+        .team-summary-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .team-summary-member { display: grid; gap: 5px; padding: 10px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
+        .team-summary-member strong { color: #4af17a; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .team-summary-member span { color: #91a996; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .team-summary-member.empty { opacity: .65; }
+        .ability-check-panel { margin-top: 14px; }
+        .ability-check-list { display: grid; gap: 8px; margin-top: 12px; }
+        .ability-check-row { display: grid; grid-template-columns: minmax(125px, .8fr) minmax(0, 2fr) auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
+        .ability-check-agent { display: flex; align-items: center; gap: 8px; color: #e5f1e7; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .ability-check-agent img { width: 34px; height: 34px; object-fit: contain; border-radius: 4px; background: #14281a; }
+        .ability-check-agent > span { display: grid; place-items: center; width: 34px; height: 34px; color: #4af17a; background: #14281a; }
+        .ability-check-requirement { display: grid; gap: 4px; color: #b9d9c0; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .ability-check-requirement a { color: #4af17a; font-size:calc(8px + var(--user-font-size-delta, 0px)); text-decoration: none; }
+        .ability-status { padding: 5px 8px; border-radius: 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .5px; }
+        .ability-status.met { color: #4af17a; background: #14281a; }
+        .ability-status.unmet { color: #f2c878; background: #302819; }
+        .ability-status.unknown { color: #aab7ad; background: #242a25; }
+        .team-buffs-panel { margin-top: 14px; }
+        .team-buff-list { display: grid; gap: 9px; margin-top: 12px; }
+        .team-buff-agent { display: grid; gap: 7px; }
+        .team-buff-agent h4 { margin: 5px 0 0; color: #dce9df; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .team-buff-ability-status { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 10px; padding: 9px 10px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
+        .team-buff-ability-status > strong { color: #91a997; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .6px; }
+        .team-buff-ability-status > small { grid-column: 1 / -1; color: #8f9c93; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .team-buff-row { display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(65px, .4fr) minmax(115px, 1fr) minmax(90px, .7fr); align-items: end; gap: 12px; padding: 10px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
+        .team-buff-row > label { display: grid; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .team-buff-row select, .team-buff-row input[type=number] { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .team-buff-toggle { display: flex !important; align-items: center; gap: 8px !important; min-height: 35px; color: #e5f1e7 !important; }
+        .team-buff-toggle input { accent-color: #45ef77; }
+        .team-buff-toggle span { margin-left: auto; color: #91a996; }
+        .team-buff-source { color: #4af17a; font-size:calc(8px + var(--user-font-size-delta, 0px)); text-decoration: none; align-self: center; }
+        @media (max-width: 650px) { .ability-check-row { grid-template-columns: 1fr; } }
+        @media (max-width: 760px) { .team-buff-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 650px) { .team-buff-row { grid-template-columns: 1fr; } }
+        @media (max-width: 760px) { .team-builder-grid, .team-summary-list { grid-template-columns: 1fr; } .team-presets-controls { grid-template-columns: 1fr; } .team-presets-divider { height: 1px; width: 100%; } .team-presets-save-group, .team-presets-load-group { flex-wrap: wrap; } }
+        .team-slot select { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .muted-note { margin: 12px 0 0; color: #718876; font-size:calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.6; }
+        .damage-panel { border-color: #285a35; }
+        .total-damage { padding: 16px; text-align: center; border: 1px solid #285a35; border-radius: 8px; background: radial-gradient(ellipse at center, #183321, #101811); }
+        .total-damage span { display: block; color: #83a88b; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1.4px; }
+        .total-damage strong { display: block; padding: 8px 0 3px; color: #45f17a; font-size:calc(34px + var(--user-font-size-delta, 0px)); letter-spacing: 1px; }
+        .total-damage small { color: #7e9984; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .damage-list { display: grid; gap: 0; margin-top: 11px; }
+        .damage-row { display: flex; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid #1c3021; color: #9fb1a2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .damage-row strong { color: #d9e9dc; }
+        .page-placeholder { margin-top: 25px; min-height: 280px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px; }
+
+        .engine-source-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+        .engine-filter-row { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(2, minmax(140px, .8fr)) minmax(115px, .55fr); gap: 10px; margin-top: 22px; }
+        .engine-reset { min-height: 36px; }
+        .engine-card { min-height: 230px; }
+        .engine-card.engine-selected { border-color: #39ed70; box-shadow: 0 0 0 1px #39ed7050, 0 0 18px #39ed701a; }
+        .engine-card strong { text-align: center; }
+        .engine-card .engine-card-passive { display: -webkit-box; overflow: hidden; color: #aab7ad; font-size:calc(9px + var(--user-font-size-delta, 0px)); line-height: 1.4; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+        .engine-portrait { display: grid; place-items: center; width: 94px; height: 94px; overflow: hidden; border: 1px solid #31583b; border-radius: 8px; background: radial-gradient(circle, #23452e, #101811); }
+        .engine-portrait img { width: 100%; height: 100%; object-fit: contain; }
+        .engine-rank { padding: 4px 8px; border: 1px solid #31583b; border-radius: 5px; color: #39ed70; background: #14281a; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 900; }
+        .rank-A { color: #76b7ff; border-color: #325074; background: #152234; }
+        .rank-B { color: #b6c2ba; border-color: #46534a; background: #1a211c; }
+        .selected-engine-summary { display: grid; gap: 6px; margin-top: 13px; padding: 12px; border: 1px solid #285a35; border-radius: 7px; background: #101811; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .selected-engine-summary strong { color: #4af17a; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .selected-engine-summary span { color: #91a996; }
+        .selected-engine-summary a { color: #4af17a; text-decoration: none; }
+        .engine-passive-description { margin: 3px 0; color: #c1cbc4; font-size:calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.5; }
+        .engine-passive-description b { display: block; margin-bottom: 3px; color: #7bd98e; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .engine-condition-button { grid-column: 1 / -1; padding: 9px 11px; border: 1px solid #53675a; border-radius: 5px; background: #172019; color: #c0ccc3; font: inherit; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .4px; cursor: pointer; }
+        .engine-condition-button.condition-active { border-color: #39ed70; background: #18301f; color: #7df09a; }
+        .engine-condition-button:disabled { cursor: not-allowed; opacity: .5; }
+        .engine-effect-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid #29432f; }
+        .engine-effect-controls > label:not(.engine-effect-toggle) { display: grid; gap: 5px; color: #91a997; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
+        .engine-effect-controls select { padding: 7px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .engine-effect-toggle { display: flex; align-items: center; gap: 7px; grid-column: 1 / -1; padding: 8px; border: 1px solid #29432f; background: #121b14; }
+        .engine-effect-toggle input { accent-color: #4af17a; }
+        .engine-effect-toggle span { display: grid; gap: 3px; }
+        .engine-effect-toggle strong { color: #dce9df; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .engine-effect-toggle small, .engine-effect-controls > small { color: #85928a; font-size:calc(8px + var(--user-font-size-delta, 0px)); line-height: 1.4; }
+        .engine-effect-controls > small { grid-column: 1 / -1; }
+        .engine-stat-contribution { display: grid; gap: 6px; margin-top: 13px; padding: 12px; border: 1px solid #285a35; border-radius: 7px; background: #101811; color: #91a996; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .engine-stat-contribution strong { color: #4af17a; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .8px; }
+        .engine-stat-contribution b { color: #e5f1e7; }
+        .disc-slot-section { margin-top: 17px; padding-top: 15px; border-top: 1px solid #1d3021; }
+        .disc-set-composition { display: grid; gap: 7px; margin-bottom: 15px; padding: 12px; border: 1px solid #285a35; border-radius: 7px; background: #101811; }
+        .disc-set-composition > label { color: #4af17a; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .disc-set-choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .disc-set-choice-grid > div { display: grid; gap: 5px; }
+        .disc-set-choice-grid label { font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        @media (max-width: 650px) { .disc-set-choice-grid { grid-template-columns: 1fr; } }
+        .disc-effects-divider { height: 1px; margin: 18px 0 14px; border: 0; background: #285a35; }
+        .disc-slot-heading { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: #4af17a; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .disc-slot-heading span { color: #829687; }
+        .disc-slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+        .disc-slot { min-width: 0; }
+        .disc-slot label { font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .disc-slot select { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .disc-slot .disc-main-label { display: block; margin-top: 6px; color: #94a997; }
+        .disc-main-row { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 4px; margin-top: 3px; }
+        .disc-main-row select, .disc-main-row input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .disc-substat-list { display: grid; gap: 4px; margin-top: 6px; }
+        .disc-substat-row { display: grid; grid-template-columns: minmax(0, 1fr) 54px 24px 24px; gap: 4px; }
+        .disc-substat-row select, .disc-substat-row input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .disc-roll-count { color: #98b29d; font-size:calc(7px + var(--user-font-size-delta, 0px)); letter-spacing: .35px; }
+        .disc-roll-detail { grid-column: 1 / -1; color: #718a76; font-size:calc(7px + var(--user-font-size-delta, 0px)); }
+        .fixed-disc-main-stat { display: flex; align-items: center; padding: 6px 4px; color: #4af17a; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .disc-roll-button { min-width: 23px; padding: 0 4px; border: 1px solid #29432f; border-radius: 4px; color: #4af17a; background: #101a13; font-weight: 900; }
+        .disc-roll-button:disabled { opacity: .4; cursor: not-allowed; }
+        .number-stepper { display: flex; align-items: stretch; gap: 4px; width: 100%; min-width: 0; }
+        .number-stepper > input { flex: 1; width: 0; min-width: 0; }
+        .number-stepper-buttons { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; }
+        .number-stepper-buttons .disc-roll-button { min-width: 23px; padding: 0 4px; line-height: 1; }
+        .disc-substat-row :disabled { opacity: .45; cursor: not-allowed; }
+        .active-disc-bonuses { display: grid; gap: 7px; margin-top: 12px; }
+        .active-disc-set { display: grid; gap: 5px; padding: 10px; border: 1px solid #285a35; border-radius: 7px; background: #101811; color: #91a996; font-size:calc(9px + var(--user-font-size-delta, 0px)); line-height: 1.5; }
+        .active-disc-set strong { color: #4af17a; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .active-disc-set b { color: #ccebd2; }
+
+        .database-page { width: 100%; max-width: none; min-width: 0; margin-top: 25px; }
+        .database-page .database-grid { display: grid; width: 100%; min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); align-items: stretch; }
+        .database-heading > div { min-width: 0; }
+        .database-heading .muted-note { max-width: 68ch; white-space: normal; overflow-wrap: anywhere; }
+        .database-heading > a { flex: 0 0 auto; white-space: normal; text-align: center; }
+        .database-page .engine-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+        .engine-card { align-items: stretch; min-width: 0; text-align: left; }
+        .engine-card > strong, .engine-card > .engine-rank, .engine-card > .engine-portrait, .engine-card > .card-action { align-self: center; text-align: center; }
+        .engine-card small, .engine-card-passive { align-self: stretch; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+        .database-page .disc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+        .disc-card { align-items: flex-start; text-align: left; }
+        .disc-card strong { align-self: center; text-align: center; }
+        .disc-card small { align-self: stretch; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+        .disc-portrait { display: grid; place-items: center; align-self: center; width: 86px; height: 86px; overflow: hidden; border: 1px solid #31583b; border-radius: 8px; background: radial-gradient(circle, #23452e, #101811); }
+        .disc-portrait img { width: 100%; height: 100%; object-fit: contain; }
+        .disc-bonus { align-self: stretch; min-width: 0; color: #a6b9aa; font-size:calc(9px + var(--user-font-size-delta, 0px)); line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+        .disc-bonus b { display: block; margin-bottom: 3px; color: #4af17a; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .6px; }
+        .disc-card .card-action { align-self: center; }
+        .database-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+        .database-heading-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+        .custom-equipment-form { display: grid; gap: 12px; margin-top: 16px; padding: 15px; border: 1px solid #285a35; border-radius: 8px; background: #101a13; }
+        .custom-equipment-form h3 { margin: 0; color: #dce9df; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .custom-equipment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+        .custom-equipment-grid label { display: grid; align-content: start; gap: 5px; min-width: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .custom-equipment-grid textarea { min-width: 0; resize: vertical; }
+        .custom-equipment-grid input[type="file"] { width: 100%; padding: 7px; color: #a6b9aa; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .custom-item-image-preview { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
+        .custom-item-image-preview img { width: 54px; height: 54px; border: 1px solid #31583b; border-radius: 6px; background: #101811; object-fit: cover; }
+        .custom-buff-editor { display: grid; gap: 7px; }
+        .custom-buff-editor > strong { color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .6px; }
+        .custom-category-auto { display: grid; grid-template-columns: minmax(220px, .55fr) minmax(0, 1fr); align-items: end; gap: 14px; padding: 12px; border: 1px solid #285a35; border-radius: 7px; background: #0d160f; }
+        .custom-category-auto label { display: grid; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .custom-category-auto p { display: grid; gap: 5px; margin: 0; color: #dce9df; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .custom-category-auto p strong { color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .6px; }
+        .custom-buff-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(100px, 180px) auto; gap: 7px; }
+        .custom-equipment-actions { display: flex; justify-content: flex-end; }
+        .database-group-tabs { display: flex; gap: 8px; margin-top: 24px; padding-bottom: 15px; border-bottom: 1px solid #1d3021; }
+        .database-group-tabs button { min-width: 125px; padding: 11px 18px; border: 1px solid #29432f; border-radius: 6px; color: #9ab6a0; background: #101811; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: 1px; }
+        .database-group-tabs button.selected { color: #061009; background: #39ed70; border-color: #39ed70; box-shadow: 0 0 16px #39ed7022; }
+        .database-filter-heading { display: flex; justify-content: space-between; margin-top: 18px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .database-filter-heading span:last-child { color: #4b8057; }
+        .class-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+        .agent-rank-filter { display: grid; grid-template-columns: auto minmax(130px, 220px); align-items: center; gap: 10px; width: fit-content; margin: 0 0 16px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .agent-rank-filter select { width: 100%; padding: 8px 10px; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
+        .agent-database-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 10px; }
+        .agent-database-filters label { display: grid; min-width: 180px; gap: 6px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .agent-database-filters select { width: 100%; padding: 8px 10px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
+        .class-chip { padding: 8px 13px; border: 1px solid #27442e; border-radius: 20px; color: #9ab6a0; background: #111c14; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .class-chip:hover { border-color: #39ed70; color: #4af17a; }
+        .class-chip.chip-selected { color: #061009; background: #39ed70; border-color: #39ed70; }
+        .custom-agent-box { margin: 16px 0; padding: 16px; border: 1px solid #285a35; border-radius: 8px; background: #101a13; }
+        .custom-agent-box > div:first-child { max-width: 420px; }
+        .custom-agent-icon-picker { max-width: 420px; margin-top: 13px; }
+        .custom-agent-icon-picker:focus-visible { outline: 2px solid #39ed70; outline-offset: 3px; }
+        .custom-agent-icon-picker > label { display: block; margin-bottom: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .custom-agent-paste-hint { display: block; margin: 0 0 6px; color: #77947d; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .custom-agent-icon-picker input[type="file"] { width: 100%; padding: 8px; color: #a6b9aa; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .custom-agent-icon-preview { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+        .custom-agent-icon-preview img { width: 58px; height: 58px; border: 1px solid #31583b; border-radius: 7px; background: #101811; object-fit: contain; }
+        .custom-agent-class { margin-top: 13px; }
+        .custom-agent-class strong { color: #4af17a; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .custom-agent-class select { min-width: 220px; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-agent-void-hunter { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .custom-agent-void-hunter input { width: 16px; height: 16px; accent-color: #39ed70; }
+        .custom-additional-ability-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #0c140e; }
+        .custom-additional-ability-fields label { display: flex; flex-direction: column; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
+        .custom-additional-ability-fields input, .custom-additional-ability-fields select { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-ability-triggers { display: flex; flex-direction: column; grid-column: 1 / -1; gap: 8px; }
+        .custom-ability-trigger-row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(160px, .7fr) auto; align-items: end; gap: 10px; }
+        .custom-ability-add { align-self: flex-start; padding: 8px 12px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .custom-ability-remove { padding: 9px 12px; border: 1px solid #b84a55; border-radius: 5px; color: #ff98a0; background: #251014; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; cursor: pointer; }
+        .custom-ability-buffs { display: grid; grid-column: 1 / -1; gap: 10px; }
+        .custom-ether-veil-fields { display: grid; grid-column: 1 / -1; gap: 12px; margin-top: 10px; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #0c140e; }
+        .custom-ether-veil-fields > label { display: flex; flex-direction: column; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
+        .custom-ether-veil-fields textarea { width: 100%; min-height: 70px; padding: 10px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; font: inherit; resize: vertical; }
+        .custom-veil-buffs { display: grid; gap: 10px; }
+        .custom-veil-buffs > strong { color: #39ed70; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: .8px; }
+        .custom-veil-buff { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #294b32; border-radius: 6px; background: #101a13; }
+        .custom-veil-buff > strong { grid-column: 1 / -1; color: #39ed70; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .custom-veil-buff > label { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
+        .custom-veil-buff input, .custom-veil-buff select { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .ether-veil-description { grid-column: 1 / -1; margin: 0; color: #a7bcae; font-size:calc(11px + var(--user-font-size-delta, 0px)); line-height: 1.55; }
+        .ether-veil-description strong { color: #39ed70; }
+        .custom-ability-buff { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #294b32; border-radius: 6px; background: #101a13; }
+        .custom-ability-buff-heading { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; color: #39ed70; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .custom-ability-buff > label { min-width: 0; }
+        .custom-ability-if-then { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #294b32; border-radius: 6px; background: #101a13; }
+        .custom-ability-if-then > strong { align-self: center; color: #39ed70; font-size:calc(11px + var(--user-font-size-delta, 0px)); letter-spacing: .8px; }
+        .custom-ability-if-then > small { grid-column: 1 / -1; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        @media (max-width: 600px) { .custom-ability-trigger-row { grid-template-columns: 1fr; } }
+        .custom-agent-special-element { display: grid; max-width: 420px; gap: 6px; margin-top: 12px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .custom-agent-special-element input { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-agent-aftershock { margin-top: 13px; }
+        .custom-agent-aftershock > label { display: block; margin-bottom: 7px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .custom-agent-aftershock > div { display: flex; gap: 7px; }
+        .custom-agent-aftershock button { min-width: 72px; padding: 8px 14px; border: 1px solid #29432f; border-radius: 5px; color: #9ab6a0; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 900; }
+        .custom-agent-aftershock button.selected { color: #061009; background: #39ed70; border-color: #39ed70; }
+        .custom-agent-actions { display: flex; gap: 8px; margin-top: 14px; }
+        .custom-agent-delete { color: #ef727b; cursor: pointer; }
+        .agent-delete-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .72); }
+        .agent-delete-dialog { width: min(420px, 100%); display: grid; justify-items: center; gap: 16px; padding: 24px; border: 1px solid #31583b; border-radius: 12px; color: #dce9df; background: #101811; box-shadow: 0 20px 70px rgba(0, 0, 0, .55); text-align: center; }
+        .agent-delete-portrait { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid #31583b; border-radius: 9px; color: #45ef77; background: #15231a; font-size:calc(28px + var(--user-font-size-delta, 0px)); }
+        .agent-delete-portrait img { width: 100%; height: 100%; object-fit: contain; }
+        .agent-delete-dialog h2 { margin: 0; font-size:calc(16px + var(--user-font-size-delta, 0px)); line-height: 1.4; }
+        .agent-delete-word { color: #ef727b; font-weight: 900; }
+        .agent-delete-dialog h2 strong { font-weight: 900; }
+        .agent-delete-actions { display: flex; justify-content: center; gap: 9px; }
+        .database-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 12px; margin-top: 20px; }
+        .database-agent { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 15px 12px; border: 1px solid #213928; border-radius: 8px; color: #dce9df; background: #101811; transition: .15s; }
+        .database-agent:hover { transform: translateY(-2px); border-color: #39ed70; background: #14291a; }
+        .database-agent strong, .database-agent small { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+        .database-portrait { display: grid; place-items: center; width: 85px; height: 95px; overflow: hidden; border: 1px dashed #31583b; border-radius: 6px; color: #45ef77; background: #1b3824; font-size:calc(27px + var(--user-font-size-delta, 0px)); }
+        .database-portrait img { width: 100%; height: 100%; object-fit: contain; }
+        .database-agent strong { font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .database-agent small { color: #77947d; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .database-agent small.database-faction { font-weight: 800; }
+        .custom-label { padding: 3px 6px; border-radius: 4px; color: #061009; background: #39ed70; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
+        .agent-tag { display: inline-flex; align-items: center; padding: 3px 6px; border: 1px solid #375344; border-radius: 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
+        .agent-tag-aftershock { color: #b8f5c6; background: #1a3824; }
+        .agent-tag-void-hunter { border-color: transparent; color: #f7fbff; background: linear-gradient(110deg, #226f79, #6954a5 35%, #a94f85 68%, #8f7040); box-shadow: 0 0 9px #b17be455; }
+        .agent-tag-grandmaster { color: #f7fbff; background: #000; }
+        .agent-rank-badge { padding: 3px 7px; border: 1px solid #9d823e; border-radius: 4px; color: #f4d980; background: #292315; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
+        .agent-rank-a { border-color: #5874a2; color: #bfd4ff; background: #172438; }
+        .card-action { margin-top: 4px; color: #4af17a; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .8px; }
+        .empty-database { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; margin-top: 18px; border: 1px dashed #294b32; border-radius: 8px; color: #829687; text-align: center; }
+        .empty-database > span { color: #45ef77; font-size:calc(30px + var(--user-font-size-delta, 0px)); }
+        .empty-database h3 { color: #dce9df; }
+        .empty-database p { max-width: 300px; font-size:calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.6; }
+        footer { padding: 25px 0 5px; color: #506a56; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: 1px; }
+        footer span { padding: 0 6px; color: #40e872; }
+
+        @media (max-width: 1050px) {
+          .sidebar { width: 205px; }
+          .main-area { padding: 24px 20px; }
+          .dashboard-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 650px) {
+          .app-shell { display: block; }
+          .sidebar { width: 100%; min-height: auto; padding: 15px; }
+          .brand { padding-bottom: 15px; }
+          .navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .sidebar-bottom { margin-top: 15px; }
+          .main-area { padding: 20px 13px; }
+          .topbar { align-items: flex-start; gap: 10px; }
+          .topbar-actions { flex-direction: column; align-items: flex-end; gap: 8px; }
+          .online-label { display: none; }
+          .agent-layout { grid-template-columns: 95px 1fr; }
+          .portrait-placeholder { min-height: 145px; }
+          .welcome-row { align-items: flex-start; flex-direction: column; gap: 12px; }
+          .database-heading { align-items: flex-start; flex-direction: column; }
+          .database-group-tabs button { flex: 1; min-width: 0; }
+          .database-filter-heading { gap: 8px; }
+          .engine-source-button { white-space: normal; }
+          .database-heading-actions { justify-content: flex-start; }
+          .custom-buff-row { grid-template-columns: minmax(0, 1fr) 90px; }
+          .custom-buff-row button { grid-column: 1 / -1; justify-self: start; }
+          .custom-category-auto { grid-template-columns: 1fr; }
+          .engine-filter-row { grid-template-columns: 1fr; }
+          .database-heading { align-items: stretch; flex-direction: column; }
+          .database-heading > a { align-self: flex-start; }
+          .engine-grid, .disc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+          .disc-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .buff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .rotation-input-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .team-rotation-list { grid-template-columns: 1fr; }
+        }
+        body, .app-shell { font-family: var(--user-font-family, Quicksand, sans-serif); font-weight: 600; }
+        .app-shell { background: var(--user-background, #080b09); color: var(--user-text, #e8eee9); -webkit-text-stroke: var(--user-text-outline-width, 0px) var(--user-text-outline-color, #000000); paint-order: stroke fill; }
+        .app-shell, .app-shell * { -webkit-text-stroke: var(--user-text-outline-width, 0px) var(--user-text-outline-color, #000000); text-shadow: var(--user-text-outline-shadow, none); }
+        .app-shell .sidebar, .app-shell .sidebar * { -webkit-text-stroke: 0 transparent !important; text-shadow: none !important; }
+        .sidebar { background: var(--user-sidebar, #0c110d); color: var(--user-text, #e8eee9); }
+        .brand-mark, .green-button { background: var(--user-accent, #39ed70); border-color: var(--user-accent, #39ed70); }
+        .brand-subtitle, .nav-item.active, .nav-item:hover, .tag, .live-tag, .status-dot { color: var(--user-accent, #39ed70); }
+        .section-kicker { color: color-mix(in srgb, var(--user-accent, #39ed70) 58%, #ffffff 10%); }
+        .nav-item.active, .nav-item:hover { border-color: color-mix(in srgb, var(--user-accent, #39ed70) 28%, #244a2e); background: color-mix(in srgb, var(--user-accent, #39ed70) 9%, #14231a); }
+        .nav-item.active { color: var(--user-sidebar-active-text, var(--user-accent, #39ed70)); background: var(--user-sidebar-active-background, #14231a); border-color: color-mix(in srgb, var(--user-sidebar-active-text, var(--user-accent, #39ed70)) 35%, var(--user-sidebar-active-background, #14231a)); }
+        .section-kicker { color: var(--user-label-accent, #6c9275); }
+        .tag, .live-tag { color: var(--user-label-accent, var(--user-accent, #39ed70)); border-color: color-mix(in srgb, var(--user-label-accent, var(--user-accent, #39ed70)) 35%, #285234); }
+        .label-accent-gradient .section-kicker { background-image: var(--user-label-gradient); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .label-accent-gradient .tag, .label-accent-gradient .live-tag { background-image: var(--user-label-gradient); }
+        .nav-item.active.gradient-active-text .nav-icon, .nav-item.active.gradient-active-text .nav-label { background: var(--user-sidebar-active-text); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+        .green-button { color: #061009; }
+        .main-area h1, .main-area h2, .main-area h3, .main-area p, .main-area label, .main-area .outline-button, .sidebar .nav-item, .brand-name { color: var(--user-text, #e8eee9); }
+        .main-area .section-kicker, .main-area .showcase-import-status, .main-area .tag, .main-area .green-button { color: var(--user-accent, #39ed70); }
+        .main-area .green-button { color: #061009; }
+        .app-shell .main-area .section-kicker, .app-shell .main-area .tag, .app-shell .main-area .live-tag { color: var(--user-label-accent, #6c9275); }
+        .app-shell .main-area .tag, .app-shell .main-area .live-tag { background-color: color-mix(in srgb, var(--user-label-accent, #6c9275) 16%, #14281a); }
+        .app-shell.label-accent-gradient .main-area .section-kicker { background-image: var(--user-label-gradient); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+        .app-shell.label-accent-gradient .main-area .tag, .app-shell.label-accent-gradient .main-area .live-tag { background-image: var(--user-label-gradient); }
+        .app-shell .sidebar { --user-font-size-scale: var(--user-sidebar-font-size-scale, 1); --user-font-size-delta: var(--user-sidebar-font-size-delta, 0px); border-right-color: var(--user-border, #1e3825); }
+        .app-shell .sidebar .brand-name { font-size: calc(13px + var(--user-font-size-delta, 0px)); }
+        .app-shell .sidebar .brand-subtitle { font-size: calc(11px + var(--user-font-size-delta, 0px)); }
+        .app-shell .sidebar .side-label, .app-shell .sidebar .nav-item, .app-shell .sidebar .sidebar-bottom { font-size: calc(12px + var(--user-font-size-delta, 0px)); }
+        .app-shell .sidebar .nav-icon { font-size: calc(17px + var(--user-font-size-delta, 0px)); }
+        .app-shell .main-area .panel { background: var(--user-panel-paint, var(--user-panel, #0d140f)) !important; border-color: var(--user-border, #1e3825); }
+        .app-shell .main-area input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .app-shell .main-area select, .app-shell .main-area textarea { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #29432f); }
+        .app-shell .main-area .outline-button { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #294b32); }
+        .app-shell .sidebar .nav-item.active:not(.gradient-active-text) { color: var(--user-sidebar-active-text, var(--user-accent, #39ed70)); }
+        .appearance-page { display: grid; gap: 15px; }
+        .appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .appearance-theme-picker { display: grid; align-content: start; gap: 5px; }
+        .appearance-theme-picker > code { padding-left: 2px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .appearance-size-control { display: grid; align-content: start; gap: 7px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .appearance-size-control > div { display: flex; align-items: center; gap: 9px; min-height: 40px; }
+        .appearance-size-control input { flex: 1; accent-color: var(--user-accent, #39ed70); }
+        .appearance-size-control output { min-width: 38px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); text-align: right; }
+        .appearance-color-control { display: grid; align-content: start; gap: 7px; margin: 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .appearance-color-control > div { display: flex; align-items: center; gap: 9px; }
+        .appearance-color-control input[type="color"] { width: 48px; height: 34px; padding: 2px; border: 1px solid #294b32; border-radius: 5px; background: #101811; cursor: pointer; }
+        .appearance-color-control code { color: var(--user-text, #e8eee9); font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .background-picker-anchor { position: relative; display: block !important; }
+        .background-picker-trigger { display: flex; align-items: center; gap: 9px; width: min(100%, 260px); min-height: 40px; padding: 6px 9px; border: 1px solid #294b32; border-radius: 6px; color: var(--user-text, #e8eee9); background: #101811; text-align: left; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .background-picker-trigger strong { margin-left: auto; color: var(--user-accent, #39ed70); font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .background-picker-swatch { width: 26px; height: 26px; border: 1px solid #87908b; border-radius: 5px; }
+        .background-picker-popup { position: absolute; top: calc(100% + 8px); left: 0; z-index: 80; display: grid; width: min(320px, calc(100vw - 42px)); gap: 13px; padding: 12px; border: 1px solid #494b53; border-radius: 12px; color: #e8e9ed; background: #24252c; box-shadow: 0 14px 36px #0009; }
+        .background-picker-popup-heading { display: flex; align-items: center; justify-content: space-between; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .background-picker-popup-heading button { width: 26px; height: 26px; border: 0; border-radius: 5px; color: #d5d6dc; background: transparent; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .background-picker-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #464850; }
+        .background-picker-tabs button { padding: 8px 5px; border: 0; border-bottom: 3px solid transparent; color: #c4c5cb; background: transparent; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .background-picker-tabs button.selected { border-bottom-color: var(--user-accent, #39ed70); color: #f5f5f7; font-weight: 800; }
+        .background-popup-solid { display: flex; align-items: center; gap: 10px; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .background-popup-solid code { margin-left: auto; color: #c5c6cd; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .background-popup-section-title { color: #e4e5e9; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .background-gradient-stops { display: flex; align-items: center; gap: 8px; min-height: 42px; }
+        .background-gradient-stop { position: relative; display: flex; align-items: center; cursor: grab; }
+        .background-gradient-stop:active { cursor: grabbing; }
+        .background-gradient-stop.dragging { opacity: .45; }
+        .background-gradient-stop.drop-target::before { position: absolute; z-index: 5; top: 50%; left: -6px; width: 3px; height: 48px; border-radius: 3px; background: #c587ff; box-shadow: 0 0 0 2px #c587ff33, 0 0 10px #c587ffcc; content: ""; transform: translateY(-50%); pointer-events: none; }
+        .background-stop-drag { display: grid; width: 17px; height: 28px; place-items: center; padding: 0; border: 0; color: #9ba09f; background: transparent; cursor: grab; font-size:calc(15px + var(--user-font-size-delta, 0px)); touch-action: none; }
+        .draggable-color-picker { position: relative; display: inline-flex; flex: 0 0 auto; }
+        .color-picker-trigger { display: grid; width: 40px; height: 40px; place-items: center; padding: 3px; border: 1px solid #85868c; border-radius: 50%; background: #24252c; cursor: pointer; }
+        .color-picker-trigger > span { display: block; width: 100%; height: 100%; border: 1px solid #ffffff55; border-radius: 50%; }
+        .color-picker-popover { position: absolute; z-index: 1500; top: calc(100% + 8px); left: 0; display: grid; width: 284px; gap: 12px; padding: 13px; border: 1px solid #45464f; border-radius: 14px; color: #f0f0f4; background: #24252c; box-shadow: 0 12px 32px #0009; }
+        .color-picker-sv { position: relative; height: 150px; overflow: hidden; border-radius: 10px; cursor: crosshair; touch-action: none; }
+        .color-picker-sv::before, .color-picker-sv::after { position: absolute; inset: 0; content: ""; pointer-events: none; }
+        .color-picker-sv::before { background: linear-gradient(to right, #fff, transparent); }
+        .color-picker-sv::after { background: linear-gradient(to top, #000, transparent); }
+        .color-picker-crosshair-v, .color-picker-crosshair-h { position: absolute; z-index: 1; display: block; pointer-events: none; }
+        .color-picker-crosshair-v { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: #fff9; box-shadow: 1px 0 #0008; }
+        .color-picker-crosshair-h { right: 0; left: 0; height: 1px; margin-top: -0.5px; background: #fff9; box-shadow: 0 1px #0008; }
+        .color-picker-knob { position: absolute; z-index: 2; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px #000b, inset 0 0 0 1px #0005; transform: translate(-50%, -50%); pointer-events: none; }
+        .color-picker-hue { position: relative; height: 15px; border-radius: 10px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); cursor: ew-resize; touch-action: none; }
+        .color-picker-hue > span { position: absolute; top: 50%; width: 18px; height: 18px; border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 4px #000a; transform: translate(-50%, -50%); pointer-events: none; }
+        .color-picker-hex-row { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid #45464f; border-radius: 9px; }
+        .color-picker-hex-row > span { width: 24px; height: 24px; flex: 0 0 auto; border: 1px solid #ffffff55; border-radius: 50%; }
+        .color-picker-hex-row input { width: 0; min-width: 0; flex: 1; border: 0; outline: 0; color: #f0f0f4; background: transparent; font: inherit; }
+        .color-picker-hex-row button { padding: 6px 9px; border: 1px solid #5a5b64; border-radius: 6px; color: #f0f0f4; background: #303139; font-size:calc(10px + var(--user-font-size-delta, 0px)); cursor: pointer; }
+        .background-color-circle { display: block; width: 40px; height: 40px; margin: 0; overflow: hidden; border: 1px solid #85868c; border-radius: 50%; background: #fff; cursor: pointer; }
+        .background-color-circle input[type="color"] { display: block; width: 52px; height: 52px; margin: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+        .background-color-circle input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        .background-color-circle input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+        .background-stop-remove { position: absolute; top: -4px; right: -5px; display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 1px solid #565861; border-radius: 50%; color: #f2f2f5; background: #34353c; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .background-gradient-add { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #555760; border-radius: 50%; color: #f5f5f7; background: conic-gradient(#ed42d0, #ffdb32, #44e77c, #26bfff, #8b54ff, #ed42d0); font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .background-gradient-styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .background-gradient-styles button { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 5px 8px; border: 1px solid #454850; border-radius: 8px; color: #dedfe4; background: #2b2c34; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .background-gradient-styles button.selected { border: 2px solid var(--user-accent, #39ed70); box-shadow: 0 0 0 2px #ffffff22; }
+        .background-gradient-styles button span { display: block; width: 25px; height: 25px; flex: 0 0 25px; border: 1px solid #777982; border-radius: 5px; }
+        .gradient-angle-control { display: grid; grid-template-columns: auto 1fr 42px; align-items: center; gap: 10px; color: #dedfe4; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .gradient-angle-control input { width: 100%; accent-color: var(--user-accent, #39ed70); }
+        .gradient-angle-control output { color: #b7bec2; text-align: right; font-variant-numeric: tabular-nums; }
+        .gradient-manual-value { display: flex; align-items: center; gap: 3px; color: #b7bec2; }
+        .gradient-manual-value input { width: 42px; padding: 4px 3px; border: 1px solid #454850; border-radius: 4px; color: #f0f0f4; background: #191a20; text-align: right; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .appearance-font-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .font-upload-button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 8px 12px; border: 1px solid #294b32; border-radius: 6px; color: var(--user-text, #e8eee9); background: #101811; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; cursor: pointer; }
+        .font-upload-button input { display: none; }
+        .appearance-font-name, .appearance-font-status { color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .appearance-outline-controls { gap: 8px; }
+        .appearance-outline-toggle { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .appearance-outline-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--user-accent, #39ed70); }
+        .appearance-outline-controls > label:not(.appearance-outline-toggle) { display: grid; gap: 6px; margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .appearance-outline-size { display: flex; align-items: center; gap: 8px; }
+        .appearance-outline-size input { flex: 1; accent-color: var(--user-accent, #39ed70); }
+        .appearance-outline-size code { min-width: 34px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .appearance-preview { display: flex; min-height: 120px; gap: 14px; margin-top: 18px; padding: 12px; border: 1px solid #294b32; border-radius: 8px; }
+        .appearance-preview aside { display: grid; place-items: center; width: 155px; border-radius: 5px; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .appearance-panel-preview { display: grid; place-items: center; width: 180px; min-height: 80px; align-self: center; border: 1px solid; border-radius: 6px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .appearance-preview > div { display: grid; align-content: center; gap: 7px; }
+        .appearance-preview strong { font-size:calc(15px + var(--user-font-size-delta, 0px)); }
+        .appearance-preview small { opacity: .78; }
+        @media (max-width: 650px) { .appearance-preview { flex-direction: column; } .appearance-preview aside { width: 100%; min-height: 45px; } }
+        .comparison-preview-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 18px; background: rgb(0 0 0 / 78%); }
+        .comparison-preview-dialog { display: grid; width: min(100%, 1040px); max-height: 94vh; gap: 14px; overflow: auto; padding: 18px; border: 1px solid #31583b; border-radius: 10px; color: var(--user-text, #e8eee9); background: #101811; box-shadow: 0 18px 60px #000b; }
+        .comparison-preview-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .comparison-preview-dialog-heading h2 { margin: 0; color: var(--user-text, #e8eee9); font-size:calc(18px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-dialog-heading button { width: 30px; height: 30px; border: 1px solid #294b32; border-radius: 6px; color: var(--user-text, #e8eee9); background: #0d140f; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-editor { display: grid; gap: 10px; }
+        .comparison-preview-editor > label { display: grid; gap: 5px; margin: 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .comparison-preview-editor input, .comparison-preview-editor textarea { width: 100%; padding: 10px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-editor textarea { resize: vertical; min-height: 60px; }
+        .comparison-image-appearance { padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #0d140f; }
+        .comparison-image-appearance summary { color: var(--user-accent, #39ed70); font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; cursor: pointer; }
+        .comparison-image-appearance-reset { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-image-appearance-reset button { padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-image-appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: start; gap: 12px; padding-top: 12px; }
+        .comparison-image-appearance-grid > label { display: grid; gap: 6px; margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; }
+        .comparison-image-appearance-grid > label > div { display: flex; align-items: center; gap: 8px; }
+        .comparison-image-appearance-grid input[type="color"] { width: 42px; height: 32px; padding: 2px; border: 1px solid #294b32; border-radius: 5px; background: #101811; cursor: pointer; }
+        .comparison-image-appearance-grid code { color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-image-outline-toggle { display: flex !important; align-items: center; align-self: end; gap: 8px; min-height: 35px; color: var(--user-text, #e8eee9) !important; }
+        .comparison-image-outline-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--user-accent, #39ed70); }
+        .comparison-image-outline-size { display: flex; align-items: center; gap: 8px; }
+        .comparison-image-outline-size input { flex: 1; accent-color: var(--user-accent, #39ed70); }
+        .comparison-image-appearance-grid small { grid-column: 1 / -1; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 3px; }
+        .comparison-preview-actions button { min-height: 40px; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-actions button:disabled { cursor: not-allowed; opacity: .45; }
+        .comparison-preview-regenerate { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 5px; color: #91a997; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-regenerate button { padding: 2px; border: 0; color: var(--user-accent, #39ed70); background: transparent; text-decoration: underline; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .comparison-preview-regenerate button:disabled { cursor: wait; opacity: .6; }
+        .comparison-preview-image-wrap { min-height: 180px; overflow: auto; padding: 8px; border: 1px solid #294b32; border-radius: 6px; background: #080b09; }
+        .comparison-preview-image-wrap img { display: block; width: 100%; height: auto; }
+        .comparison-preview-loading { display: grid; min-height: 180px; place-items: center; color: #91a997; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
+        .comparison-inline-preview { display: grid; min-height: 90px; max-height: 520px; place-items: center; overflow: auto; margin: 12px 0; padding: 6px; border: 1px solid #1e3825; border-radius: 7px; background: #080b09; }
+        .comparison-inline-preview img { display: block; width: 100%; max-height: 500px; object-fit: contain; object-position: top center; }
+        .comparison-inline-preview-placeholder { display: grid; min-height: 78px; place-items: center; color: #91a997; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
+        .action-toast { position: fixed; z-index: 4000; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 15px; border: 1px solid var(--user-accent, #39ed70); border-radius: 7px; color: var(--user-text, #e8eee9); background: var(--user-control, #101811); box-shadow: 0 8px 28px #000a; font-size:calc(12px + var(--user-font-size-delta, 0px)); font-weight: 700; animation: action-toast-in .18s ease-out; pointer-events: none; }
+        @keyframes action-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 650px) { .comparison-preview-backdrop { padding: 8px; } .comparison-preview-dialog { max-height: 96vh; padding: 12px; } .comparison-preview-actions { grid-template-columns: 1fr; } }
+      `}</style>
+      {actionToast && <div className="action-toast" role="status" aria-live="polite">{actionToast}</div>}
+    </main>
+  );
+}
