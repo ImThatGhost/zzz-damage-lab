@@ -4500,11 +4500,13 @@ export default function Home() {
             <div className="team-builder-grid">
               {team.map((member, index) => {
                 const teamAgent = allAgents.find((agent) => agent.name === member);
+                const selectedTeamBuild = savedCharacterBuilds.find((savedBuild) => savedBuild.id === teamBuildSelections[index] && savedBuild.agent === member);
                 const eligibleAgents = allAgents.filter((agent) => agent.group === teamGroups[index] && (teamSpecialties[index] === "All" || agent.specialty === teamSpecialties[index]) && agent.name !== member && agent.name.toLowerCase().includes(teamAgentSearch[index].trim().toLowerCase()));
                 return (
                   <section className="panel team-builder-card" key={index}>
                     <div className="panel-heading">
                       <div><div className="section-kicker">TEAM SLOT 0{index + 1}</div><h3>{teamAgent?.name ?? "Choose an Agent"}</h3></div>
+                      {teamAgent && <div className="team-slot-build-context"><strong>{teamAgent.name} · {selectedTeamBuild?.name ?? "Current Build"}</strong><span>Investment {teamMindscapes[index]}</span></div>}
                       {teamAgent && <span className="tag">{teamAgent.specialty}</span>}
                     </div>
                     <div className="team-builder-portrait" style={{ width: "100%", minHeight: "130px", overflow: "hidden" }}>
@@ -5682,6 +5684,9 @@ export default function Home() {
         .team-presets-panel > .muted-note { margin-top: 8px; }
         .team-builder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .team-builder-card { min-width: 0; }
+        .team-slot-build-context { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; margin: 0 8px; color: #b4d0bc; text-align: center; }
+        .team-slot-build-context strong { overflow-wrap: anywhere; color: var(--user-text, #e8eee9); font-size: 11px; font-weight: 900; line-height: 1.2; }
+        .team-slot-build-context span { color: #91a997; font-size: 9px; font-weight: 800; }
         .team-builder-card > label { display: block; margin-top: 10px; }
         .team-builder-card select { padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .team-builder-card > input { width: 100%; margin-top: 8px; padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
