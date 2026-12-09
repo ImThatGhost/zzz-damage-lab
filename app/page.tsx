@@ -459,6 +459,7 @@ const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
   ],
   Cissia: [
     { label: "Additional Ability: Squad CRIT DMG +40%", stat: "Crit DMG", value: "40", source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18404427?lang=en-us" },
+    { label: "Ether Veil: Cold-Blooded · Squad CRIT DMG +5%", stat: "Crit DMG", value: "5", source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18404427?lang=en-us", requiresEtherVeil: true, requiresEtherVeilFrom: "Cissia" },
   ],
   Seth: [
     { label: "Shielded agent Anomaly Proficiency +100", stat: "Anomaly Proficiency", value: "100", source: "https://zzz.gachabase.net/agents/1271/seth/release/2.7.0/14634631" },
@@ -1291,7 +1292,7 @@ export default function Home() {
     ...rotationAgentOrder.filter((name) => rotationOrderCandidates.includes(name)),
     ...rotationOrderCandidates.filter((name) => !rotationAgentOrder.includes(name)),
   ];
-  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia"]);
+  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia", "Cissia"]);
   const isEtherVeilProvider = (agentName: string) => etherVeilCapableAgents.has(agentName) || Boolean(allAgents.find((agent) => agent.name === agentName)?.hasEtherVeil);
   const partyEtherVeilProviders = [...new Set([currentAgent.name, ...team].filter((name) => name && name !== "Choose an Agent"))].filter(isEtherVeilProvider);
   const etherVeilToggleAvailable = partyEtherVeilProviders.length > 0;
@@ -4560,7 +4561,7 @@ export default function Home() {
                     <strong>{agent.name}</strong>
                     <small>{agent.specialElementName ? `${agent.specialElementName} (${agent.element})` : agent.element} / {agent.specialty}</small>
                     {agent.faction && <small className="database-faction" style={{ color: factionTagColors[agent.faction] ?? "#a6b5aa" }}>{factionDisplayName(agent.faction)}</small>}
-                    {agent.rank && <span className={`agent-rank-badge agent-rank-${agent.rank.toLowerCase()}`}>{agent.rank}-RANK</span>}{(agent.isVoidHunter || voidHunterAgentNames.has(agent.name)) && <span className="agent-tag agent-tag-void-hunter">VOID HUNTER</span>}{grandmasterAgentNames.has(agent.name) && <span className="agent-tag agent-tag-grandmaster">GRANDMASTER</span>}{agent.specialty !== "Armorer" && (aftershockAgentNames.has(agent.name) || Boolean(agent.hasAftershock)) && <span className="agent-tag agent-tag-aftershock">AFTERSHOCK</span>}
+                    {agent.rank && <span className={`agent-rank-badge agent-rank-${agent.rank.toLowerCase()}`}>{agent.rank}-RANK</span>}{isEtherVeilProvider(agent.name) && <span className="agent-tag agent-tag-ether-veil">ETHER VEIL</span>}{(agent.isVoidHunter || voidHunterAgentNames.has(agent.name)) && <span className="agent-tag agent-tag-void-hunter">VOID HUNTER</span>}{grandmasterAgentNames.has(agent.name) && <span className="agent-tag agent-tag-grandmaster">GRANDMASTER</span>}{agent.specialty !== "Armorer" && (aftershockAgentNames.has(agent.name) || Boolean(agent.hasAftershock)) && <span className="agent-tag agent-tag-aftershock">AFTERSHOCK</span>}
                     {agent.isCustom && (
                       <span className="custom-label">CUSTOM</span>
                     )}
@@ -5588,6 +5589,7 @@ export default function Home() {
         .custom-label { padding: 3px 6px; border-radius: 4px; color: #061009; background: #39ed70; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
         .agent-tag { display: inline-flex; align-items: center; padding: 3px 6px; border: 1px solid #375344; border-radius: 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
         .agent-tag-aftershock { color: #b8f5c6; background: #1a3824; }
+        .agent-tag-ether-veil { color: #d8c8ff; background: #211a32; border-color: #66518d; }
         .agent-tag-void-hunter { border-color: transparent; color: #f7fbff; background: linear-gradient(110deg, #226f79, #6954a5 35%, #a94f85 68%, #8f7040); box-shadow: 0 0 9px #b17be455; }
         .agent-tag-grandmaster { color: #f7fbff; background: #000; }
         .agent-rank-badge { padding: 3px 7px; border: 1px solid #9d823e; border-radius: 4px; color: #f4d980; background: #292315; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .7px; }
