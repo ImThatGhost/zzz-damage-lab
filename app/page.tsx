@@ -2508,12 +2508,13 @@ export default function Home() {
       });
       const totalTeamRotationDamage = contributionEntries.reduce((sum, entry) => sum + Math.max(0, entry.damage), 0);
       const maxAgentRotationDamage = Math.max(0, ...contributionEntries.map((entry) => entry.damage));
-      const contributionGraphX = layoutX(rowHasAgentIdentity ? 299 : 294);
-      const contributionBarWidth = rowHasAgentIdentity ? 86 : 72;
-      const contributionBarOffset = rowHasAgentIdentity ? 54 : 49;
-      const contributionPercentOffset = contributionBarOffset + contributionBarWidth + 2;
       const damageShareColumnCenter = (layoutX(285) + layoutX(445)) / 2;
-      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionEntries.slice(0, 4).map((entry, graphIndex) => { const graphY = y + 101 + graphIndex * 22; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionBarWidth * entry.damage / maxAgentRotationDamage) : 0; const graphName = entry.agent.length > 9 ? `${entry.agent.slice(0, 8)}…` : entry.agent; return `<text x="${contributionGraphX}" y="${graphY}" font-size="8" font-weight="700" fill="#000000">${escapeSvg(graphName)}</text><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${contributionBarWidth}" height="7" rx="3" fill="#29352d" stroke="#526b58" stroke-width=".5"/><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${barWidth}" height="7" rx="3" fill="#39e56e"/><text x="${contributionGraphX + contributionPercentOffset}" y="${graphY}" font-size="9" font-weight="900" fill="#000000">${percent.toFixed(0)}%</text>`; }).join("")}`;
+      const contributionGraphBarWidth = Math.min(132, layoutX(445) - layoutX(285) - 24);
+      const contributionGraphBarX = damageShareColumnCenter - contributionGraphBarWidth / 2;
+      const contributionGraphEntries = contributionEntries.slice(0, 3);
+      const contributionGraphStep = 42;
+      const contributionGraphStartY = y + 123 - ((Math.max(1, contributionGraphEntries.length) - 1) * contributionGraphStep + 20) / 2;
+      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionGraphEntries.map((entry, graphIndex) => { const graphY = contributionGraphStartY + graphIndex * contributionGraphStep; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionGraphBarWidth * entry.damage / maxAgentRotationDamage) : 0; return `<rect x="${contributionGraphBarX}" y="${graphY}" width="${contributionGraphBarWidth}" height="8" rx="4" fill="#29352d" stroke="#526b58" stroke-width=".7"/><rect x="${contributionGraphBarX}" y="${graphY}" width="${barWidth}" height="8" rx="4" fill="#39e56e"/><text x="${damageShareColumnCenter}" y="${graphY + 21}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${escapeSvg(entry.agent)} · ${percent.toFixed(0)}%</text>`; }).join("")}`;
       const teammatePortraitSize = 52;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
