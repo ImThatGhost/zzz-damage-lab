@@ -5178,7 +5178,8 @@ export default function Home() {
         )}
 
         <footer>
-          ZZZ DAMAGE CALCS <span>•</span> COMMUNITY THEORYCRAFTING PROJECT
+          <span>ZZZ DAMAGE CALCS <i>•</i> COMMUNITY THEORYCRAFTING PROJECT</span>
+          <a href="/privacy">Privacy</a>
         </footer>
       </section>
 

@@ -116,6 +116,17 @@ select { appearance: none; background: #1b1525; border: 1px solid #473653; color
 .disclaimer { color: #82768e; font-size: 9px; margin: 10px 2px 0; }
 footer { border-top: 1px solid #292133; margin-top: 28px; padding-top: 15px; color: #7f718d; font-size: 8px; letter-spacing: 1.3px; display: flex; justify-content: space-between; }
 footer span { letter-spacing: .7px; }
+footer span i { font-style: normal; padding: 0 5px; }
+footer a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.privacy-page { width: min(850px, calc(100% - 40px)); margin: 32px auto; padding: 30px; color: #e8eee9; background: #0d140f; border: 1px solid #1e3825; border-radius: 12px; line-height: 1.7; }
+.privacy-page h1 { margin: 8px 0; font-size: clamp(28px, 5vw, 42px); }
+.privacy-page h2 { margin: 28px 0 8px; color: #39ed70; font-size: 18px; }
+.privacy-page p, .privacy-page li { color: #bcc9be; font-size: 14px; }
+.privacy-page ul { padding-left: 23px; }
+.privacy-page a { color: #5af187; text-underline-offset: 3px; }
+.privacy-page .privacy-back-link { display: inline-block; margin-bottom: 28px; }
+.privacy-page .privacy-updated { color: #829687; font-size: 12px; }
+@media (max-width: 640px) { .privacy-page { width: calc(100% - 24px); margin: 12px auto; padding: 21px 18px; } }
 .toast { position: fixed; bottom: 24px; right: 26px; background: #2b4938; border: 1px solid #5a8b6d; color: #d7f5e1; padding: 11px 16px; border-radius: 8px; font-size: 11px; box-shadow: 0 8px 28px #0006; }
 .placeholder-page { max-width: 650px; margin: 100px auto; padding: 30px; }
 .placeholder-page h1 { font-size: 34px; }
