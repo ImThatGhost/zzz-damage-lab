@@ -1017,6 +1017,9 @@ export default function Home() {
   const [buildName, setBuildName] = useState("My Build");
   const [characterBuildName, setCharacterBuildName] = useState("Character Build");
   const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
+  const [rotationBuildSelections, setRotationBuildSelections] = useState<Record<string, string>>({});
+  const [chosenRotationAgent, setChosenRotationAgent] = useState("");
+  const [rotationSavedSelections, setRotationSavedSelections] = useState<Record<string, string>>({});
   const [rotationBuffOptions, setRotationBuffOptions] = useState<RotationBuff[]>([]);
   const [customRotationMovesByAgent, setCustomRotationMovesByAgent] = useState<Record<string, string[]>>({});
   const [customRotationMoveScalings, setCustomRotationMoveScalings] = useState<Record<string, Record<string, string>>>({});
@@ -1679,7 +1682,8 @@ export default function Home() {
   };
   const agentHasFangedMetalFourPiece = (agentName: string) => {
     const slot = team.indexOf(agentName);
-    const build = slot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot] && item.agent === agentName) : undefined;
+    const selectedBuildId = rotationBuildSelections[agentName] || (slot >= 0 ? teamBuildSelections[slot] : "");
+    const build = savedCharacterBuilds.find((item) => item.id === selectedBuildId && item.agent === agentName);
     const hasSavedFangedSet = Boolean(build && resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices).some((group) => group.name === "Fanged Metal" && group.pieces >= 4));
     return hasSavedFangedSet || (agentName === currentAgent.name && currentAgentFangedMetalPieces >= 4);
   };
@@ -2033,14 +2037,15 @@ const actionCritMultiplier =
     const agent = allAgents.find((item) => item.name === agentName);
     if (!agent) return 0;
     const slot = team.indexOf(agentName);
-    const build = slot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot] && item.agent === agentName) : undefined;
-    const stat = (name: string) => {
-      const saved = Number(build?.stats[name]);
-      if (Number.isFinite(saved) && saved > 0) return saved;
-      const base = agent.baseStats;
-      const baseValues: Record<string, number> = { HP: base.hp, ATK: base.atk, DEF: base.def, Impact: base.impact, "Crit Rate": base.critRate, "Crit DMG": base.critDamage, "Anomaly Proficiency": base.anomalyProficiency, "Anomaly Mastery": base.anomalyMastery };
-      return baseValues[name] ?? 0;
-    };
+    const selectedBuildId = rotationBuildSelections[agentName] || (slot >= 0 ? teamBuildSelections[slot] : "");
+    const build = savedCharacterBuilds.find(
+  (item) => item.id === selectedBuildId && item.agent === agentName
+);
+
+if (!build) return 0;
+
+const stat = (name: string) =>
+  Number(build.stats[name]) || 0;
     const steps = (rotationStepsByAgent[agentName] ?? []).filter((step) => (catGazeMode === "all" || (catGazeMode === "only" ? step.ability === "Cat’s Gaze" : step.ability !== "Cat’s Gaze")) && (!excludeAftershock || !step.isAftershock) && (!aftershockProvider || (step.isAftershock && step.aftershockProvider === aftershockProvider)));
     const crit = critMode === "Expected" ? 1 + Math.min(100, stat("Crit Rate")) / 100 * stat("Crit DMG") / 100 : critMode === "Critical" ? 1 + stat("Crit DMG") / 100 : 1;
     const common = (step: RotationStep) => rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
@@ -2084,8 +2089,12 @@ const actionCritMultiplier =
       return sum + base * multiplier * hits * common(step) * crit;
     }, 0);
   };
-  const calculateTeamRotationDamage = () => calculateRotationDamage(rotationStepsByAgent[currentAgent.name] ?? []) + team.filter((member) => member && member !== currentAgent.name).reduce((sum, member) => sum + calculateTeammateRotationDamage(member), 0);
-  const displayedDamageBreakdown = [
+  const calculateTeamRotationDamage = () =>
+  [...new Set(team.filter(Boolean))].reduce(
+    (sum, member) =>
+      sum + calculateTeammateRotationDamage(member),
+    0
+  );  const displayedDamageBreakdown = [
     ...damageBreakdown,
     ...(isSharpDamage ? [
       { label: "Maim DEF × multiplier", value: baseDamageStat * maimScale, display: baseDamageStat.toFixed(1) + " × " + maimScale.toFixed(3) + " = " + (baseDamageStat * maimScale).toFixed(1) },
@@ -2947,17 +2956,37 @@ const actionCritMultiplier =
     const showcaseMembers = team.filter(Boolean).length ? team.filter(Boolean) : [currentAgent.name];
     const teamLoadouts: TeamShowcaseLoadout[] = showcaseMembers.map((member) => {
       const memberSlot = team.indexOf(member);
-      const build = savedCharacterBuilds.find((entry) => entry.id === teamBuildSelections[memberSlot]);
+      const selectedBuildId = rotationBuildSelections[member] || (memberSlot >= 0 ? teamBuildSelections[memberSlot] : "");
+      const build = savedCharacterBuilds.find((entry) => entry.id === selectedBuildId && entry.agent === member);
       if (member === currentAgent.name && !build) return { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: engineRefinement, driveSetGroups: resolveDriveSetGroups(discSetAssignmentMode, manualDiscSelections, discSetMode, discSetChoices), buildId: savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === member) ? currentSavedBuildId : undefined };
       return build ? { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: teamEngineRefinements[memberSlot] ?? build.engineRefinement, driveSetGroups: resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices), buildId: build.id } : { agent: member, engine: getTeamEngineChoice(memberSlot, member), refinement: teamEngineRefinements[memberSlot], driveSetGroups: [] };
     });
     const currentRotationSteps = rotationStepsByAgent[currentAgent.name] ?? [];
     const otherRotationMembers = team.filter((member) => member && member !== currentAgent.name);
     const catGazeDamage = currentRotationSteps.filter((step) => step.ability === "Cat’s Gaze").reduce((sum, step) => sum + calculateRotationStepDamage(step), 0) + otherRotationMembers.reduce((sum, member) => sum + calculateTeammateRotationDamage(member, "only"), 0);
-    const teamRotationContributions = [
-      { agent: currentAgent.name, damage: calculateRotationDamage(currentRotationSteps.filter((step) => step.ability !== "Cat’s Gaze" && !step.isAftershock)) },
-      ...otherRotationMembers.map((member) => ({ agent: member, damage: calculateTeammateRotationDamage(member, "exclude", true) })),
-    ];
+   const teammateDamageCache = new Map<string, number>();
+
+for (const member of otherRotationMembers) {
+  teammateDamageCache.set(
+    member,
+    calculateTeammateRotationDamage(member, "exclude", true)
+  );
+}
+
+const teamRotationContributions = [
+  {
+    agent: currentAgent.name,
+    damage: calculateRotationDamage(
+      currentRotationSteps.filter(
+        (step) => step.ability !== "Cat’s Gaze" && !step.isAftershock
+      )
+    ),
+  },
+  ...otherRotationMembers.map((member) => ({
+    agent: member,
+    damage: teammateDamageCache.get(member) ?? 0,
+  })),
+];
     for (const provider of teamAftershockProviders) {
       const providerDamage = currentRotationSteps.filter((step) => step.isAftershock && step.aftershockProvider === provider).reduce((sum, step) => sum + calculateRotationStepDamage(step), 0)
         + otherRotationMembers.reduce((sum, member) => sum + calculateTeammateRotationDamage(member, "all", false, provider), 0);
@@ -3171,6 +3200,10 @@ const actionCritMultiplier =
 
   function loadSavedRotation(id: string) {
     setSelectedRotationId(id);
+    setRotationSavedSelections((previous) => ({
+  ...previous,
+  [savedRotations.find((item) => item.id === id)?.agent ?? ""]: id,
+}));
     const saved = savedRotations.find((item) => item.id === id);
     if (!saved) return;
     if (saved.agent !== currentAgent.name) selectAgent(saved.agent);
@@ -3896,14 +3929,30 @@ const actionCritMultiplier =
                       <select
                         value={selectedAgent}
                         size={mainAgentDropdownOpen || mainAgentSearch.trim() ? Math.min(7, mainAgentOptions.length + (selectedAgent ? 2 : 1)) : undefined}
-                        onChange={(event) => {
-                          if (event.target.value === "__reselect_current_agent__") {
-                            setMainAgentSearch("");
-                            setMainAgentDropdownOpen(false);
-                            return;
-                          }
-                          selectAgent(event.target.value);
-                        }}
+                       onChange={(event) => {
+  const nextAgentName = event.target.value;
+
+  if (
+    !nextAgentName ||
+    nextAgentName === "__reselect_current_agent__"
+  ) {
+    return;
+  }
+
+  selectAgent(nextAgentName);
+
+  const buildId = rotationBuildSelections[nextAgentName];
+
+  const savedBuild = savedCharacterBuilds.find(
+    (item) =>
+      item.id === buildId &&
+      item.agent === nextAgentName
+  );
+
+  if (savedBuild) {
+    loadSavedCharacterBuild(savedBuild.id);
+  }
+}}
                       >
                         {!selectedAgent && <option value="">Choose an Agent</option>}
                         {selectedAgent && <option value={selectedAgent} hidden>{currentAgent.name}</option>}
@@ -5214,7 +5263,40 @@ const actionCritMultiplier =
                 {selectedAgent && <option value="__reselect_current_agent__">Re-select {currentAgent.name}</option>}
                 {allAgents.filter((agent) => agent.name !== selectedAgent).map((agent) => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
               </select></label>
-              <label className="rotation-build-picker">CHARACTER BUILD<select aria-label="Choose a character build for this rotation" value={savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name) ? currentSavedBuildId : ""} onChange={(event) => { if (event.target.value) loadSavedCharacterBuild(event.target.value); }} disabled={!selectedAgent}><option value="">Current calculator setup · {mindscape}</option>{savedCharacterBuilds.filter((item) => item.agent === currentAgent.name).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mindscape}</option>)}</select><small>Selecting a build loads its saved stats, equipment, buffs, and Mindscape for this rotation.</small></label>
+              <label className="rotation-build-picker">
+  CHARACTER BUILD
+  <select
+    aria-label="Choose a character build for this rotation"
+    value={rotationBuildSelections[currentAgent.name] ?? ""}
+    onChange={(event) => {
+      const buildId = event.target.value;
+
+      setRotationBuildSelections((previous) => ({
+        ...previous,
+        [currentAgent.name]: buildId,
+      }));
+
+      if (buildId) {
+        loadSavedCharacterBuild(buildId);
+      }
+    }}
+    disabled={!selectedAgent}
+  >
+    <option value="">Current calculator setup · {mindscape}</option>
+
+    {savedCharacterBuilds
+      .filter((item) => item.agent === currentAgent.name)
+      .map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.name} · {item.mindscape}
+        </option>
+      ))}
+  </select>
+
+  <small>
+    Select a build to load its saved stats, equipment, buffs, and Mindscape.
+  </small>
+</label>
               </div>
               {(currentAgent.isCustom || selectedAgent) && <div className="rotation-setup-right">
               {currentAgent.isCustom && <section className="custom-move-manager"><div className="custom-move-manager-heading"><div><div className="section-kicker">CUSTOM MOVE LIBRARY</div><h3>Manage {currentAgent.name}’s moves</h3></div><div className="custom-move-manager-actions">{showCustomMoveLibrary && <button className="outline-button" onClick={() => setShowCustomRotationMoveForm((open) => !open)}>{showCustomRotationMoveForm ? "CANCEL NEW MOVE" : "ADD NEW MOVE"}</button>}<button className="outline-button" aria-expanded={showCustomMoveLibrary} onClick={() => setShowCustomMoveLibrary((visible) => !visible)}>{showCustomMoveLibrary ? "HIDE CUSTOM MOVE LIBRARY" : "SHOW CUSTOM MOVE LIBRARY"}</button></div></div><div className="custom-move-library-content" hidden={!showCustomMoveLibrary}>{showCustomRotationMoveForm && <div className="custom-rotation-move-form"><label className="custom-rotation-move-input">TYPE<select value={customRotationMoveType} onChange={(event) => setCustomRotationMoveType(event.target.value)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select></label><label className="custom-rotation-move-input">SKILL NAME<input value={customRotationMoveName} onChange={(event) => { setCustomRotationMoveName(event.target.value); }} placeholder="e.g. Quick Jab" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); } }} /></label><label className="custom-rotation-move-input">SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScaling} onChange={(event) => setCustomRotationMoveScaling(event.target.value)} /></label><button className="green-button" onClick={() => { const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); }}>ADD MOVE</button></div>}
@@ -5223,7 +5305,131 @@ const actionCritMultiplier =
 
               </div></section>}
 
-              {selectedAgent && <section className="panel team-rotation-panel"><div className="panel-heading"><div><div className="section-kicker">TEAM ROTATIONS</div><h3>Set character rotation order</h3></div><button className="outline-button" aria-expanded={showTeamRotationOrder} onClick={() => setShowTeamRotationOrder((visible) => !visible)}>{showTeamRotationOrder ? "HIDE ROTATION ORDER" : "SHOW ROTATION ORDER"}</button></div>{showTeamRotationOrder && <><div className="team-rotation-list">{orderedRotationAgents.map((member, index) => { const memberAgent = allAgents.find((agent) => agent.name === member); const isCurrent = member === currentAgent.name; const steps = rotationStepsByAgent[member] ?? []; const hasBuild = isCurrent || teamBuildSelections.some((id) => savedCharacterBuilds.some((build) => build.id === id && build.agent === member)); const damage = isCurrent ? calculateRotationDamage(steps) : calculateTeammateRotationDamage(member, "exclude"); return <article className="team-rotation-item" key={member}><div className="rotation-order-index">{String(index + 1).padStart(2, "0")}</div><div className="team-rotation-agent-portrait">{memberAgent?.portrait ? <img src={memberAgent.portrait} alt={`${member} portrait`} /> : <span aria-hidden="true">{member.slice(0, 1).toUpperCase()}</span>}</div><div className="team-rotation-agent-details"><strong>{member}{isCurrent ? " · ACTIVE AGENT" : ""}</strong><small>{steps.length} actions · estimated {Math.round(damage).toLocaleString()} damage{hasBuild ? " · assigned build" : " · base stats"}</small></div><div className="rotation-order-controls"><button className="outline-button" aria-label={`Move ${member} earlier`} title="Move earlier" disabled={index === 0} onClick={() => moveRotationAgent(member, -1)}>↑</button><button className="outline-button" aria-label={`Move ${member} later`} title="Move later" disabled={index === orderedRotationAgents.length - 1} onClick={() => moveRotationAgent(member, 1)}>↓</button>{!isCurrent && <button className="outline-button" onClick={() => selectAgent(member)}>EDIT</button>}</div></article>; })}</div><p className="muted-note">Set the order the characters take their turns in. Teammate rotations are included in the team damage total when you capture a comparison build; assign saved builds to use their build stats.</p></>}</section>}
+              {selectedAgent && <section className="panel team-rotation-panel"><div className="panel-heading"><div><div className="section-kicker">TEAM ROTATIONS</div><h3>Set character rotation order</h3></div><button className="outline-button" aria-expanded={showTeamRotationOrder} onClick={() => setShowTeamRotationOrder((visible) => !visible)}>{showTeamRotationOrder ? "HIDE ROTATION ORDER" : "SHOW ROTATION ORDER"}</button></div>{showTeamRotationOrder && <><div className="team-rotation-list">{orderedRotationAgents.map((member, index) => { const memberAgent = allAgents.find((agent) => agent.name === member); const isCurrent = member === currentAgent.name; const steps = rotationStepsByAgent[member] ?? []; const hasBuild = isCurrent || teamBuildSelections.some((id) => savedCharacterBuilds.some((build) => build.id === id && build.agent === member)); const damage = isCurrent
+  ? calculateRotationDamage(steps)
+  : calculateTeammateRotationDamage(member, "exclude"); return <article className="team-rotation-item" key={member}><div className="rotation-order-index">{String(index + 1).padStart(2, "0")}</div><div className="team-rotation-agent-portrait">{memberAgent?.portrait ? <img src={memberAgent.portrait} alt={`${member} portrait`} /> : <span aria-hidden="true">{member.slice(0, 1).toUpperCase()}</span>}</div><div className="team-rotation-agent-details"><strong>{member}{isCurrent ? " · ACTIVE AGENT" : ""}</strong><small>{steps.length} actions · estimated {Math.round(damage).toLocaleString()} damage{hasBuild ? " · assigned build" : " · base stats"}</small></div><div className="rotation-order-controls">
+  <button
+    className="outline-button"
+    aria-label={`Move ${member} earlier`}
+    disabled={index === 0}
+    onClick={() => moveRotationAgent(member, -1)}
+  >
+    ↑
+  </button>
+
+  <button
+    className="outline-button"
+    aria-label={`Move ${member} later`}
+    disabled={index === orderedRotationAgents.length - 1}
+    onClick={() => moveRotationAgent(member, 1)}
+  >
+    ↓
+  </button>
+
+  <button
+    className="outline-button"
+    onClick={() =>
+      setChosenRotationAgent((previous) =>
+        previous === member ? "" : member
+      )
+    }
+  >
+    {chosenRotationAgent === member ? "CLOSE" : "CHOOSE"}
+  </button>
+</div>{chosenRotationAgent === member && (
+  <div className="team-rotation-choices">
+    <label>
+      CHARACTER BUILD
+      <select
+        value={rotationBuildSelections[member] ?? ""}
+        onChange={(event) => {
+          const buildId = event.target.value;
+
+          setRotationBuildSelections((previous) => ({
+            ...previous,
+            [member]: buildId,
+          }));
+
+          if (buildId && currentAgent.name === member) {
+            loadSavedCharacterBuild(buildId);
+          }
+        }}
+      >
+        <option value="">Current calculator setup</option>
+        {savedCharacterBuilds
+          .filter((build) => build.agent === member)
+          .map((build) => (
+            <option key={build.id} value={build.id}>
+              {build.name} · {build.mindscape}
+            </option>
+          ))}
+      </select>
+    </label>
+
+    <label>
+      SAVED ROTATION
+      <select
+        value={rotationSavedSelections[member] ?? ""}
+        onChange={(event) => {
+          const rotationId = event.target.value;
+
+          setRotationSavedSelections((previous) => ({
+            ...previous,
+            [member]: rotationId,
+          }));
+
+          const saved = savedRotations.find(
+            (item) => item.id === rotationId && item.agent === member
+          );
+
+          if (!saved) return;
+
+          setRotationStepsByAgent((previous) => ({
+            ...previous,
+            [member]: saved.steps.map((step) => ({ ...step })),
+          }));
+
+          setRotationDurationByAgent((previous) => ({
+            ...previous,
+            [member]: saved.durationSeconds ?? "",
+          }));
+
+          if (saved.buildId) {
+            setRotationBuildSelections((previous) => ({
+              ...previous,
+              [member]: saved.buildId!,
+            }));
+          }
+        }}
+      >
+        <option value="">Choose a saved rotation</option>
+        {savedRotations
+          .filter((rotation) => rotation.agent === member)
+          .map((rotation) => (
+            <option key={rotation.id} value={rotation.id}>
+              {rotation.name}
+            </option>
+          ))}
+      </select>
+    </label>
+
+    <button
+      className="green-button"
+      onClick={() => {
+        selectAgent(member);
+
+        const buildId = rotationBuildSelections[member];
+        const build = savedCharacterBuilds.find(
+          (item) => item.id === buildId && item.agent === member
+        );
+
+        if (build) loadSavedCharacterBuild(build.id);
+      }}
+    >
+      SELECT CHARACTER
+    </button>
+  </div>
+)}</article>; })}</div><p className="muted-note">Set the order the characters take their turns in. Teammate rotations are included in the team damage total when you capture a comparison build; assign saved builds to use their build stats.</p></>}</section>}
               {currentAgent.name === "Sunbringer" && <div className="rotation-header-actions sunbringer-embermark-controls"><label>EMBERMARK TO DETONATE<NumberStepper type="number" min="0" step="1" value={sunbringerEmbermark} onChange={(event) => setSunbringerEmbermark(event.target.value)} /></label><button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Emberburst", currentAgent.name, skillLevelCap(mindscape)), isEmberburst: true, embermark: sunbringerEmbermark, multiplier: "0", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD EMBERBURST</button><small>Emberburst uses the entered Embermark amount as direct HP damage.</small></div>}
               {selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <div className="rotation-header-actions rotation-maim-actions"><button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button></div>}
               </div>}
