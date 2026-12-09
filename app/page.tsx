@@ -5520,7 +5520,7 @@ export default function Home() {
         .class-chip { padding: 8px 13px; border: 1px solid #27442e; border-radius: 20px; color: #9ab6a0; background: #111c14; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .class-chip:hover { border-color: #39ed70; color: #4af17a; }
         .class-chip.chip-selected { color: #061009; background: #39ed70; border-color: #39ed70; }
-        .custom-agent-box { width: min(100%, 1100px); min-height: 68vh; margin: 20px auto; padding: clamp(20px, 3vw, 36px); border: 1px solid #285a35; border-radius: 10px; background: #101a13; }
+        .custom-agent-box { width: min(100%, 900px); margin: 20px auto; padding: clamp(18px, 2.5vw, 28px); border: 1px solid #285a35; border-radius: 10px; background: #101a13; }
         .custom-agent-box > div:first-child { width: 100%; max-width: none; }
         .custom-agent-icon-picker { width: 100%; max-width: none; margin-top: 16px; }
         .custom-agent-icon-picker:focus-visible { outline: 2px solid #39ed70; outline-offset: 3px; }
@@ -5532,7 +5532,7 @@ export default function Home() {
         .custom-agent-class { width: 100%; margin-top: 16px; }
         .custom-agent-class strong { color: #4af17a; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
         .custom-agent-class select { width: 100%; min-width: 0; padding: 11px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
-        .custom-agent-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 128px; min-height: 40px; padding: 9px 16px; border: 1px solid #39734a; border-radius: 6px; color: #9cebb1; background: #14281a; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .custom-agent-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 30px; padding: 5px 10px; border: 1px solid #39734a; border-radius: 5px; color: #9cebb1; background: #14281a; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
         .custom-agent-edit:hover { border-color: #39ed70; color: #39ed70; background: #193522; }
         .custom-agent-void-hunter { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-void-hunter input { width: 16px; height: 16px; accent-color: #39ed70; }
