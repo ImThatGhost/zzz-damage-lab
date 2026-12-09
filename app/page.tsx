@@ -5566,7 +5566,7 @@ export default function Home() {
           .app-shell { display: block; }
           .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 1001; width: min(320px, 86vw); min-height: 100dvh; padding: 22px 17px; overflow-y: auto; transform: translateX(-105%); transition: transform .24s ease; box-shadow: 16px 0 45px rgba(0, 0, 0, .45); }
           .sidebar.mobile-open { transform: translateX(0); }
-          .workspace-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 6px; font-size: 23px; line-height: 1; }
+          .workspace-menu-toggle { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 1002; display: inline-flex; align-items: center; justify-content: center; width: 54px; min-height: 54px; padding: 6px; border-radius: 50%; font-size: 25px; line-height: 1; background: var(--user-control, #101a13); box-shadow: 0 5px 20px rgba(0, 0, 0, .45); }
           .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
           .side-label { padding: 0 10px 10px; margin-bottom: 10px; border-bottom: 1px solid #1d3021; }
