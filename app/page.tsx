@@ -32,7 +32,7 @@ const navigation = [
 const mobileNavigationItems = navigation;
 
 type GoogleTokenClient = { requestAccessToken: (options?: { prompt?: string }) => void };
-type GoogleIdentityApi = { oauth2: { initTokenClient: (options: { client_id: string; scope: string; callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void; error_callback?: (error: { type?: string }) => void }) => GoogleTokenClient } };
+type GoogleIdentityApi = { accounts: { oauth2: { initTokenClient: (options: { client_id: string; scope: string; callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void; error_callback?: (error: { type?: string }) => void }) => GoogleTokenClient } } };
 declare global { interface Window { google?: GoogleIdentityApi } }
 
 type GradientStyle = "linear" | "circle";
@@ -694,7 +694,7 @@ export default function Home() {
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
   useEffect(() => {
     if (!googleClientId) return;
-    if (window.google?.oauth2) { setGoogleAuthReady(true); return; }
+    if (window.google?.accounts.oauth2) { setGoogleAuthReady(true); return; }
     let script = document.getElementById("google-identity-services") as HTMLScriptElement | null;
     if (!script) {
       script = document.createElement("script");
@@ -704,14 +704,14 @@ export default function Home() {
       script.defer = true;
       document.head.appendChild(script);
     }
-    const handleLoad = () => setGoogleAuthReady(Boolean(window.google?.oauth2));
+    const handleLoad = () => setGoogleAuthReady(Boolean(window.google?.accounts.oauth2));
     script.addEventListener("load", handleLoad);
-    if (window.google?.oauth2) handleLoad();
+    if (window.google?.accounts.oauth2) handleLoad();
     return () => script?.removeEventListener("load", handleLoad);
   }, [googleClientId]);
   const connectGoogleDrive = () => {
-    if (!googleClientId || !window.google?.oauth2) { setSaveSyncStatus("Google Drive is not configured for this deployment yet."); return; }
-    if (!driveTokenClient.current) driveTokenClient.current = window.google.oauth2.initTokenClient({
+    if (!googleClientId || !window.google?.accounts.oauth2) { setSaveSyncStatus("Google Drive is not configured for this deployment yet."); return; }
+    if (!driveTokenClient.current) driveTokenClient.current = window.google.accounts.oauth2.initTokenClient({
       client_id: googleClientId,
       scope: "https://www.googleapis.com/auth/drive.appdata",
       callback: (response) => {
