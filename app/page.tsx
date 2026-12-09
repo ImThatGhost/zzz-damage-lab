@@ -27,9 +27,7 @@ const navigation = [
   { name: "Favorites", icon: "☆" },
   { name: "Rotations", icon: "↻" },
   { name: "Build Comparison", icon: "⇄" },
-  { name: "Batch Delete", icon: "⌫" },
-  { name: "Save Sync", icon: "⇆" },
-  { name: "Appearance", icon: "◐" },
+  { name: "Settings", icon: "⚙" },
 ];
 const mobileNavigationItems = navigation;
 
@@ -4993,20 +4991,10 @@ export default function Home() {
               {!favoriteEntries.length && <div className="empty-database"><span>☆</span><h3>No favorites yet</h3><p>Use the star on an agent, W-Engine, Drive Disc set, or saved rotation to add it here.</p></div>}
             </section>
           </div>
-        ) : activePage === "Batch Delete" ? (
-          <div className="batch-delete-page">
-            <section className="welcome-row"><div><div className="section-kicker">DATA MANAGEMENT</div><h2>Batch Delete</h2><p>Remove saved items in bulk. Each action asks you to confirm before deleting.</p></div><span className="tag">LOCAL DATA</span></section>
-            <section className="panel"><div className="batch-delete-grid">
-              <article className="batch-delete-item"><div><h3>Saved character builds</h3><p>Builds saved from the calculator or copied from imported builds.</p><span>{personalCharacterBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!personalCharacterBuilds.length} onClick={() => batchDeleteCharacterBuilds(false)}>DELETE ALL BUILDS</button></article>
-              <article className="batch-delete-item"><div><h3>Imported builds</h3><p>Removes imported showcase builds from the Build Import page.</p><span>{importedBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!importedBuilds.length} onClick={() => batchDeleteCharacterBuilds(true)}>DELETE ALL IMPORTS</button></article>
-              <article className="batch-delete-item"><div><h3>Saved rotations</h3><p>Deletes saved rotation presets while leaving the current editor steps intact.</p><span>{savedRotations.length} items</span></div><button type="button" className="danger-button" disabled={!savedRotations.length} onClick={() => { if (!window.confirm(`Delete all ${savedRotations.length} saved rotations? This cannot be undone.`)) return; setSavedRotations([]); setSelectedRotationId(""); }}>DELETE ALL ROTATIONS</button></article>
-              <article className="batch-delete-item"><div><h3>Saved team presets</h3><p>Deletes named teams saved from the Team Builder page.</p><span>{savedTeamPresets.length} items</span></div><button type="button" className="danger-button" disabled={!savedTeamPresets.length} onClick={() => { if (!window.confirm(`Delete all ${savedTeamPresets.length} saved team presets? This cannot be undone.`)) return; setSavedTeamPresets([]); setSelectedTeamPresetId(""); }}>DELETE ALL TEAMS</button></article>
-              <article className="batch-delete-item"><div><h3>Custom agents</h3><p>Deletes custom agents and their associated saved builds, rotations, and team assignments.</p><span>{customAgents.length} items</span></div><button type="button" className="danger-button" disabled={!customAgents.length} onClick={() => { if (!window.confirm(`Delete all ${customAgents.length} custom agents and their associated data? This cannot be undone.`)) return; [...customAgents].forEach(deleteCustomAgent); }}>DELETE ALL CUSTOM AGENTS</button></article>
-              <article className="batch-delete-item"><div><h3>Custom W-Engines</h3><p>Deletes W-Engines added to the custom catalog.</p><span>{customWEngines.length} items</span></div><button type="button" className="danger-button" disabled={!customWEngines.length} onClick={() => { if (!window.confirm(`Delete all ${customWEngines.length} custom W-Engines? This cannot be undone.`)) return; const engineNames = new Set(customWEngines.map((item) => item.name)); setCustomWEngines([]); setTeamEngineSelections((previous) => previous.map((name) => engineNames.has(name) ? "" : name)); if (engineNames.has(engine)) { setEngine("Select W-Engine"); setEngineEffectEnabled(false); } }}>DELETE ALL W-ENGINES</button></article>
-              <article className="batch-delete-item"><div><h3>Custom Drive Disc sets</h3><p>Deletes Drive Disc sets added to the custom catalog.</p><span>{customDiscDrives.length} items</span></div><button type="button" className="danger-button" disabled={!customDiscDrives.length} onClick={() => { if (!window.confirm(`Delete all ${customDiscDrives.length} custom Drive Disc sets? This cannot be undone.`)) return; setCustomDiscDrives([]); }}>DELETE ALL DISC SETS</button></article>
-            </div></section>
-          </div>
-        ) : activePage === "Save Sync" ? (
+        ) : activePage === "Settings" ? (
+          <div className="settings-page">
+            <section className="welcome-row settings-welcome"><div><div className="section-kicker">WORKSPACE PREFERENCES</div><h2>Settings</h2><p>Sync saves, customize the workspace, and manage saved data.</p></div><span className="tag">SAVED IN THIS BROWSER</span></section>
+
           <div className="save-sync-page">
             <section className="welcome-row"><div><div className="section-kicker">CROSS DEVICE TRANSFER</div><h2>Save Sync</h2><p>Move your saved builds and workspace data between your computer and phone.</p></div><span className="tag">PRIVATE SAVE FILE</span></section>
             <section className="panel save-sync-panel">
@@ -5021,7 +5009,7 @@ export default function Home() {
               <p className="save-sync-status" role="status" aria-live="polite">{saveSyncStatus || "The save file includes builds, custom agents and equipment, teams, rotations, favorites, and appearance settings."}</p>
             </section>
           </div>
-        ) : activePage === "Appearance" ? (
+
           <div className="appearance-page">
             <section className="welcome-row">
               <div><div className="section-kicker">PERSONALIZATION</div><h2>Appearance</h2><p>Choose the colors and background style for this workspace.</p></div>
@@ -5061,6 +5049,20 @@ export default function Home() {
               </div>
               <div className="appearance-preview" style={{ background: appearance.gradient ? appearanceGradient(appearance.gradientColors, appearance.gradientStyle, appearance.gradientAngle, appearance.gradientRadius, appearance.gradientX, appearance.gradientY) : appearance.background, color: appearance.text, fontFamily: 'Quicksand, sans-serif', fontWeight: 600, WebkitTextStroke: appearance.textOutline ? `${appearance.textOutlineWidth}px ${appearance.textOutlineColor}` : undefined }}><aside style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar }}>SIDEBAR PREVIEW</aside><div className="appearance-panel-preview" style={{ background: appearance.panelGradient.enabled ? appearanceGradient(appearance.panelGradient.colors, appearance.panelGradient.style, appearance.panelGradient.angle, appearance.panelGradient.radius, appearance.panelGradient.x, appearance.panelGradient.y) : appearance.panel, borderColor: appearance.border }}>PANEL PREVIEW</div><div><span style={{ color: appearance.accent }}>ACCENT PREVIEW</span><strong>Custom workspace colors</strong><small>Your style is saved on this device and restored when you reload.</small></div></div>
             </section>
+          </div>
+
+          <div className="batch-delete-page">
+            <section className="welcome-row"><div><div className="section-kicker">DATA MANAGEMENT</div><h2>Batch Delete</h2><p>Remove saved items in bulk. Each action asks you to confirm before deleting.</p></div><span className="tag">LOCAL DATA</span></section>
+            <section className="panel"><div className="batch-delete-grid">
+              <article className="batch-delete-item"><div><h3>Saved character builds</h3><p>Builds saved from the calculator or copied from imported builds.</p><span>{personalCharacterBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!personalCharacterBuilds.length} onClick={() => batchDeleteCharacterBuilds(false)}>DELETE ALL BUILDS</button></article>
+              <article className="batch-delete-item"><div><h3>Imported builds</h3><p>Removes imported showcase builds from the Build Import page.</p><span>{importedBuilds.length} items</span></div><button type="button" className="danger-button" disabled={!importedBuilds.length} onClick={() => batchDeleteCharacterBuilds(true)}>DELETE ALL IMPORTS</button></article>
+              <article className="batch-delete-item"><div><h3>Saved rotations</h3><p>Deletes saved rotation presets while leaving the current editor steps intact.</p><span>{savedRotations.length} items</span></div><button type="button" className="danger-button" disabled={!savedRotations.length} onClick={() => { if (!window.confirm(`Delete all ${savedRotations.length} saved rotations? This cannot be undone.`)) return; setSavedRotations([]); setSelectedRotationId(""); }}>DELETE ALL ROTATIONS</button></article>
+              <article className="batch-delete-item"><div><h3>Saved team presets</h3><p>Deletes named teams saved from the Team Builder page.</p><span>{savedTeamPresets.length} items</span></div><button type="button" className="danger-button" disabled={!savedTeamPresets.length} onClick={() => { if (!window.confirm(`Delete all ${savedTeamPresets.length} saved team presets? This cannot be undone.`)) return; setSavedTeamPresets([]); setSelectedTeamPresetId(""); }}>DELETE ALL TEAMS</button></article>
+              <article className="batch-delete-item"><div><h3>Custom agents</h3><p>Deletes custom agents and their associated saved builds, rotations, and team assignments.</p><span>{customAgents.length} items</span></div><button type="button" className="danger-button" disabled={!customAgents.length} onClick={() => { if (!window.confirm(`Delete all ${customAgents.length} custom agents and their associated data? This cannot be undone.`)) return; [...customAgents].forEach(deleteCustomAgent); }}>DELETE ALL CUSTOM AGENTS</button></article>
+              <article className="batch-delete-item"><div><h3>Custom W-Engines</h3><p>Deletes W-Engines added to the custom catalog.</p><span>{customWEngines.length} items</span></div><button type="button" className="danger-button" disabled={!customWEngines.length} onClick={() => { if (!window.confirm(`Delete all ${customWEngines.length} custom W-Engines? This cannot be undone.`)) return; const engineNames = new Set(customWEngines.map((item) => item.name)); setCustomWEngines([]); setTeamEngineSelections((previous) => previous.map((name) => engineNames.has(name) ? "" : name)); if (engineNames.has(engine)) { setEngine("Select W-Engine"); setEngineEffectEnabled(false); } }}>DELETE ALL W-ENGINES</button></article>
+              <article className="batch-delete-item"><div><h3>Custom Drive Disc sets</h3><p>Deletes Drive Disc sets added to the custom catalog.</p><span>{customDiscDrives.length} items</span></div><button type="button" className="danger-button" disabled={!customDiscDrives.length} onClick={() => { if (!window.confirm(`Delete all ${customDiscDrives.length} custom Drive Disc sets? This cannot be undone.`)) return; setCustomDiscDrives([]); }}>DELETE ALL DISC SETS</button></article>
+            </div></section>
+          </div>
           </div>
         ) : (
           <section className="panel page-placeholder">
@@ -5527,6 +5529,8 @@ export default function Home() {
         .damage-row { display: flex; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid #1c3021; color: #9fb1a2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .damage-row strong { color: #d9e9dc; }
         .page-placeholder { margin-top: 25px; min-height: 280px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px; }
+        .settings-page { display: grid; gap: 24px; }
+        .settings-welcome { padding-bottom: 4px; }
         .save-sync-page { max-width: 920px; margin: 0 auto; }
         .save-sync-panel { display: grid; gap: 10px; }
         .save-sync-panel h3 { margin: 0; }
