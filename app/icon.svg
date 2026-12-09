@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect x="16" y="16" width="480" height="480" rx="110" fill="#39ed70"/>
-  <path d="M131 145h250v54L201 365h180v57H131v-55l177-165H131z" fill="#07120a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 663 279">
+  <rect width="663" height="279" fill="#080b09"/>
+  <rect x="69" y="75" width="126" height="126" rx="33" fill="#39ed70"/>
+  <text x="132" y="169" text-anchor="middle" fill="#07120a" font-family="Arial, sans-serif" font-size="88" font-weight="700">Z</text>
+  <text x="231" y="122" fill="#e8eee9" font-family="Arial, sans-serif" font-size="53" font-weight="700" letter-spacing="2">ZZZ DAMAGE</text>
+  <text x="231" y="194" fill="#39ed70" font-family="Arial, sans-serif" font-size="47" font-weight="500" letter-spacing="12">CALCS</text>
 </svg>

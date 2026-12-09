@@ -620,6 +620,22 @@ const driveMainStatValues: Record<string, number> = {
   "Crit Rate": 24, "Crit DMG": 48, "Anomaly Proficiency": 92,
   "PEN Ratio": 24, "Anomaly Mastery": 30, "Energy Regen": 60, "Impact%": 18,
 };
+const normalizeImportedBuildMainStats = (build: SavedCharacterBuild): SavedCharacterBuild => {
+  if (!isEnkaImportedBuild(build)) return build;
+  const discMainStats = build.discMainStats.map((item, slot) => {
+    if (!driveMainStatOptions[slot]?.includes(item.stat)) {
+      const fixedStat = ["HP", "ATK", "DEF"][slot] ?? "";
+      return { stat: fixedStat, value: fixedStat ? String(driveMainStatValues[fixedStat]) : "" };
+    }
+    const value = Number(item.value);
+    // Earlier importer versions stored Enka's 0.01%-unit Electric DMG base value directly.
+    if (item.stat === "Elemental DMG%" && value > 100 && value <= 10000) return { ...item, value: String(Number((value / (value <= 1000 ? 25 : 100)).toFixed(2))) };
+    return item;
+  });
+  return discMainStats.every((item, index) => item.stat === build.discMainStats[index]?.stat && item.value === build.discMainStats[index]?.value)
+    ? build
+    : { ...build, discMainStats };
+};
 
 const damageTypes = [
   "Direct DMG", "Critical DMG", "Anomaly DMG", "Disorder DMG",
@@ -1021,7 +1037,7 @@ export default function Home() {
       const saved = window.localStorage.getItem("zzz-damage-lab-character-builds");
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setSavedCharacterBuilds(parsed.filter((item): item is SavedCharacterBuild => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.agent === "string"));
+        if (Array.isArray(parsed)) setSavedCharacterBuilds(parsed.filter((item): item is SavedCharacterBuild => Boolean(item) && typeof item === "object" && typeof item.id === "string" && typeof item.agent === "string").map(normalizeImportedBuildMainStats));
       }
     } catch { /* Ignore unavailable or malformed saved builds. */ }
     setSavedBuildsReady(true);
@@ -2881,9 +2897,9 @@ export default function Home() {
         31201: "Anomaly Proficiency", 31203: "Anomaly Proficiency", 31401: "Anomaly Mastery", 31402: "Anomaly Mastery",
         31501: "Elemental DMG%", 31503: "Elemental DMG%", 31601: "Elemental DMG%", 31603: "Elemental DMG%",
         31701: "Elemental DMG%", 31703: "Elemental DMG%", 31801: "Elemental DMG%", 31803: "Elemental DMG%",
-        31901: "Elemental DMG%", 31903: "Elemental DMG%",
+        31901: "Elemental DMG%", 31903: "Elemental DMG%", 32301: "Elemental DMG%", 32303: "Elemental DMG%",
       };
-      const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 23103, 30502, 31402, 31501, 31601, 31701, 31801, 31901]);
+      const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 23103, 30502, 31402, 31501, 31503, 31601, 31603, 31701, 31703, 31801, 31803, 31901, 31903, 32301, 32303]);
       const importedMainValue = (property: EnkaProperty, equipment: EnkaEquipment) => {
         const raw = Number(property.PropertyValue) || 0;
         const level = Math.max(0, Math.min(15, Number(equipment.Level) || 0));
@@ -2921,7 +2937,8 @@ export default function Home() {
           if (main) {
             const candidateStat = propertyNames[Number(main.PropertyId)] ?? "";
             const stat = driveMainStatOptions[slot]?.includes(candidateStat) ? candidateStat : "";
-            const value = stat ? importedMainValue(main, equipment) : 0;
+            const rawValue = stat ? importedMainValue(main, equipment) : 0;
+            const value = stat === "Elemental DMG%" && rawValue > 100 ? rawValue / (rawValue <= 1000 ? 25 : 100) : rawValue;
             if (stat) mainStats[slot] = { stat, value: String(value || driveMainStatValues[stat] || 0) };
           }
           for (const [index, property] of (equipment.RandomPropertyList ?? []).slice(0, 4).entries()) {
@@ -3048,8 +3065,10 @@ export default function Home() {
   }
 
   function loadSavedCharacterBuild(id: string) {
-    const saved = savedCharacterBuilds.find((item) => item.id === id);
-    if (!saved) { setCurrentSavedBuildId(""); return; }
+    const stored = savedCharacterBuilds.find((item) => item.id === id);
+    if (!stored) { setCurrentSavedBuildId(""); return; }
+    const saved = normalizeImportedBuildMainStats(stored);
+    if (saved !== stored) setSavedCharacterBuilds((previous) => previous.map((item) => item.id === id ? saved : item));
     selectAgent(saved.agent);
     setCurrentSavedBuildId(id);
     const slot = team.findIndex((member) => member === saved.agent);
@@ -3330,11 +3349,7 @@ export default function Home() {
       {workspaceMenuOpen && <button type="button" className="workspace-menu-backdrop" aria-label="Close workspace menu" onClick={() => setWorkspaceMenuOpen(false)} />}
       <aside className={`sidebar ${workspaceMenuOpen ? "mobile-open" : ""}`} aria-label="Workspace navigation" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
         <div className="brand">
-          <button type="button" className="brand-mark" aria-label="Open Damage Calculator" title="Open Damage Calculator" onClick={() => { setActivePage("Damage Calculator"); setWorkspaceMenuOpen(false); }}>Z</button>
-          <div>
-            <div className="brand-name">ZZZ DAMAGE</div>
-            <div className="brand-subtitle">CALCS</div>
-          </div>
+          <button type="button" className="brand-logo" aria-label="Open Damage Calculator" title="Open Damage Calculator" onClick={() => { setActivePage("Damage Calculator"); setWorkspaceMenuOpen(false); }}><img src="/zzz-damage-calcs.svg" alt="ZZZ Damage Calcs" /></button>
         </div>
 
         <div className="side-label" style={{ fontSize: `${10 * appearance.sidebarFontScale}px`, lineHeight: 1.2 }}>WORKSPACE</div>
@@ -4984,6 +4999,8 @@ export default function Home() {
         .app-shell { min-height: 100vh; display: flex; background: #080b09; }
         .sidebar { width: 245px; flex-shrink: 0; min-height: 100vh; padding: 27px 17px; background: #0c110d; border-right: 1px solid #1d3021; display: flex; flex-direction: column; }
         .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 35px; }
+        .brand-logo { display: block; width: min(100%, 228px); padding: 0; overflow: hidden; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
+        .brand-logo img { display: block; width: 100%; height: auto; }
         .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 11px; color: #061009; background: #39ed70; font-weight: 900; font-size:calc(25px + var(--user-font-size-delta, 0px)); box-shadow: 0 0 22px #27e75a33; cursor: pointer; }
         .brand-name { font-size:calc(13px + var(--user-font-size-delta, 0px)); letter-spacing: 1.4px; font-weight: 900; color: #e9f5eb; }
         .brand-subtitle { margin-top: 3px; font-size:calc(11px + var(--user-font-size-delta, 0px)); letter-spacing: 4px; color: #42e875; font-weight: 800; }
@@ -5592,6 +5609,7 @@ export default function Home() {
           .workspace-menu-toggle { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 1002; display: inline-flex; align-items: center; justify-content: center; width: 54px; min-height: 54px; padding: 6px; border-radius: 50%; font-size: 25px; line-height: 1; background: var(--user-control, #101a13); box-shadow: 0 5px 20px rgba(0, 0, 0, .45); }
           .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
+          .brand-logo { width: min(100%, 228px); }
           .side-label { padding-bottom: 10px; }
           .desktop-navigation { display: none !important; }
           .mobile-navigation { display: grid; flex: 0 0 auto; align-content: start; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 7px; }
