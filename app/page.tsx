@@ -5622,7 +5622,7 @@ export default function Home() {
           .mobile-navigation .nav-label { display: block; width: auto; min-height: 0; overflow-wrap: normal; font-size: 13px; line-height: 1.25; }
           .sidebar-bottom { margin-top: 15px; }
           .main-area { width: 100%; min-width: 0; padding: 20px 13px calc(112px + env(safe-area-inset-bottom)); overflow-x: clip; }
-          .topbar { flex-direction: column; align-items: center; gap: 12px; padding-bottom: 20px; text-align: center; }
+          .topbar { height: auto; min-height: 0; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 20px; text-align: center; }
           .topbar > div:first-child { width: 100%; min-width: 0; }
           .eyebrow { max-width: 100%; margin-inline: auto; line-height: 1.35; overflow-wrap: anywhere; }
           h1 { max-width: 100%; margin: 10px 0 0; padding-bottom: 5px; font-size: clamp(20px, 6vw, 27px); line-height: 1.25; overflow-wrap: anywhere; }
