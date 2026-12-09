@@ -3349,7 +3349,11 @@ export default function Home() {
       {workspaceMenuOpen && <button type="button" className="workspace-menu-backdrop" aria-label="Close workspace menu" onClick={() => setWorkspaceMenuOpen(false)} />}
       <aside className={`sidebar ${workspaceMenuOpen ? "mobile-open" : ""}`} aria-label="Workspace navigation" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
         <div className="brand">
-          <button type="button" className="brand-logo" aria-label="Open Damage Calculator" title="Open Damage Calculator" onClick={() => { setActivePage("Damage Calculator"); setWorkspaceMenuOpen(false); }}><img src="/zzz-damage-calcs.svg" alt="ZZZ Damage Calcs" /></button>
+          <button type="button" className="brand-mark" aria-label="Open Damage Calculator" title="Open Damage Calculator" onClick={() => { setActivePage("Damage Calculator"); setWorkspaceMenuOpen(false); }}><img src="/favicon.png" alt="" /></button>
+          <div>
+            <div className="brand-name">ZZZ DAMAGE</div>
+            <div className="brand-subtitle">CALCS</div>
+          </div>
         </div>
 
         <div className="side-label" style={{ fontSize: `${10 * appearance.sidebarFontScale}px`, lineHeight: 1.2 }}>WORKSPACE</div>
@@ -4999,8 +5003,7 @@ export default function Home() {
         .app-shell { min-height: 100vh; display: flex; background: #080b09; }
         .sidebar { width: 245px; flex-shrink: 0; min-height: 100vh; padding: 27px 17px; background: #0c110d; border-right: 1px solid #1d3021; display: flex; flex-direction: column; }
         .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 35px; }
-        .brand-logo { display: block; width: min(100%, 228px); padding: 0; overflow: hidden; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
-        .brand-logo img { display: block; width: 100%; height: auto; }
+        .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
         .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 11px; color: #061009; background: #39ed70; font-weight: 900; font-size:calc(25px + var(--user-font-size-delta, 0px)); box-shadow: 0 0 22px #27e75a33; cursor: pointer; }
         .brand-name { font-size:calc(13px + var(--user-font-size-delta, 0px)); letter-spacing: 1.4px; font-weight: 900; color: #e9f5eb; }
         .brand-subtitle { margin-top: 3px; font-size:calc(11px + var(--user-font-size-delta, 0px)); letter-spacing: 4px; color: #42e875; font-weight: 800; }
@@ -5609,7 +5612,6 @@ export default function Home() {
           .workspace-menu-toggle { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 1002; display: inline-flex; align-items: center; justify-content: center; width: 54px; min-height: 54px; padding: 6px; border-radius: 50%; font-size: 25px; line-height: 1; background: var(--user-control, #101a13); box-shadow: 0 5px 20px rgba(0, 0, 0, .45); }
           .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
-          .brand-logo { width: min(100%, 228px); }
           .side-label { padding-bottom: 10px; }
           .desktop-navigation { display: none !important; }
           .mobile-navigation { display: grid; flex: 0 0 auto; align-content: start; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 7px; }

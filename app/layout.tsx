@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "ZZZ Damage Lab",
   description: "A community-focused Zenless Zone Zero damage calculator.",
   icons: {
-    icon: "/favicon.svg",
+    icon: "/favicon.png",
   },
 };
 
