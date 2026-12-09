@@ -2514,7 +2514,7 @@ export default function Home() {
       const contributionPercentOffset = contributionBarOffset + contributionBarWidth + 2;
       const damageShareColumnCenter = (layoutX(285) + layoutX(445)) / 2;
       const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionEntries.slice(0, 4).map((entry, graphIndex) => { const graphY = y + 68 + graphIndex * 22; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionBarWidth * entry.damage / maxAgentRotationDamage) : 0; const graphName = entry.agent.length > 9 ? `${entry.agent.slice(0, 8)}…` : entry.agent; return `<text x="${contributionGraphX}" y="${graphY}" font-size="8" font-weight="700" fill="#000000">${escapeSvg(graphName)}</text><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${contributionBarWidth}" height="7" rx="3" fill="#29352d" stroke="#526b58" stroke-width=".5"/><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${barWidth}" height="7" rx="3" fill="#39e56e"/><text x="${contributionGraphX + contributionPercentOffset}" y="${graphY}" font-size="9" font-weight="900" fill="#000000">${percent.toFixed(0)}%</text>`; }).join("")}`;
-      const teammatePortraitSize = teamNames.length === 1 ? 36 : 30;
+      const teammatePortraitSize = teamNames.length === 1 ? 44 : 40;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
         const memberY = teamNames.length === 1 ? y + 70 : y + 58 + memberIndex * 52;
@@ -2530,22 +2530,23 @@ export default function Home() {
         const loadout = item.teamLoadouts?.find((entry) => entry.agent === name);
         const agentDamage = item.teamRotationContributions?.find((entry) => entry.agent === name)?.damage;
         const agentPercent = totalTeamRotationDamage > 0 ? (agentDamage ?? 0) / totalTeamRotationDamage * 100 : 0;
-        const agentLabel = `${name.length > 19 ? name.slice(0, 18) + "…" : name} · ${mindscape} · ${agentPercent.toFixed(0)}%`;
+        const visibleName = name.length > 8 ? `${name.slice(0, 7)}…` : name;
         const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${memberY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
         const teammateEngine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
         const teammateEngineImage = imageFor(teammateEngine?.imageUrl ?? "");
         const teammateGearIconSize = 38;
         const teammateGearY = memberY + 4;
-        const teammateEngineX = layoutX(125);
+        const teammateEngineX = layoutX(135);
         const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 49}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
         const teammateDiscMarkup = (loadout?.driveSetGroups ?? []).slice(0, 3).map((group, discIndex) => {
           const discEntry = allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name);
           const discImage = imageFor(discEntry?.imageUrl ?? "");
-          const discX = layoutX(125 + (teammateEngine ? 39 : 0) + discIndex * 39);
+          const discX = layoutX(135 + (teammateEngine ? 35 : 0) + discIndex * 35);
           const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
           return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 49}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
         }).join("");
-        return `${portraitMarkup}${supportBadge}<text x="${teammateTextX}" y="${memberY + 8}" font-size="9" font-weight="800" fill="#000000">${escapeSvg(agentLabel)}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
+        const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
+        return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextX}" y="${memberY + 19}" font-size="8" font-weight="900" fill="#000000" style="stroke:none;paint-order:normal">${escapeSvg(visibleName)}</text><text x="${teammateTextX}" y="${memberY + 31}" font-size="7" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${mindscape} · ${agentPercent.toFixed(0)}%</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
       }).join("");
       const agentIdentity = rowHasAgentIdentity ? (() => {
         const portraitX = layoutX(48);
