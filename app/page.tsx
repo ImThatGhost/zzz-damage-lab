@@ -1427,7 +1427,7 @@ export default function Home() {
   const hasSingleComparisonAgent = comparisonAgentNames.length === 1;
   const comparisonPreviewAgent = allAgents.find((agent) => agent.name === comparisonAgentNames[0]);
   const comparisonPanelEditorWidth = 240;
-  const comparisonPanelEditorHeight = Math.max(240, (190 + capturedComparisonBuilds.length * 210 + 48) * comparisonPanelEditorWidth / 270);
+  const comparisonPanelEditorHeight = Math.max(240, (190 + capturedComparisonBuilds.length * 230 + 48) * comparisonPanelEditorWidth / 270);
   const comparisonPanelPortraitSize = comparisonPanelEditorWidth * comparisonImageAppearance.panelPortraitSize / 100;
   const comparisonPanelPortraitDragPosition = comparisonPortraitDragPosition ?? { x: comparisonImageAppearance.panelPortraitX, y: comparisonImageAppearance.panelPortraitY };
   const comparisonPanelImagePosition = comparisonPanelImageDragPosition ?? { x: comparisonImageAppearance.panelImageX, y: comparisonImageAppearance.panelImageY };
@@ -2468,7 +2468,7 @@ export default function Home() {
     const imageFor = (url: string) => artwork.get(url) ?? "";
     const width = showRightImagePanel ? 1770 : 1500;
     const headerHeight = 190;
-    const rowHeight = 210;
+    const rowHeight = 230;
     const height = headerHeight + capturedBuilds.length * rowHeight + 48;
     const rows = capturedBuilds.map(({ snapshot, index }, rowIndex) => {
       const item = snapshot!;
@@ -2513,14 +2513,14 @@ export default function Home() {
       const contributionBarOffset = rowHasAgentIdentity ? 54 : 49;
       const contributionPercentOffset = contributionBarOffset + contributionBarWidth + 2;
       const damageShareColumnCenter = (layoutX(285) + layoutX(445)) / 2;
-      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionEntries.slice(0, 4).map((entry, graphIndex) => { const graphY = y + 68 + graphIndex * 22; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionBarWidth * entry.damage / maxAgentRotationDamage) : 0; const graphName = entry.agent.length > 9 ? `${entry.agent.slice(0, 8)}…` : entry.agent; return `<text x="${contributionGraphX}" y="${graphY}" font-size="8" font-weight="700" fill="#000000">${escapeSvg(graphName)}</text><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${contributionBarWidth}" height="7" rx="3" fill="#29352d" stroke="#526b58" stroke-width=".5"/><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${barWidth}" height="7" rx="3" fill="#39e56e"/><text x="${contributionGraphX + contributionPercentOffset}" y="${graphY}" font-size="9" font-weight="900" fill="#000000">${percent.toFixed(0)}%</text>`; }).join("")}`;
-      const teammatePortraitSize = teamNames.length === 1 ? 54 : 52;
+      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionEntries.slice(0, 4).map((entry, graphIndex) => { const graphY = y + 101 + graphIndex * 22; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionBarWidth * entry.damage / maxAgentRotationDamage) : 0; const graphName = entry.agent.length > 9 ? `${entry.agent.slice(0, 8)}…` : entry.agent; return `<text x="${contributionGraphX}" y="${graphY}" font-size="8" font-weight="700" fill="#000000">${escapeSvg(graphName)}</text><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${contributionBarWidth}" height="7" rx="3" fill="#29352d" stroke="#526b58" stroke-width=".5"/><rect x="${contributionGraphX + contributionBarOffset}" y="${graphY - 7}" width="${barWidth}" height="7" rx="3" fill="#39e56e"/><text x="${contributionGraphX + contributionPercentOffset}" y="${graphY}" font-size="9" font-weight="900" fill="#000000">${percent.toFixed(0)}%</text>`; }).join("")}`;
+      const teammatePortraitSize = 52;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
-        const memberY = teamNames.length === 1 ? y + 98 : y + 58 + memberIndex * 70;
+        const memberY = teamNames.length === 1 ? y + 89 : y + 58 + memberIndex * 78;
         const portraitCenter = teammatePortraitSize / 2;
         const teammateTextX = x + teammatePortraitSize + 6;
-        const teammateTextCenter = (teammateTextX + layoutX(135)) / 2;
+        const teammateTextCenter = (teammateTextX + layoutX(285)) / 2;
         const initials = escapeSvg(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2));
         const agent = allAgents.find((entry) => entry.name === name);
         const portrait = imageFor(agent?.portrait ?? "");
@@ -2537,19 +2537,27 @@ export default function Home() {
         const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${memberY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
         const teammateEngine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
         const teammateEngineImage = imageFor(teammateEngine?.imageUrl ?? "");
-        const teammateGearIconSize = 42;
-        const teammateGearY = memberY + 5;
-        const teammateEngineX = layoutX(135);
-        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 57}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
+        const teammateGearIconSize = 34;
+      const teammateGearY = memberY + 42;
+        const teammateGearCount = (teammateEngine ? 1 : 0) + (loadout?.driveSetGroups ?? []).slice(0, 3).length;
+        const teammateGearStep = 40;
+        const teammateGearWidth = teammateGearCount ? (teammateGearCount - 1) * teammateGearStep + teammateGearIconSize : 0;
+        const teammateGearStartX = (teammateTextX + layoutX(285) - teammateGearWidth) / 2;
+        const teammateEngineX = teammateGearStartX;
+        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 80}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
         const teammateDiscMarkup = (loadout?.driveSetGroups ?? []).slice(0, 3).map((group, discIndex) => {
           const discEntry = allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name);
           const discImage = imageFor(discEntry?.imageUrl ?? "");
-          const discX = layoutX(135 + (teammateEngine ? 37 : 0) + discIndex * 37);
+          const discX = teammateGearStartX + (teammateEngine ? teammateGearStep : 0) + discIndex * teammateGearStep;
           const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
-          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 57}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
+          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 80}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
         }).join("");
         const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
-        return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextCenter}" y="${memberY + (visibleNameTail ? 16 : 22)}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#000000" style="stroke:none;paint-order:normal">${escapeSvg(visibleName)}</text>${visibleNameTail ? `<text x="${teammateTextCenter}" y="${memberY + 27}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${escapeSvg(visibleNameTail)}</text>` : ""}<text x="${teammateTextCenter}" y="${memberY + (visibleNameTail ? 38 : 35)}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${mindscape} · ${agentPercent.toFixed(0)}%</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
+        const teammateBuild = loadout?.buildId ? savedCharacterBuilds.find((build) => build.id === loadout.buildId && build.agent === name) : undefined;
+        const teammateBuildLabel = teammateBuild?.name ?? "Current Build";
+      const teammateNameAndBuild = `${name} · ${teammateBuildLabel}`;
+      const teammateNameAndBuildText = teammateNameAndBuild.length > 46 ? `${teammateNameAndBuild.slice(0, 45)}…` : teammateNameAndBuild;
+      return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextCenter}" y="${memberY + 18}" text-anchor="middle" font-size="9" font-weight="900" fill="#000000" style="stroke:none;paint-order:normal">${escapeSvg(teammateNameAndBuildText)}</text><text x="${teammateTextCenter}" y="${memberY + 34}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">Investment ${mindscape}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
       }).join("");
       const agentIdentity = rowHasAgentIdentity ? (() => {
         const portraitX = layoutX(48);
@@ -2589,7 +2597,7 @@ export default function Home() {
       const engineTextCenter = engineColumnCenter + 38;
       const engineEntry = allWEngines.find((entry) => entry.name === item.engine);
       const engineImage = imageFor(engineEntry?.imageUrl ?? "");
-      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 56}" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 56}" width="56" height="56" rx="7" fill="#29352d" stroke="#526258"/>`;
+      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX - 4}" y="${y + 88}" width="64" height="64" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX - 4}" y="${y + 88}" width="64" height="64" rx="7" fill="#29352d" stroke="#526258"/>`;
       const engineNameLines = (item.engine || "None").match(/.{1,18}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean) ?? [item.engine || "None"];
       const driveSetGroups = item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }));
       const driveColumnCenter = (layoutX(600) + layoutX(770)) / 2;
@@ -2599,11 +2607,11 @@ export default function Home() {
         const setName = group.name;
         const driveImage = imageFor(allDiscDrives.find((entry) => entry.name === setName || entry.id === setName)?.imageUrl ?? "");
         const x = driveIconStart + setIndex * driveIconStep;
-        const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x}" y="${y + 60}" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x}" y="${y + 60}" width="44" height="44" rx="6" fill="#29352d" stroke="#526258"/>`;
+        const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x - 4}" y="${y + 88}" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x - 4}" y="${y + 88}" width="52" height="52" rx="6" fill="#29352d" stroke="#526258"/>`;
         const setNameLines = setName.match(/.{1,10}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean).slice(0, 2) ?? [setName.slice(0, 10)];
         if (setName.length > 20 && setNameLines.length === 2) setNameLines[1] = `${setNameLines[1].slice(0, 8)}…`;
-        const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + 22}" y="${y + 126 + lineIndex * 9}" text-anchor="middle" font-size="8" fill="#000000">${escapeSvg(line)}</text>`).join("");
-        return `${icon}<text x="${x + 22}" y="${y + 116}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}-PC</text>${setNameMarkup}`;
+        const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + 22}" y="${y + 154 + lineIndex * 9}" text-anchor="middle" font-size="8" fill="#000000">${escapeSvg(line)}</text>`).join("");
+        return `${icon}<text x="${x + 22}" y="${y + 144}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}-PC</text>${setNameMarkup}`;
       }).join("");
       const metrics = [
         ["ONE-HIT DMG", Math.round(item.damage).toLocaleString(), damagePercent === null ? "—" : `${damagePercent.toFixed(1)}% of baseline`],
@@ -2617,13 +2625,15 @@ export default function Home() {
             : hasNotes
               ? (layoutX(1085) + 1265) / 2
               : (layoutX(1085) + 1470) / 2;
-        const duration = label === "ROTATION DPS" ? `<text x="${x}" y="${y + 132}" text-anchor="middle" font-size="10" fill="#000000">Time: ${item.rotationDurationSeconds > 0 ? `${item.rotationDurationSeconds}s` : "—"}</text>` : "";
-        return `<text x="${x}" y="${y + 48}" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1" fill="#000000">${label}</text><text x="${x}" y="${y + 83}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(value)}</text><text x="${x}" y="${y + 108}" text-anchor="middle" font-size="11" fill="#000000">${escapeSvg(note)}</text>${duration}`;
+        const dataStartY = label === "ROTATION DPS" ? y + 101 : y + 111;
+        const duration = label === "ROTATION DPS" ? `<text x="${x}" y="${dataStartY + 48}" text-anchor="middle" font-size="10" fill="#000000">Time: ${item.rotationDurationSeconds > 0 ? `${item.rotationDurationSeconds}s` : "—"}</text>` : "";
+        return `<text x="${x}" y="${y + 48}" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1" fill="#000000">${label}</text><text x="${x}" y="${dataStartY}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(value)}</text><text x="${x}" y="${dataStartY + 24}" text-anchor="middle" font-size="11" fill="#000000">${escapeSvg(note)}</text>${duration}`;
       }).join("");
-      const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${y + 69 + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
-      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineTextCenter}" y="${y + 99 + lineIndex * 11}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("");
+      const notesStartY = y + 123 - Math.max(0, noteLines.length - 1) * 8.5;
+      const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${notesStartY + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
+      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineTextCenter}" y="${y + 134 + lineIndex * 11}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("");
       const rowHeaderRules = `<g stroke="#526258" stroke-width="1">${rowHasAgentIdentity ? `<line x1="${layoutX(111)}" y1="${y + 55}" x2="${layoutX(190)}" y2="${y + 55}"/><line x1="${layoutX(206)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>` : `<line x1="${layoutX(48)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>`}<line x1="${layoutX(292)}" y1="${y + 55}" x2="${layoutX(438)}" y2="${y + 55}"/><line x1="${layoutX(452)}" y1="${y + 55}" x2="${layoutX(593)}" y2="${y + 55}"/><line x1="${layoutX(607)}" y1="${y + 55}" x2="${layoutX(763)}" y2="${y + 55}"/><line x1="${layoutX(777)}" y1="${y + 55}" x2="${layoutX(918)}" y2="${y + 55}"/><line x1="${layoutX(932)}" y1="${y + 55}" x2="${layoutX(1078)}" y2="${y + 55}"/><line x1="${layoutX(1092)}" y1="${y + 55}" x2="${hasNotes ? 1258 : 1463}" y2="${y + 55}"/>${hasNotes ? `<line x1="1272" y1="${y + 55}" x2="1463" y2="${y + 55}"/>` : ""}</g>`;
-      return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineTextCenter}" y="${y + 82}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
+      return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineTextCenter}" y="${y + 117}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
     }).join("");
     const title = "BUILD DAMAGE COMPARISON";
     const testedAgentName = testedBuild?.agent ?? "No agent selected";
