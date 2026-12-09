@@ -4067,20 +4067,58 @@ const actionCritMultiplier =
                         <p className="muted-note">Choose a set independently for each of the six slots above.</p>
                       )}
                     </div>
-                    <div className="disc-slot-heading"><strong>SET EFFECTS</strong></div>
+                    <div className="disc-slot-heading">
+  <strong>SET EFFECTS</strong>
+</div>
+
 {equippedDiscSets.length > 0 ? (
-                      <div className="active-disc-bonuses">
-                        {equippedDiscSets.map((item) => (
-                          <div className="active-disc-set" key={item.id}>
-                            <strong>{item.name} · {item.count}/6 pieces</strong>
-                            {item.count >= 2 && <span><b>2-piece active:</b> {item.twoPieceBonus}</span>}
-                            {item.count >= 4 && <span><b>4-piece active:</b> {item.fourPieceBonus}</span>}
-                            {item.name === "White Water Ballad" ? <small className="disc-set-calculation-note">White Water Ballad is included in damage estimates when its Ether Veil condition is active.</small> : item.name === "Fanged Metal" && item.count >= 4 ? <small className="disc-set-calculation-note">Its 35% damage bonus is modeled when Assault is active. Set the checkmark in the Rotation Builder.</small> : <small className="disc-set-calculation-note">Shown for reference; this set effect is not modeled in damage totals yet.</small>}
-                            {item.count < 2 && <span>Equip {2 - item.count} more to activate its 2-piece bonus.</span>}
-                          </div>
-                        ))}
-                      </div>
-                    ) : <p className="muted-note">Choose sets here or browse the Drive Disc catalog. White Water Ballad and active Fanged Metal effects are included in damage estimates; other set bonuses are shown for reference.</p>}
+  <div className="active-disc-bonuses">
+    {equippedDiscSets.map((item) => (
+      <div className="active-disc-set" key={item.id}>
+        <div className="active-disc-set-heading">
+          <strong>{item.name}</strong>
+          <span className="disc-piece-count">{item.count}/6 pieces</span>
+        </div>
+
+        {item.count >= 2 && (
+          <div className="disc-bonus-line">
+            <b>2-piece active</b>
+            <span>{item.twoPieceBonus}</span>
+          </div>
+        )}
+
+        {item.count >= 4 && (
+          <div className="disc-bonus-line">
+            <b>4-piece active</b>
+            <span>{item.fourPieceBonus}</span>
+          </div>
+        )}
+
+        {item.name === "White Water Ballad" ? (
+          <small className="disc-set-calculation-note">
+            White Water Ballad is included in damage estimates when its Ether Veil condition is active.
+          </small>
+        ) : item.name === "Fanged Metal" && item.count >= 4 ? (
+          <small className="disc-set-calculation-note">
+            Its 35% damage bonus is modeled when Assault is active. Set the checkmark in the Rotation Builder.
+          </small>
+        ) : (
+          <small className="disc-set-calculation-note">
+            Shown for reference; this set effect is not modeled in damage totals yet.
+          </small>
+        )}
+
+        {item.count < 2 && (
+          <span>Equip {2 - item.count} more to activate its 2-piece bonus.</span>
+        )}
+      </div>
+    ))}
+  </div>
+) : (
+  <p className="muted-note">
+    Choose sets here or browse the Drive Disc catalog. White Water Ballad and active Fanged Metal effects are included in damage estimates; other set bonuses are shown for reference.
+  </p>
+)}
 <hr className="disc-effects-divider" />
                     <div className="disc-slot-heading">
                       <strong>DRIVE DISC SLOTS</strong>

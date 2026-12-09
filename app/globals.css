@@ -392,3 +392,54 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: 3p
   border-color: #8be6a5;
   color: #c4f5d0;
 }
+/* Drive Disc Set Effect Formatting */
+.active-disc-set {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-bottom: 1px solid rgba(120, 220, 150, 0.2);
+}
+
+.active-disc-set-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.active-disc-set-heading strong {
+  color: #e0f5e5;
+  font-size: 0.9rem;
+}
+
+.disc-piece-count {
+  color: #8be6a5;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.disc-bonus-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(120, 220, 150, 0.4);
+}
+
+.disc-bonus-line b {
+  color: #a5e6b5;
+  font-size: 0.75rem;
+}
+
+.disc-bonus-line span {
+  color: #d0ded4;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.disc-set-calculation-note {
+  color: #9aaa9e;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
