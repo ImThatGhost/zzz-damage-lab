@@ -2313,8 +2313,8 @@ export default function Home() {
           const suffix = key.endsWith("%") || key === "Crit Rate" || key === "Crit DMG" || key === "PEN Ratio" || key === "Laceration DMG" || key.endsWith(" DMG") ? "%" : "";
           return `<text x="${textX}" y="${y + 67 + statIndex * 11}" font-size="8" font-weight="800" fill="#000000">${label}: ${escapeSvg(item.stats[key] ?? "—")}${suffix}</text>`;
         }).join("");
-        return `${portraitMarkup}<text x="${textX}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}${index === comparisonBaselineIndex ? " · BASELINE" : ""}</text><text x="${textX}" y="${y + 47}" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${statLines}`;
-      })() : `<text x="${layoutX(48)}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}${index === comparisonBaselineIndex ? " · BASELINE" : ""}</text><text x="${layoutX(48)}" y="${y + 48}" font-size="15" font-weight="800" fill="#000000">${escapeSvg(item.name)} · ${escapeSvg(item.agent)}</text>${teamIcons}`;
+        return `${portraitMarkup}<text x="${textX}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}</text><text x="${textX}" y="${y + 47}" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${statLines}`;
+      })() : `<text x="${layoutX(48)}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}</text><text x="${layoutX(48)}" y="${y + 48}" font-size="15" font-weight="800" fill="#000000">${escapeSvg(item.name)} · ${escapeSvg(item.agent)}</text>${teamIcons}`;
       const teammateColumnCenter = (layoutX(198) + layoutX(285)) / 2;
       const agentTeamColumn = agentComparison ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}` : "";
       const engineColumnCenter = (layoutX(445) + layoutX(600)) / 2;
@@ -3322,7 +3322,7 @@ export default function Home() {
       {workspaceMenuOpen && <button type="button" className="workspace-menu-backdrop" aria-label="Close workspace menu" onClick={() => setWorkspaceMenuOpen(false)} />}
       <aside className={`sidebar ${workspaceMenuOpen ? "mobile-open" : ""}`} aria-label="Workspace navigation" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
         <div className="brand">
-          <div className="brand-mark">Z</div>
+          <button type="button" className="brand-mark" aria-label="Open Damage Calculator" title="Open Damage Calculator" onClick={() => { setActivePage("Damage Calculator"); setWorkspaceMenuOpen(false); }}>Z</button>
           <div>
             <div className="brand-name">ZZZ DAMAGE</div>
             <div className="brand-subtitle">CALCS</div>
@@ -4962,12 +4962,12 @@ export default function Home() {
         .app-shell { min-height: 100vh; display: flex; background: #080b09; }
         .sidebar { width: 245px; flex-shrink: 0; min-height: 100vh; padding: 27px 17px; background: #0c110d; border-right: 1px solid #1d3021; display: flex; flex-direction: column; }
         .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 35px; }
-        .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; color: #061009; background: #39ed70; font-weight: 900; font-size:calc(25px + var(--user-font-size-delta, 0px)); box-shadow: 0 0 22px #27e75a33; }
+        .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 11px; color: #061009; background: #39ed70; font-weight: 900; font-size:calc(25px + var(--user-font-size-delta, 0px)); box-shadow: 0 0 22px #27e75a33; cursor: pointer; }
         .brand-name { font-size:calc(13px + var(--user-font-size-delta, 0px)); letter-spacing: 1.4px; font-weight: 900; color: #e9f5eb; }
         .brand-subtitle { margin-top: 3px; font-size:calc(11px + var(--user-font-size-delta, 0px)); letter-spacing: 4px; color: #42e875; font-weight: 800; }
         .side-label, .eyebrow, .section-kicker { font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 1.5px; color: #6c9275; font-weight: 800; }
-        .side-label { padding: 0 10px 12px; }
-        .navigation { display: grid; gap: 6px; }
+        .side-label { margin-bottom: 10px; padding: 0 10px 12px; border-bottom: 1px solid #1d3021; }
+        .navigation { display: grid; flex: 0 0 auto; align-content: start; grid-auto-flow: row; gap: 6px; }
         .nav-item { width: 100%; display: flex; align-items: center; gap: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #9eafa1; text-align: left; padding: 12px 11px; font-size:calc(12px + var(--user-font-size-delta, 0px)); transition: .15s; }
         .nav-item:hover, .nav-item.active { color: #4af17a; background: #14231a; border-color: #244a2e; }
         .nav-icon { flex: 0 0 24px; width: 24px; display: flex; align-items: center; justify-content: center; line-height: 1; text-align: center; }
@@ -5569,10 +5569,10 @@ export default function Home() {
           .workspace-menu-toggle { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 1002; display: inline-flex; align-items: center; justify-content: center; width: 54px; min-height: 54px; padding: 6px; border-radius: 50%; font-size: 25px; line-height: 1; background: var(--user-control, #101a13); box-shadow: 0 5px 20px rgba(0, 0, 0, .45); }
           .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
-          .side-label { padding: 0 10px 10px; margin-bottom: 10px; border-bottom: 1px solid #1d3021; }
-          .navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-          .navigation .nav-item { min-width: 0; flex-direction: column; justify-content: center; gap: 5px !important; padding: 7px 4px; text-align: center; }
-          .navigation .nav-item .nav-label { width: 100%; min-height: 2.5em; overflow-wrap: anywhere; font-size: 10px !important; line-height: 1.2 !important; }
+          .side-label { padding-bottom: 10px; }
+          .navigation { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; align-content: start; gap: 7px; }
+          .navigation .nav-item { min-width: 0; min-height: 52px !important; flex-direction: row; justify-content: flex-start; gap: 12px !important; padding: 10px 12px; text-align: left; }
+          .navigation .nav-item .nav-label { width: auto; min-height: 0; overflow-wrap: normal; font-size: 13px !important; line-height: 1.25 !important; }
           .sidebar-bottom { margin-top: 15px; }
           .main-area { padding: 20px 13px; }
           .topbar { align-items: flex-start; gap: 10px; }
