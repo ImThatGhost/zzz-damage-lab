@@ -247,6 +247,18 @@ function parseEnginePassiveEffects(description: string, refinement: string): Par
       seen.add(uniqueKey);
     }
   }
+  const defenseIgnorePattern = /ignore\s+(\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)*)\s*%\s+of\s+(?:(?:the|an)\s+)?(?:target|enemy)(?:'s)?\s+DEF/gi;
+  for (const match of description.matchAll(defenseIgnorePattern)) {
+    const values = match[1].split("/").map(Number);
+    const value = values[Math.min(rankIndex, values.length - 1)];
+    if (!Number.isFinite(value)) continue;
+    const sentenceStart = Math.max(description.lastIndexOf(".", match.index), description.lastIndexOf(";", match.index)) + 1;
+    const sentence = description.slice(sentenceStart, match.index);
+    const conditional = /\b(when|whenever|while|upon|after|if|once|for every|at \d+ stacks?)\b/i.test(sentence);
+    const uniqueKey = `Target DEF Reduction%:${value}:${conditional}`;
+    if (!seen.has(uniqueKey)) effects.push({ stat: "Target DEF Reduction%", value, conditional });
+    seen.add(uniqueKey);
+  }
   return effects;
 }
 const agentMoveCatalogByName = new Map(Object.values(agentMoveCatalog).map((entry) => [entry.name, entry]));
@@ -1446,6 +1458,9 @@ export default function Home() {
       : teamEngineRefinements[slot] ?? build?.engineRefinement;
     return [{ name, refinement: normalizeEngineRefinement(refinement), agent: agentName }];
   });
+  if (selectedWEngine && selectedWEngine.specialty === currentAgent.specialty && !teamEngines.some((equipped) => equipped.name === selectedWEngine.name && equipped.agent === currentAgent.name)) {
+    teamEngines.push({ name: selectedWEngine.name, refinement: normalizeEngineRefinement(engineRefinement), agent: currentAgent.name });
+  }
   const selectedEnginePassives = [...new Map(teamEngines.map((equipped) => [equipped.name, equipped])).values()].flatMap((equipped) => {
     const selected = allWEngines.find((item) => item.name === equipped.name);
     const wearer = allAgents.find((item) => item.name === equipped.agent);
@@ -1989,6 +2004,9 @@ export default function Home() {
     const discBonus = getDiscSubstatBonus(name);
     const discMainBonus = getDiscMainStatBonus(name);
     const customDriveBonus = getCustomDiscSetBonus(name);
+    if (driveElementNames.some((element) => `${element} DMG` === name)) {
+      return requestedTotal - discBonus.percent - discMainBonus.percent - customDriveBonus.flat - customDriveBonus.percent;
+    }
     if (!selectedWEngine && !discBonus.percent && !discBonus.flat && !discMainBonus.percent && !discMainBonus.flat && !customDriveBonus.percent && !customDriveBonus.flat) return requestedTotal;
     const mainBonus = selectedWEngine?.mainStat === name ? Number(selectedWEngine.mainLv60) : 0;
     const subTarget: Record<string, string> = {
@@ -2387,8 +2405,11 @@ export default function Home() {
     const dpsChart = `<text x="${dpsChartCenterX}" y="35" text-anchor="middle" font-size="${agentComparison ? 12 : 10}" font-weight="800" letter-spacing="1" fill="#000000">ROTATION DPS COMPARISON</text>${dpsChartRows}${remainingDpsBuildCount ? `<text x="${dpsChartX}" y="${dpsChartFirstRowY + dpsChartItems.length * dpsChartRowStep}" font-size="8" fill="#000000">+${remainingDpsBuildCount} more builds in rows</text>` : ""}`;
     const reportTitle = escapeSvg(comparisonPreviewTitle.trim() || "BUILD DAMAGE COMPARISON");
     const reportDescription = escapeSvg(comparisonPreviewDescription.trim() || `Baseline: ${baseline?.name ?? `Build ${String.fromCharCode(65 + comparisonBaselineIndex)}`} · Captured team, equipment, and damage results`);
+    const baselineHeader = agentComparison && baseline
+      ? `<rect x="665" y="20" width="245" height="116" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/><text x="787.5" y="52" text-anchor="middle" font-size="15" font-weight="700" fill="#000000">Baseline build:</text><text x="787.5" y="82" text-anchor="middle" font-size="17" font-weight="800" fill="#000000">${escapeSvg(baseline.agent)}</text><text x="787.5" y="108" text-anchor="middle" font-size="15" fill="#000000">${escapeSvg(baseline.name)}</text>`
+      : "";
     const headerAgentPanels = agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="1090" y="29" text-anchor="start" font-size="10" font-weight="800" fill="#000000">Tested Agent:</text><text x="1090" y="50" text-anchor="start" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}`;
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/><text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${dpsChart}${headerAgentPanels}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/><text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
     const imageColors = comparisonImageAppearance.gradientColors.length > 1 ? comparisonImageAppearance.gradientColors : [comparisonImageAppearance.background, comparisonImageAppearance.background];
     const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${color}"/>`).join("");
     const radians = comparisonImageAppearance.gradientAngle * Math.PI / 180;
@@ -2598,6 +2619,16 @@ export default function Home() {
       setEngine("Select W-Engine");
       setEngineRefinement("W1");
       setEngineEffectEnabled(false);
+      setDiscSetAssignmentMode("Preset");
+      setManualDiscSelections(["", "", "", "", "", ""]);
+      setDiscSetMode("4+2");
+      setDiscSetChoices(["", "", ""]);
+      setDiscMainStats(Array.from({ length: 6 }, (_, slot) => {
+        const stat = ["HP", "ATK", "DEF"][slot] ?? "";
+        return { stat, value: stat ? String(driveMainStatValues[stat]) : "" };
+      }));
+      setDiscSubstats(Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => ({ stat: "", rolls: 0 }))));
+      setActiveDiscSetGroup(0);
       setEngineSearch("");
       setBuffs({});
       return;
@@ -2622,8 +2653,18 @@ export default function Home() {
     const signatureEngine = allWEngines.find((item) => item.exclusiveAgent === agent.name);
     setEngine(signatureEngine?.name ?? "Select W-Engine");
     setEngineRefinement("W1");
-    setEngineEffectEnabled(false);
+    setEngineEffectEnabled(Boolean(signatureEngine));
     setEngineSearch("");
+    setDiscSetAssignmentMode("Preset");
+    setManualDiscSelections(["", "", "", "", "", ""]);
+    setDiscSetMode("4+2");
+    setDiscSetChoices(["", "", ""]);
+    setDiscMainStats(Array.from({ length: 6 }, (_, slot) => {
+      const stat = ["HP", "ATK", "DEF"][slot] ?? "";
+      return { stat, value: stat ? String(driveMainStatValues[stat]) : "" };
+    }));
+    setDiscSubstats(Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => ({ stat: "", rolls: 0 }))));
+    setActiveDiscSetGroup(0);
     if (signatureEngine) {
       setEngineGroup(engineBelongsToGroup(signatureEngine, "DPS") ? "DPS" : "Support");
       setMainEngineSpecialty(signatureEngine.specialty as AgentClass);
@@ -3145,6 +3186,19 @@ export default function Home() {
     setMainAgentGroup(newAgent.group);
     setMainAgentSpecialty(newAgent.specialty);
     setSelectedClass("All");
+    setEngine("Select W-Engine");
+    setEngineRefinement("W1");
+    setEngineEffectEnabled(false);
+    setDiscSetAssignmentMode("Preset");
+    setManualDiscSelections(["", "", "", "", "", ""]);
+    setDiscSetMode("4+2");
+    setDiscSetChoices(["", "", ""]);
+    setDiscMainStats(Array.from({ length: 6 }, (_, slot) => {
+      const stat = ["HP", "ATK", "DEF"][slot] ?? "";
+      return { stat, value: stat ? String(driveMainStatValues[stat]) : "" };
+    }));
+    setDiscSubstats(Array.from({ length: 6 }, () => Array.from({ length: 4 }, () => ({ stat: "", rolls: 0 }))));
+    setActiveDiscSetGroup(0);
     if (previous && previous.name !== name) setTeam((members) => members.map((member) => member === previous.name ? name : member));
     setTeamGroups((groups) => groups.map((value, index) => previous ? (team[index] === previous.name ? newAgent.group : value) : index === 0 ? newAgent.group : value));
     setTeamSpecialties((specialties) => specialties.map((value, index) => previous ? (team[index] === previous.name ? newAgent.specialty : value) : index === 0 ? "All" : value));
@@ -5495,7 +5549,10 @@ export default function Home() {
           .app-shell { display: block; }
           .sidebar { width: 100%; min-height: auto; padding: 15px; }
           .brand { padding-bottom: 15px; }
-          .navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .side-label { padding: 0 10px 10px; margin-bottom: 10px; border-bottom: 1px solid #1d3021; }
+          .navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+          .navigation .nav-item { min-width: 0; flex-direction: column; justify-content: center; gap: 5px !important; padding: 7px 4px; text-align: center; }
+          .navigation .nav-item .nav-label { width: 100%; min-height: 2.5em; overflow-wrap: anywhere; font-size: 10px !important; line-height: 1.2 !important; }
           .sidebar-bottom { margin-top: 15px; }
           .main-area { padding: 20px 13px; }
           .topbar { align-items: flex-start; gap: 10px; }
@@ -5516,7 +5573,7 @@ export default function Home() {
           .database-heading { align-items: stretch; flex-direction: column; }
           .database-heading > a { align-self: flex-start; }
           .engine-grid, .disc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-          .disc-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .disc-slot-grid { grid-template-columns: minmax(0, 1fr); }
           .buff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .rotation-input-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .team-rotation-list { grid-template-columns: 1fr; }
