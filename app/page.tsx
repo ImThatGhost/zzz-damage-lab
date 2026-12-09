@@ -6114,7 +6114,8 @@ export default function Home() {
         .comparison-image-appearance summary { color: var(--user-accent, #39ed70); font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; cursor: pointer; }
         .comparison-image-appearance-reset { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-image-appearance-reset button { padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
-        .comparison-image-appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: start; gap: 12px; padding-top: 12px; }
+        .comparison-image-appearance-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding-top: 12px; }
+        .comparison-image-appearance-grid > * { flex: 1 1 180px; min-width: 0; }
         .comparison-image-appearance-grid > label { display: grid; gap: 6px; margin: 0; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; }
         .comparison-image-appearance-grid > label > div { display: flex; align-items: center; gap: 8px; }
         .comparison-image-appearance-grid input[type="color"] { width: 42px; height: 32px; padding: 2px; border: 1px solid #294b32; border-radius: 5px; background: #101811; cursor: pointer; }
@@ -6126,7 +6127,7 @@ export default function Home() {
         .comparison-agent-border-size input { padding: 0 !important; border: 0 !important; accent-color: var(--user-accent, #39ed70); }
         .comparison-agent-position select { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
         .comparison-agent-position small { grid-column: auto; }
-        .comparison-right-panel-editor { display: grid; grid-template-columns: 240px minmax(220px, 1fr); align-items: start; justify-items: start; gap: 10px 18px; padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #080d09; }
+        .comparison-right-panel-editor { flex: 1 0 100%; width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(220px, 240px) minmax(0, 1fr); align-items: start; justify-items: stretch; gap: 10px 18px; padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #080d09; }
         .comparison-right-panel-actions { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
         .comparison-right-panel-actions label, .comparison-right-panel-actions button { position: relative; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .comparison-right-panel-actions input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
@@ -6145,7 +6146,7 @@ export default function Home() {
         .comparison-right-panel-editor > .comparison-agent-border-size { grid-column: 1; grid-row: 2; width: 100%; }
         .comparison-right-panel-editor > small { grid-column: 1; grid-row: 3; }
         @media (max-width: 700px) { .comparison-right-panel-editor { grid-template-columns: minmax(0, 1fr); } .comparison-right-panel-editor-stage, .comparison-right-panel-actions, .comparison-right-panel-credit, .comparison-right-panel-editor > .comparison-agent-border-size, .comparison-right-panel-editor > small { grid-column: 1; grid-row: auto; } }
-        .comparison-image-appearance-grid small { grid-column: 1 / -1; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-image-appearance-grid > small { flex: 1 0 100%; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 3px; }
         .comparison-preview-actions button { min-height: 40px; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
         .comparison-preview-actions button:disabled { cursor: not-allowed; opacity: .45; }
