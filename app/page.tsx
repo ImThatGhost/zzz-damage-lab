@@ -30,6 +30,7 @@ const navigation = [
   { name: "Batch Delete", icon: "⌫" },
   { name: "Appearance", icon: "◐" },
 ];
+const mobileNavigationItems = navigation;
 
 type GradientStyle = "linear" | "circle";
 type GradientControlSettings = { enabled: boolean; colors: string[]; style: GradientStyle; angle: number; radius: number; x: number; y: number };
@@ -3331,7 +3332,7 @@ export default function Home() {
 
         <div className="side-label" style={{ fontSize: `${10 * appearance.sidebarFontScale}px`, lineHeight: 1.2 }}>WORKSPACE</div>
 
-        <nav id="workspace-navigation" className="navigation">
+        <nav id="desktop-workspace-navigation" className="navigation desktop-navigation">
           {navigation.map((item) => (
             <button
               key={item.name}
@@ -3341,6 +3342,20 @@ export default function Home() {
             >
               <span className="nav-icon" style={{ display: "flex", flex: `0 0 ${24 * appearance.sidebarFontScale}px`, width: `${24 * appearance.sidebarFontScale}px`, height: `${24 * appearance.sidebarFontScale}px`, alignItems: "center", justifyContent: "center", lineHeight: 1, fontSize: `${18 * appearance.sidebarFontScale}px` }}>{item.icon}</span>
               <span className="nav-label" style={{ display: "block", lineHeight: 1.25, fontSize: `${12 * appearance.sidebarFontScale}px` }}>{item.name}</span>
+            </button>
+          ))}
+        </nav>
+        <nav id="workspace-navigation" className="mobile-navigation" aria-label="Mobile workspace pages">
+          {mobileNavigationItems.map((item) => (
+            <button
+              type="button"
+              key={item.name}
+              className={`nav-item ${activePage === item.name ? `active ${appearance.sidebarActiveTextGradient.enabled ? "gradient-active-text" : ""}` : ""}`}
+              aria-current={activePage === item.name ? "page" : undefined}
+              onClick={() => { setActivePage(item.name); setWorkspaceMenuOpen(false); }}
+            >
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span className="nav-label">{item.name}</span>
             </button>
           ))}
         </nav>
@@ -4968,6 +4983,7 @@ export default function Home() {
         .side-label, .eyebrow, .section-kicker { font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 1.5px; color: #6c9275; font-weight: 800; }
         .side-label { margin-bottom: 10px; padding: 0 10px 12px; border-bottom: 1px solid #1d3021; }
         .navigation { display: grid; flex: 0 0 auto; align-content: start; grid-auto-flow: row; gap: 6px; }
+        .mobile-navigation { display: none; }
         .nav-item { width: 100%; display: flex; align-items: center; gap: 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #9eafa1; text-align: left; padding: 12px 11px; font-size:calc(12px + var(--user-font-size-delta, 0px)); transition: .15s; }
         .nav-item:hover, .nav-item.active { color: #4af17a; background: #14231a; border-color: #244a2e; }
         .nav-icon { flex: 0 0 24px; width: 24px; display: flex; align-items: center; justify-content: center; line-height: 1; text-align: center; }
@@ -5570,9 +5586,11 @@ export default function Home() {
           .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
           .side-label { padding-bottom: 10px; }
-          .navigation { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; align-content: start; gap: 7px; }
-          .navigation .nav-item { min-width: 0; min-height: 52px !important; flex-direction: row; justify-content: flex-start; gap: 12px !important; padding: 10px 12px; text-align: left; }
-          .navigation .nav-item .nav-label { width: auto; min-height: 0; overflow-wrap: normal; font-size: 13px !important; line-height: 1.25 !important; }
+          .desktop-navigation { display: none !important; }
+          .mobile-navigation { display: grid; flex: 0 0 auto; align-content: start; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+          .mobile-navigation .nav-item { display: flex; min-width: 0; min-height: 52px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 12px; text-align: left; }
+          .mobile-navigation .nav-icon { flex: 0 0 26px; width: 26px; height: 26px; font-size: 21px; }
+          .mobile-navigation .nav-label { display: block; width: auto; min-height: 0; overflow-wrap: normal; font-size: 13px; line-height: 1.25; }
           .sidebar-bottom { margin-top: 15px; }
           .main-area { padding: 20px 13px; }
           .topbar { align-items: flex-start; gap: 10px; }
