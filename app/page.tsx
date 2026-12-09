@@ -28,6 +28,7 @@ const navigation = [
   { name: "Rotations", icon: "↻" },
   { name: "Build Comparison", icon: "⇄" },
   { name: "Batch Delete", icon: "⌫" },
+  { name: "Save Sync", icon: "⇆" },
   { name: "Appearance", icon: "◐" },
 ];
 const mobileNavigationItems = navigation;
@@ -683,6 +684,56 @@ function statUnit(stat: string): string {
 
 export default function Home() {
   const [activePage, setActivePage] = useState("Damage Calculator");
+  const [saveSyncStatus, setSaveSyncStatus] = useState("");
+  const saveSyncFileInput = useRef<HTMLInputElement>(null);
+  const downloadSaveSyncFile = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const exportSaveData = async () => {
+    const data = Object.fromEntries(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("zzz-damage-lab-"))).map((key) => [key, localStorage.getItem(key) ?? ""]));
+    if (!Object.keys(data).length) { setSaveSyncStatus("No saved app data was found in this browser yet."); return; }
+    const date = new Date().toISOString().slice(0, 10);
+    const file = new File([JSON.stringify({ format: "zzz-damage-lab-save", version: 1, createdAt: new Date().toISOString(), data }, null, 2)], `zzz-damage-lab-save-${date}.json`, { type: "application/json" });
+    try {
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+        await navigator.share({ files: [file], title: "ZZZ Damage Lab Save", text: "Transfer this save file to your other device, then import it in Save Sync." });
+        setSaveSyncStatus(`Shared ${Object.keys(data).length} saved data items.`);
+      } else {
+        downloadSaveSyncFile(file);
+        setSaveSyncStatus(`Downloaded a save file with ${Object.keys(data).length} saved data items. Send it to your phone and import it there.`);
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      downloadSaveSyncFile(file);
+      setSaveSyncStatus("Sharing was unavailable, so the save file was downloaded instead.");
+    }
+  };
+  const importSaveData = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object") throw new Error("That file is not a save file.");
+      const payload = parsed as { format?: unknown; version?: unknown; data?: unknown };
+      if (payload.format !== "zzz-damage-lab-save" || payload.version !== 1 || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) throw new Error("This file is not a supported ZZZ Damage Lab save.");
+      const entries = Object.entries(payload.data as Record<string, unknown>);
+      if (!entries.length || entries.some(([key, value]) => !key.startsWith("zzz-damage-lab-") || typeof value !== "string")) throw new Error("The save file contains invalid app data.");
+      if (!window.confirm(`Replace this browser’s ZZZ Damage Lab data with ${entries.length} items from this save? This replaces current builds, custom content, settings, teams, and rotations on this device.`)) return;
+      const existingKeys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("zzz-damage-lab-")));
+      existingKeys.forEach((key) => localStorage.removeItem(key));
+      entries.forEach(([key, value]) => localStorage.setItem(key, value as string));
+      setSaveSyncStatus(`Restored ${entries.length} saved data items. Reloading this browser…`);
+      window.location.reload();
+    } catch (error) {
+      setSaveSyncStatus(error instanceof Error ? error.message : "Could not read that save file.");
+    }
+  };
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   useEffect(() => {
     if (!workspaceMenuOpen) return;
@@ -4955,6 +5006,21 @@ export default function Home() {
               <article className="batch-delete-item"><div><h3>Custom Drive Disc sets</h3><p>Deletes Drive Disc sets added to the custom catalog.</p><span>{customDiscDrives.length} items</span></div><button type="button" className="danger-button" disabled={!customDiscDrives.length} onClick={() => { if (!window.confirm(`Delete all ${customDiscDrives.length} custom Drive Disc sets? This cannot be undone.`)) return; setCustomDiscDrives([]); }}>DELETE ALL DISC SETS</button></article>
             </div></section>
           </div>
+        ) : activePage === "Save Sync" ? (
+          <div className="save-sync-page">
+            <section className="welcome-row"><div><div className="section-kicker">CROSS DEVICE TRANSFER</div><h2>Save Sync</h2><p>Move your saved builds and workspace data between your computer and phone.</p></div><span className="tag">PRIVATE SAVE FILE</span></section>
+            <section className="panel save-sync-panel">
+              <div className="section-kicker">HOW IT WORKS</div>
+              <h3>Transfer a copy of your saves</h3>
+              <p className="muted-note">Your saves currently live in this browser. Create a save file here, send it to your phone with the share sheet or a file transfer app, then open this page on your phone and import it. Importing replaces the app data on that device.</p>
+              <div className="save-sync-actions">
+                <button type="button" className="green-button" onClick={() => void exportSaveData()}>SHARE OR DOWNLOAD SAVE</button>
+                <button type="button" className="outline-button" onClick={() => saveSyncFileInput.current?.click()}>IMPORT SAVE FILE</button>
+                <input ref={saveSyncFileInput} className="save-sync-file-input" type="file" accept=".json,application/json" onChange={(event) => void importSaveData(event)} />
+              </div>
+              <p className="save-sync-status" role="status" aria-live="polite">{saveSyncStatus || "The save file includes builds, custom agents and equipment, teams, rotations, favorites, and appearance settings."}</p>
+            </section>
+          </div>
         ) : activePage === "Appearance" ? (
           <div className="appearance-page">
             <section className="welcome-row">
@@ -5461,6 +5527,14 @@ export default function Home() {
         .damage-row { display: flex; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid #1c3021; color: #9fb1a2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .damage-row strong { color: #d9e9dc; }
         .page-placeholder { margin-top: 25px; min-height: 280px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px; }
+        .save-sync-page { max-width: 920px; margin: 0 auto; }
+        .save-sync-panel { display: grid; gap: 10px; }
+        .save-sync-panel h3 { margin: 0; }
+        .save-sync-panel .muted-note { max-width: 720px; margin: 0; }
+        .save-sync-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .save-sync-file-input { display: none; }
+        .save-sync-status { min-height: 1.5em; margin: 4px 0 0; color: #9ab19f; font-size: 12px; line-height: 1.5; }
+        @media (max-width: 640px) { .save-sync-page .welcome-row { align-items: flex-start; flex-direction: column; gap: 10px; } .save-sync-actions { display: grid; grid-template-columns: 1fr; } .save-sync-actions button { width: 100%; } }
 
         .engine-source-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
         .engine-filter-row { display: grid; grid-template-columns: minmax(180px, 1.4fr) repeat(4, minmax(110px, .8fr)) auto auto; gap: 10px; margin-top: 22px; }
