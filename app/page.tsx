@@ -31,6 +31,10 @@ const navigation = [
 ];
 const mobileNavigationItems = navigation;
 
+type GoogleTokenClient = { requestAccessToken: (options?: { prompt?: string }) => void };
+type GoogleIdentityApi = { oauth2: { initTokenClient: (options: { client_id: string; scope: string; callback: (response: { access_token?: string; expires_in?: number; error?: string }) => void; error_callback?: (error: { type?: string }) => void }) => GoogleTokenClient } };
+declare global { interface Window { google?: GoogleIdentityApi } }
+
 type GradientStyle = "linear" | "circle";
 type GradientControlSettings = { enabled: boolean; colors: string[]; style: GradientStyle; angle: number; radius: number; x: number; y: number };
 const gradientControl = (color: string): GradientControlSettings => ({ enabled: false, colors: [color, color], style: "linear", angle: 135, radius: 75, x: 50, y: 50 });
@@ -684,6 +688,95 @@ export default function Home() {
   const [activePage, setActivePage] = useState("Damage Calculator");
   const [saveSyncStatus, setSaveSyncStatus] = useState("");
   const saveSyncFileInput = useRef<HTMLInputElement>(null);
+  const [googleAuthReady, setGoogleAuthReady] = useState(false);
+  const [driveAccessToken, setDriveAccessToken] = useState("");
+  const driveTokenClient = useRef<GoogleTokenClient | null>(null);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
+  useEffect(() => {
+    if (!googleClientId) return;
+    if (window.google?.oauth2) { setGoogleAuthReady(true); return; }
+    let script = document.getElementById("google-identity-services") as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = "google-identity-services";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+    const handleLoad = () => setGoogleAuthReady(Boolean(window.google?.oauth2));
+    script.addEventListener("load", handleLoad);
+    if (window.google?.oauth2) handleLoad();
+    return () => script?.removeEventListener("load", handleLoad);
+  }, [googleClientId]);
+  const connectGoogleDrive = () => {
+    if (!googleClientId || !window.google?.oauth2) { setSaveSyncStatus("Google Drive is not configured for this deployment yet."); return; }
+    if (!driveTokenClient.current) driveTokenClient.current = window.google.oauth2.initTokenClient({
+      client_id: googleClientId,
+      scope: "https://www.googleapis.com/auth/drive.appdata",
+      callback: (response) => {
+        if (response.error || !response.access_token) { setSaveSyncStatus("Google Drive authorization was not completed. Try connecting again."); return; }
+        setDriveAccessToken(response.access_token);
+        setSaveSyncStatus("Google Drive connected for this browser session. Choose upload or restore below.");
+      },
+      error_callback: () => setSaveSyncStatus("The Google sign-in window could not open. Allow pop-ups and try again."),
+    });
+    driveTokenClient.current.requestAccessToken({ prompt: "" });
+  };
+  const getLocalSavePayload = () => {
+    const data = Object.fromEntries(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("zzz-damage-lab-"))).map((key) => [key, localStorage.getItem(key) ?? ""]));
+    return { format: "zzz-damage-lab-save", version: 1, createdAt: new Date().toISOString(), data };
+  };
+  const driveRequest = async (url: string, init: RequestInit = {}) => {
+    const response = await fetch(url, { ...init, headers: { Authorization: `Bearer ${driveAccessToken}`, ...(init.headers ?? {}) } });
+    if (!response.ok) {
+      if (response.status === 401) setDriveAccessToken("");
+      throw new Error(response.status === 401 ? "Google Drive access expired. Connect Google Drive again and retry." : `Google Drive request failed (${response.status}).`);
+    }
+    return response;
+  };
+  const findDriveSave = async () => {
+    const query = new URLSearchParams({ spaces: "appDataFolder", q: "name='zzz-damage-lab-save.json' and trashed=false", fields: "files(id,name,modifiedTime)", pageSize: "10" });
+    const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?${query}`);
+    const result = await response.json() as { files?: Array<{ id: string; name: string }> };
+    return result.files?.[0] ?? null;
+  };
+  const uploadSaveToDrive = async () => {
+    if (!driveAccessToken) { setSaveSyncStatus("Connect Google Drive first, then upload your saves."); return; }
+    try {
+      const payload = getLocalSavePayload();
+      if (!Object.keys(payload.data).length) { setSaveSyncStatus("No saved app data was found in this browser yet."); return; }
+      const existing = await findDriveSave();
+      const body = JSON.stringify(payload);
+      if (existing) {
+        await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existing.id)}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+      } else {
+        const boundary = `zzz_damage_lab_${Date.now()}`;
+        const metadata = JSON.stringify({ name: "zzz-damage-lab-save.json", parents: ["appDataFolder"], mimeType: "application/json" });
+        const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+        await driveRequest("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body: multipart });
+      }
+      setSaveSyncStatus(`Uploaded ${Object.keys(payload.data).length} saved data items to Google Drive.`);
+    } catch (error) { setSaveSyncStatus(error instanceof Error ? error.message : "Could not upload saves to Google Drive."); }
+  };
+  const restoreSaveFromDrive = async () => {
+    if (!driveAccessToken) { setSaveSyncStatus("Connect Google Drive first, then restore your saves."); return; }
+    try {
+      const file = await findDriveSave();
+      if (!file) { setSaveSyncStatus("No ZZZ Damage Lab save was found in this Google Drive account."); return; }
+      const response = await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`);
+      const payload = await response.json() as { format?: unknown; version?: unknown; data?: unknown };
+      if (payload.format !== "zzz-damage-lab-save" || payload.version !== 1 || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) throw new Error("The Google Drive save file is invalid or unsupported.");
+      const entries = Object.entries(payload.data as Record<string, unknown>);
+      if (!entries.length || entries.some(([key, value]) => !key.startsWith("zzz-damage-lab-") || typeof value !== "string")) throw new Error("The Google Drive save file contains invalid app data.");
+      if (!window.confirm(`Replace this browser’s ZZZ Damage Lab data with ${entries.length} items from Google Drive? This replaces current builds, custom content, settings, teams, and rotations on this device.`)) return;
+      const existingKeys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("zzz-damage-lab-")));
+      existingKeys.forEach((key) => localStorage.removeItem(key));
+      entries.forEach(([key, value]) => localStorage.setItem(key, value as string));
+      setSaveSyncStatus(`Restored ${entries.length} saved data items from Google Drive. Reloading…`);
+      window.location.reload();
+    } catch (error) { setSaveSyncStatus(error instanceof Error ? error.message : "Could not restore saves from Google Drive."); }
+  };
   const downloadSaveSyncFile = (file: File) => {
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
@@ -4996,17 +5089,20 @@ export default function Home() {
             <section className="welcome-row settings-welcome"><div><div className="section-kicker">WORKSPACE PREFERENCES</div><h2>Settings</h2><p>Sync saves, customize the workspace, and manage saved data.</p></div><span className="tag">SAVED IN THIS BROWSER</span></section>
 
           <div className="save-sync-page">
-            <section className="welcome-row"><div><div className="section-kicker">CROSS DEVICE TRANSFER</div><h2>Save Sync</h2><p>Move your saved builds and workspace data between your computer and phone.</p></div><span className="tag">PRIVATE SAVE FILE</span></section>
+            <section className="welcome-row"><div><div className="section-kicker">CROSS DEVICE TRANSFER</div><h2>Save Sync</h2><p>Move your saved builds and workspace data between your computer and phone.</p></div><span className="tag">GOOGLE DRIVE</span></section>
             <section className="panel save-sync-panel">
               <div className="section-kicker">HOW IT WORKS</div>
-              <h3>Transfer a copy of your saves</h3>
-              <p className="muted-note">Your saves currently live in this browser. Create a save file here, send it to your phone with the share sheet or a file transfer app, then open this page on your phone and import it. Importing replaces the app data on that device.</p>
+              <h3>Sync through Google Drive</h3>
+              <p className="muted-note">Connect the same Google account on both devices. Upload the saves from one device, then restore them on the other. The save is kept in Google Drive’s private app-data folder, which is only accessible to this app.</p>
+              {!googleClientId && <p className="save-sync-setup-note">Google Drive needs an OAuth web client ID configured for this deployment. Add <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> to the Vercel project after creating the Google OAuth client.</p>}
               <div className="save-sync-actions">
-                <button type="button" className="green-button" onClick={() => void exportSaveData()}>SHARE OR DOWNLOAD SAVE</button>
-                <button type="button" className="outline-button" onClick={() => saveSyncFileInput.current?.click()}>IMPORT SAVE FILE</button>
-                <input ref={saveSyncFileInput} className="save-sync-file-input" type="file" accept=".json,application/json" onChange={(event) => void importSaveData(event)} />
+                <button type="button" className="green-button" disabled={!googleClientId || !googleAuthReady} onClick={connectGoogleDrive}>{driveAccessToken ? "RECONNECT GOOGLE DRIVE" : googleAuthReady ? "CONNECT GOOGLE DRIVE" : "LOADING GOOGLE SIGN-IN…"}</button>
+                <button type="button" className="outline-button" disabled={!driveAccessToken} onClick={() => void uploadSaveToDrive()}>UPLOAD THIS DEVICE TO DRIVE</button>
+                <button type="button" className="outline-button" disabled={!driveAccessToken} onClick={() => void restoreSaveFromDrive()}>RESTORE FROM DRIVE</button>
+                {driveAccessToken && <button type="button" className="outline-button" onClick={() => { setDriveAccessToken(""); setSaveSyncStatus("Cleared Google Drive access for this browser session."); }}>CLEAR SESSION</button>}
               </div>
               <p className="save-sync-status" role="status" aria-live="polite">{saveSyncStatus || "The save file includes builds, custom agents and equipment, teams, rotations, favorites, and appearance settings."}</p>
+              <details className="save-sync-backup"><summary>USE A SAVE FILE INSTEAD</summary><p className="muted-note">Export a portable backup to send through AirDrop, messages, or another file transfer app.</p><div className="save-sync-actions"><button type="button" className="outline-button" onClick={() => void exportSaveData()}>SHARE OR DOWNLOAD SAVE</button><button type="button" className="outline-button" onClick={() => saveSyncFileInput.current?.click()}>IMPORT SAVE FILE</button><input ref={saveSyncFileInput} className="save-sync-file-input" type="file" accept=".json,application/json" onChange={(event) => void importSaveData(event)} /></div></details>
             </section>
           </div>
 
@@ -5538,6 +5634,12 @@ export default function Home() {
         .save-sync-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
         .save-sync-file-input { display: none; }
         .save-sync-status { min-height: 1.5em; margin: 4px 0 0; color: #9ab19f; font-size: 12px; line-height: 1.5; }
+        .save-sync-setup-note { margin: 4px 0; padding: 11px 13px; border: 1px solid #775d2b; border-radius: 7px; color: #e4d39d; background: #241e12; font-size: 12px; line-height: 1.6; }
+        .save-sync-setup-note code { color: #fff0bd; overflow-wrap: anywhere; }
+        .save-sync-actions button:disabled { cursor: not-allowed; opacity: .5; }
+        .save-sync-backup { margin-top: 8px; border-top: 1px solid #1e3825; padding-top: 12px; }
+        .save-sync-backup summary { color: #91a896; font-size: 11px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
+        .save-sync-backup .muted-note { margin-top: 10px; }
         @media (max-width: 640px) { .save-sync-page .welcome-row { align-items: flex-start; flex-direction: column; gap: 10px; } .save-sync-actions { display: grid; grid-template-columns: 1fr; } .save-sync-actions button { width: 100%; } }
 
         .engine-source-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
