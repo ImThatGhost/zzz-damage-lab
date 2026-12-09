@@ -665,6 +665,13 @@ function statUnit(stat: string): string {
 
 export default function Home() {
   const [activePage, setActivePage] = useState("Damage Calculator");
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!workspaceMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setWorkspaceMenuOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [workspaceMenuOpen]);
   const [mainAgentGroup, setMainAgentGroup] = useState<"DPS" | "Support">("DPS");
   const [mainAgentSpecialty, setMainAgentSpecialty] = useState<AgentClass | "All">("All");
   const [teamGroups, setTeamGroups] = useState<Array<"DPS" | "Support">>(["DPS", "Support", "Support"]);
@@ -3312,7 +3319,8 @@ export default function Home() {
       "--user-text-outline-color": appearance.textOutlineColor,
       "--user-text-outline-width": appearance.textOutline ? `${appearance.textOutlineWidth}px` : "0px",
     } as CSSProperties}>
-      <aside className="sidebar" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
+      {workspaceMenuOpen && <button type="button" className="workspace-menu-backdrop" aria-label="Close workspace menu" onClick={() => setWorkspaceMenuOpen(false)} />}
+      <aside className={`sidebar ${workspaceMenuOpen ? "mobile-open" : ""}`} aria-label="Workspace navigation" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
         <div className="brand">
           <div className="brand-mark">Z</div>
           <div>
@@ -3323,13 +3331,13 @@ export default function Home() {
 
         <div className="side-label" style={{ fontSize: `${10 * appearance.sidebarFontScale}px`, lineHeight: 1.2 }}>WORKSPACE</div>
 
-        <nav className="navigation">
+        <nav id="workspace-navigation" className="navigation">
           {navigation.map((item) => (
             <button
               key={item.name}
               className={`nav-item ${activePage === item.name ? `active ${appearance.sidebarActiveTextGradient.enabled ? "gradient-active-text" : ""}` : ""}`}
               style={{ fontSize: `${12 * appearance.sidebarFontScale}px`, lineHeight: 1.25, minHeight: `${44 * appearance.sidebarFontScale}px`, gap: 12, ...(activePage === item.name ? { background: appearance.sidebarActiveBackgroundGradient.enabled ? appearanceGradient(appearance.sidebarActiveBackgroundGradient.colors, appearance.sidebarActiveBackgroundGradient.style, appearance.sidebarActiveBackgroundGradient.angle, appearance.sidebarActiveBackgroundGradient.radius, appearance.sidebarActiveBackgroundGradient.x, appearance.sidebarActiveBackgroundGradient.y) : appearance.sidebarActiveBackground, color: appearance.sidebarActiveTextGradient.enabled ? undefined : appearance.sidebarActiveText } : {}) }}
-              onClick={() => setActivePage(item.name)}
+              onClick={() => { setActivePage(item.name); setWorkspaceMenuOpen(false); }}
             >
               <span className="nav-icon" style={{ display: "flex", flex: `0 0 ${24 * appearance.sidebarFontScale}px`, width: `${24 * appearance.sidebarFontScale}px`, height: `${24 * appearance.sidebarFontScale}px`, alignItems: "center", justifyContent: "center", lineHeight: 1, fontSize: `${18 * appearance.sidebarFontScale}px` }}>{item.icon}</span>
               <span className="nav-label" style={{ display: "block", lineHeight: 1.25, fontSize: `${12 * appearance.sidebarFontScale}px` }}>{item.name}</span>
@@ -3354,6 +3362,14 @@ export default function Home() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="outline-button workspace-menu-toggle"
+              aria-label={workspaceMenuOpen ? "Close workspace menu" : "Open workspace menu"}
+              aria-expanded={workspaceMenuOpen}
+              aria-controls="workspace-navigation"
+              onClick={() => setWorkspaceMenuOpen((open) => !open)}
+            >{workspaceMenuOpen ? "×" : "☰"}</button>
             <span className="online-label">
               <span className="status-dot" /> LOCAL WORKSPACE
             </span>
@@ -4956,6 +4972,7 @@ export default function Home() {
         .nav-item:hover, .nav-item.active { color: #4af17a; background: #14231a; border-color: #244a2e; }
         .nav-icon { flex: 0 0 24px; width: 24px; display: flex; align-items: center; justify-content: center; line-height: 1; text-align: center; }
         .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 8px 0; border-top: 1px solid #1d3021; color: #75917b; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .workspace-menu-toggle, .workspace-menu-backdrop { display: none; }
         .status-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #39ed70; box-shadow: 0 0 9px #39ed70; }
         .version { margin-left: auto; color: #4d6853; }
         .main-area { min-width: 0; flex: 1; padding: 29px 34px 18px; }
@@ -5547,7 +5564,10 @@ export default function Home() {
         }
         @media (max-width: 650px) {
           .app-shell { display: block; }
-          .sidebar { width: 100%; min-height: auto; padding: 15px; }
+          .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 1001; width: min(320px, 86vw); min-height: 100dvh; padding: 22px 17px; overflow-y: auto; transform: translateX(-105%); transition: transform .24s ease; box-shadow: 16px 0 45px rgba(0, 0, 0, .45); }
+          .sidebar.mobile-open { transform: translateX(0); }
+          .workspace-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 6px; font-size: 23px; line-height: 1; }
+          .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 1000; display: block; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(0, 0, 0, .58); }
           .brand { padding-bottom: 15px; }
           .side-label { padding: 0 10px 10px; margin-bottom: 10px; border-bottom: 1px solid #1d3021; }
           .navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
