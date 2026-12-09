@@ -172,3 +172,223 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: 3p
   .result-metrics { gap: 20px; flex-wrap: wrap; }
   footer { display: grid; gap: 8px; }
 }
+
+/* Rotation Action Buff Dropdown */
+.rotation-buff-dropdown {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid rgba(120, 220, 150, 0.25);
+  border-radius: 8px;
+  background: #101713;
+  overflow: hidden;
+}
+
+.rotation-buff-dropdown .rotation-buff-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  color: #a5e6b5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rotation-buff-dropdown .rotation-buff-title::-webkit-details-marker {
+  display: none;
+}
+
+.rotation-buff-dropdown .rotation-buff-title::after {
+  content: "+";
+  color: #8be6a5;
+  font-size: 1rem;
+}
+
+.rotation-buff-dropdown[open] .rotation-buff-title::after {
+  content: "−";
+}
+
+.rotation-buff-dropdown .rotation-buff-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(120, 220, 150, 0.25);
+}
+
+/* Buff name first, checkbox immediately after */
+.rotation-buff-dropdown .rotation-buff-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(120, 220, 150, 0.14);
+  border-radius: 0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.rotation-buff-dropdown .rotation-buff-check:last-child {
+  border-bottom: none;
+}
+
+.rotation-buff-dropdown .rotation-buff-check span {
+  order: 1;
+}
+
+.rotation-buff-dropdown .rotation-buff-check input {
+  order: 2;
+  margin: 0;
+  accent-color: #72db91;
+  cursor: pointer;
+}
+
+.rotation-buff-dropdown .rotation-buff-check:hover {
+  background: rgba(120, 220, 150, 0.08);
+}
+
+/* Buff Library Panel */
+.rotation-buff-creator {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.rotation-buff-library-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-top: 1px solid rgba(120, 220, 150, 0.25);
+}
+
+.rotation-buff-library-content p {
+  margin: 0;
+  color: #a5b5aa;
+  font-size: 0.85rem;
+}
+
+.rotation-buff-library-content label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rotation-buff-library-content input,
+.rotation-buff-library-content select {
+  width: 100%;
+}
+
+/* Buff Library and Saved Buffs Alignment */
+.rotation-buff-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+}
+
+.rotation-buff-panels .rotation-buff-creator {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.rotation-buff-panels > .rotation-buff-dropdown {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.rotation-buff-panels .rotation-buff-creator > details {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .rotation-buff-panels {
+    grid-template-columns: 1fr;
+  }
+}
+/* Saved Buff Library */
+.rotation-buff-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(120, 220, 150, 0.25);
+}
+
+.rotation-buff-saved-list > p {
+  margin: 4px 0;
+  color: #a5b5aa;
+  font-size: 0.85rem;
+}
+
+.rotation-buff-saved-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 8px;
+  border-bottom: 1px solid rgba(120, 220, 150, 0.14);
+}
+
+.rotation-buff-saved-item:last-child {
+  border-bottom: none;
+}
+
+.rotation-buff-saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rotation-buff-saved-info strong {
+  color: #e0f5e5;
+  font-size: 0.9rem;
+}
+
+.rotation-buff-saved-info small {
+  color: #9aaa9e;
+  font-size: 0.75rem;
+}
+
+.rotation-buff-saved-item .danger-button {
+  flex-shrink: 0;
+}
+/* Rotation Instructions Divider */
+.rotation-instructions {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(120, 220, 150, 0.25);
+}
+/* Go To Buff Library Button */
+.buff-library-jump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 14px;
+  padding: 8px 12px;
+  background: rgba(120, 220, 150, 0.08);
+  border: 1px solid rgba(120, 220, 150, 0.35);
+  border-radius: 6px;
+  color: #8be6a5;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.buff-library-jump:hover {
+  background: rgba(120, 220, 150, 0.18);
+  border-color: #8be6a5;
+  color: #c4f5d0;
+}

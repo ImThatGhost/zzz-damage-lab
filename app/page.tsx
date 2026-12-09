@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type InputHTMLAttributes } from "react";
@@ -41,6 +41,10 @@ const gradientControl = (color: string): GradientControlSettings => ({ enabled: 
 type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string };
 const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "" };
 type ComparisonImageAppearance = Pick<AppearanceSettings, "accent" | "background" | "gradient" | "gradientColors" | "gradientStyle" | "gradientAngle" | "gradientRadius" | "gradientX" | "gradientY" | "panel" | "panelGradient" | "text" | "textOutline" | "textOutlineColor" | "textOutlineWidth"> & { panelBorder: string; portraitBorderColor: string; portraitBorderWidth: number; singleAgentPortraitPosition: "right" | "build" | "panel"; rightPanelImage: string; rightPanelImageWidth: number; rightPanelImageHeight: number; panelImageX: number; panelImageY: number; panelImageZoom: number; rightPanelArtistCredit: string; panelPortraitX: number; panelPortraitY: number; panelPortraitSize: number };
+type ComparisonLayerKey = "header" | "builds" | "sideArt" | "footer";
+type ComparisonLayerLayout = Record<ComparisonLayerKey, { x: number; y: number; scale: number }>;
+const defaultComparisonLayerLayout: ComparisonLayerLayout = { header: { x: 0, y: 0, scale: 1 }, builds: { x: 0, y: 0, scale: 1 }, sideArt: { x: 0, y: 0, scale: 1 }, footer: { x: 0, y: 0, scale: 1 } };
+const comparisonLayerNames: Array<[ComparisonLayerKey, string]> = [["header", "Title & header"], ["builds", "Build cards & stats"], ["sideArt", "Side image panel"], ["footer", "Footer"]];
 const imageAppearanceFromSite = (appearance: AppearanceSettings): ComparisonImageAppearance => ({ accent: appearance.accent, background: appearance.background, gradient: appearance.gradient, gradientColors: [...appearance.gradientColors], gradientStyle: appearance.gradientStyle, gradientAngle: appearance.gradientAngle, gradientRadius: appearance.gradientRadius, gradientX: appearance.gradientX, gradientY: appearance.gradientY, panel: appearance.panel, panelGradient: { ...appearance.panelGradient, colors: [...appearance.panelGradient.colors] }, panelBorder: appearance.border, portraitBorderColor: appearance.accent, portraitBorderWidth: 2, singleAgentPortraitPosition: "right", rightPanelImage: "", rightPanelImageWidth: 0, rightPanelImageHeight: 0, panelImageX: 50, panelImageY: 50, panelImageZoom: 100, rightPanelArtistCredit: "", panelPortraitX: 50, panelPortraitY: 8, panelPortraitSize: 52, text: appearance.text, textOutline: appearance.textOutline, textOutlineColor: appearance.textOutlineColor, textOutlineWidth: appearance.textOutlineWidth });
 
 function readComparisonPanelImage(file: File, onRead: (dataUrl: string, width: number, height: number) => void) {
@@ -199,9 +203,46 @@ function readCatalogIcon(file: File, onRead: (dataUrl: string) => void) {
   };
   reader.readAsDataURL(file);
 }
+type RotationStep = {
+  id: number;
+  ability: string;
+  multiplier: string;
+  hits: string;
+  maimMultiplier: string;
+  maimInstances: string;
+  skillLevel?: string;
+  anomalyProc?: boolean;
+  anomalyType?: string;
+  apMultiplier?: string;
+  polaritySkillLevel?: string;
+  originalDisorderShare?: string;
+  sourceAnomalyAp?: string;
+  sourceAnomalyElement?: string;
+  sunnasCatGaze?: "Attack" | "Anomaly";
+  isMaimAction?: boolean;
+  isEmberburst?: boolean;
+  embermark?: string;
+  isAftershock?: boolean;
+  aftershockProvider?: string;
+  fangedMetalActive?: boolean;
+  cissiaVenomGain?: string;
+  cissiaExtraEnergy?: string;
+  kitStackGain?: string;
+  kitStackSpend?: string;
+  inStun?: boolean;
+  inEtherVeil?: boolean;
+  buffIds?: string[];
+  timeSeconds?: string;
+};
 
+type RotationBuff = {
+  id: string;
+  name: string;
+  source: string;
+  stat: string;
+  value: number;
+};
 
-type RotationStep = { id: number; ability: string; multiplier: string; hits: string; maimMultiplier: string; maimInstances: string; skillLevel?: string; anomalyProc?: boolean; anomalyType?: string; apMultiplier?: string; polaritySkillLevel?: string; originalDisorderShare?: string; sourceAnomalyAp?: string; sourceAnomalyElement?: string; sunnasCatGaze?: "Attack" | "Anomaly"; isMaimAction?: boolean; isEmberburst?: boolean; embermark?: string; isAftershock?: boolean; aftershockProvider?: string; fangedMetalActive?: boolean; cissiaVenomGain?: string; cissiaExtraEnergy?: string; kitStackGain?: string; kitStackSpend?: string; inStun?: boolean; inEtherVeil?: boolean };
 const anomalyProcTypes = [
   { name: "Assault", multiplier: 713 },
   { name: "Shatter", multiplier: 500 },
@@ -336,7 +377,36 @@ function scaleMoveMultiplier(value: string, fromLevel: number, toLevel: number) 
   if (!Number.isFinite(multiplier)) return value;
   return (multiplier * (1 + multiplierGrowthPerLevel * (toLevel - fromLevel))).toFixed(1);
 }
-function newRotationStep(ability: string, agentName = "", maxLevel = 12): RotationStep { const level12 = level12AbilityDamage(agentName, ability); return { id: Date.now() + Math.random(), ability, multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, maxLevel), hits: "1", maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, maxLevel), maimInstances: Number(level12?.maimMultiplier) > 0 ? "1" : "0", skillLevel: String(maxLevel) }; }
+
+function newRotationStep(
+  ability: string,
+  agentName = "",
+  maxLevel = 12
+): RotationStep {
+  const level12 = level12AbilityDamage(agentName, ability);
+
+  return {
+    id: Date.now() + Math.random(),
+    ability,
+    multiplier: scaleMoveMultiplier(
+      level12?.multiplier ?? "0",
+      12,
+      maxLevel
+    ),
+    hits: "1",
+    maimMultiplier: scaleMoveMultiplier(
+      level12?.maimMultiplier ?? "0",
+      12,
+      maxLevel
+    ),
+    maimInstances: Number(level12?.maimMultiplier) > 0 ? "1" : "0",
+    skillLevel: String(maxLevel),
+
+    // New rotation buff properties
+    buffIds: [],
+    timeSeconds: "0"
+  };
+}
 
 type AdditionalAbilityRule = {
   requirement: string;
@@ -947,6 +1017,7 @@ export default function Home() {
   const [buildName, setBuildName] = useState("My Build");
   const [characterBuildName, setCharacterBuildName] = useState("Character Build");
   const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
+  const [rotationBuffOptions, setRotationBuffOptions] = useState<RotationBuff[]>([]);
   const [customRotationMovesByAgent, setCustomRotationMovesByAgent] = useState<Record<string, string[]>>({});
   const [customRotationMoveScalings, setCustomRotationMoveScalings] = useState<Record<string, Record<string, string>>>({});
   const [customRotationMovesReady, setCustomRotationMovesReady] = useState(false);
@@ -981,6 +1052,8 @@ export default function Home() {
   const [comparisonPreviewDirty, setComparisonPreviewDirty] = useState(false);
   const [comparisonPreviewTitle, setComparisonPreviewTitle] = useState("BUILD DAMAGE COMPARISON");
   const [comparisonPreviewDescription, setComparisonPreviewDescription] = useState("");
+  const [comparisonManualMode, setComparisonManualMode] = useState(false);
+  const [comparisonLayerLayout, setComparisonLayerLayout] = useState<ComparisonLayerLayout>(defaultComparisonLayerLayout);
   const [comparisonImageAppearance, setComparisonImageAppearance] = useState<ComparisonImageAppearance>(imageAppearanceFromSite(defaultAppearance));
   const [comparisonPortraitDragPosition, setComparisonPortraitDragPosition] = useState<{ x: number; y: number } | null>(null);
   const [comparisonPanelImageDragPosition, setComparisonPanelImageDragPosition] = useState<{ startX: number; startY: number; initialX: number; initialY: number; x: number; y: number } | null>(null);
@@ -1142,9 +1215,11 @@ export default function Home() {
     try {
       const saved = window.localStorage.getItem("zzz-damage-lab-comparison-preview");
       if (saved) {
-        const parsed = JSON.parse(saved) as { title?: unknown; description?: unknown; imageAppearance?: Partial<ComparisonImageAppearance> };
+        const parsed = JSON.parse(saved) as { title?: unknown; description?: unknown; imageAppearance?: Partial<ComparisonImageAppearance>; manualMode?: unknown; layerLayout?: Partial<ComparisonLayerLayout> };
         if (typeof parsed.title === "string") setComparisonPreviewTitle(parsed.title);
         if (typeof parsed.description === "string") setComparisonPreviewDescription(parsed.description);
+        if (typeof parsed.manualMode === "boolean") setComparisonManualMode(parsed.manualMode);
+        if (parsed.layerLayout) setComparisonLayerLayout({ ...defaultComparisonLayerLayout, ...parsed.layerLayout });
         const savedTheme = parsed.imageAppearance;
         const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
         if (savedTheme) {
@@ -1738,7 +1813,12 @@ export default function Home() {
   const isStepInEtherVeil = (step: RotationStep) => step.inEtherVeil ?? etherVeilActive;
   const rotationDamageBonusMultiplier = (step: RotationStep) => {
     const veilBonus = selectedWEngine?.name === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0;
-    return Math.max(0, 1 + (damageBonusPercent - cloudcleaveVeilDamageBonus + veilBonus) / 100);
+    const actionBuffBonus = getActionBuffTotals(step).damageBonus;
+
+    return Math.max(
+      0,
+      1 + (damageBonusPercent - cloudcleaveVeilDamageBonus + veilBonus + actionBuffBonus) / 100
+    );
   };
   const anomalyDamageBonusMultiplier = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100);
   const sharpDamageMultiplier = Math.max(0, 1 + (Number(sharpDamageBonus) || 0) / 100);
@@ -1848,9 +1928,47 @@ export default function Home() {
   const kitStacksAfter = (agentName: string, step: RotationStep) => agentName === "Cissia"
     ? cissiaVenomStacksAfter(step)
     : Math.max(0, kitStacksBefore(agentName, step) + (Number(step.kitStackGain) || 0) - (Number(step.kitStackSpend) || 0));
+    const getActionBuffTotals = (step: RotationStep) => {
+  const selectedBuffs = rotationBuffOptions.filter((buff) =>
+    (step.buffIds ?? []).includes(buff.id)
+  );
+
+  const getTotal = (stat: string) =>
+    selectedBuffs
+      .filter((buff) => buff.stat === stat)
+      .reduce((total, buff) => total + buff.value, 0);
+
+  return {
+    atkPercent: getTotal("ATK%"),
+    flatAtk: getTotal("ATK"),
+    critRate: getTotal("Crit Rate"),
+    critDamage: getTotal("Crit DMG"),
+    damageBonus: getTotal("DMG%"),
+    anomalyProficiency: getTotal("Anomaly Proficiency"),
+  };
+};
   const calculateRotationStepDamage = (step: RotationStep) => {
     const fangedMultiplier = teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1;
     const calculateBaseDamage = () => {
+      const actionBuffs = getActionBuffTotals(step);
+      const actionDamageMultiplier = 1 + actionBuffs.damageBonus / 100;
+
+const actionAttack =
+  ((Number(getFinalStatTotal("ATK")) || 0) + actionBuffs.flatAtk) *
+  (1 + actionBuffs.atkPercent / 100);
+
+const actionCritRate =
+  (Number(getFinalStatTotal("Crit Rate")) || 0) + actionBuffs.critRate;
+
+const actionCritDamage =
+  (Number(getFinalStatTotal("Crit DMG")) || 0) + actionBuffs.critDamage;
+
+const actionCritMultiplier =
+  critMode === "Expected"
+    ? 1 + Math.min(100, actionCritRate) / 100 * actionCritDamage / 100
+    : critMode === "Critical"
+      ? 1 + actionCritDamage / 100
+      : 1;
     const multiplier = Math.max(0, Number(step.multiplier) || 0) / 100;
     const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
     const cissiaVenomBefore = cissiaVenomStacksBefore(step);
@@ -1882,8 +2000,8 @@ export default function Home() {
       return (Number(getFinalStatTotal("ATK")) || 0) * gazeMultiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * gazeCrit;
     }
     if (step.anomalyProc) {
-      const anomalyCritMultiplier = anomalyCanCrit ? critMultiplier : 1;
-      const attack = Number(getFinalStatTotal("ATK")) || 0;
+      const anomalyCritMultiplier = anomalyCanCrit ? actionCritMultiplier : 1;
+      const attack = actionAttack;
       const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
       if (step.anomalyType === "Polarity Disorder") {
         const originalDisorderShare = Math.max(0, Number(step.originalDisorderShare) || 0) / 100;
@@ -1897,12 +2015,12 @@ export default function Home() {
       }
       return attack * multiplier * hits * anomalyProficiencyMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
     }
-    const moveBase = isSharpDamage ? baseDamageStat : Number(getFinalStatTotal("ATK")) || 0;
-    const moveCrit = isSharpDamage ? armorerLacerationMultiplier : critMultiplier;
+    const moveBase = isSharpDamage ? baseDamageStat : actionAttack;
+   const moveCrit = isSharpDamage ? armorerLacerationMultiplier : actionCritMultiplier;
     const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
     const corrodeBoneMove = level12AbilityDamage("Cissia", "Corrode Bone");
     const corrodeBoneMultiplier = Math.max(0, Number(corrodeBoneMove?.multiplier) || 0) / 100 * (1 + multiplierGrowthPerLevel * ((Number(step.skillLevel) || 12) - 12));
-    const cissiaCashoutDamage = cissiaCashoutStacks * (Number(getFinalStatTotal("ATK")) || 0) * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    const cissiaCashoutDamage = cissiaCashoutStacks * actionAttack * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
     const maimMultiplierForStep = Math.max(0, Number(step.maimMultiplier) || 0) / 100;
     const maimHits = Math.min(3, Math.max(0, Math.floor(Number(step.maimInstances) || 0)));
     const maim = isSharpDamage && step.isMaimAction ? baseDamageStat * maimMultiplierForStep * rotationDamageBonusMultiplier(step) * sharpDamageMultiplier * armorerLacerationMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * maimHits : 0;
@@ -2468,7 +2586,7 @@ export default function Home() {
     const imageFor = (url: string) => artwork.get(url) ?? "";
     const width = showRightImagePanel ? 1770 : 1500;
     const headerHeight = 190;
-    const rowHeight = 250;
+    const rowHeight = 260;
     const height = headerHeight + capturedBuilds.length * rowHeight + 48;
     const rows = capturedBuilds.map(({ snapshot, index }, rowIndex) => {
       const item = snapshot!;
@@ -2514,7 +2632,7 @@ export default function Home() {
       const contributionGraphEntries = contributionEntries.slice(0, 3);
       const contributionGraphStep = 42;
       const contributionGraphStartY = y + 123 - ((Math.max(1, contributionGraphEntries.length) - 1) * contributionGraphStep + 20) / 2;
-      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionGraphEntries.map((entry, graphIndex) => { const graphY = contributionGraphStartY + graphIndex * contributionGraphStep; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionGraphBarWidth * entry.damage / maxAgentRotationDamage) : 0; return `<rect x="${contributionGraphBarX}" y="${graphY}" width="${contributionGraphBarWidth}" height="8" rx="4" fill="#29352d" stroke="#526b58" stroke-width=".7"/><rect x="${contributionGraphBarX}" y="${graphY}" width="${barWidth}" height="8" rx="4" fill="#39e56e"/><text x="${damageShareColumnCenter}" y="${graphY + 21}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${escapeSvg(entry.agent)} · ${percent.toFixed(0)}%</text>`; }).join("")}`;
+      const contributionGraph = `<text x="${damageShareColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing=".5" fill="#000000">DAMAGE SHARE</text>${contributionGraphEntries.map((entry, graphIndex) => { const graphY = contributionGraphStartY + graphIndex * contributionGraphStep; const percent = totalTeamRotationDamage > 0 ? entry.damage / totalTeamRotationDamage * 100 : 0; const barWidth = maxAgentRotationDamage > 0 ? Math.max(1, contributionGraphBarWidth * entry.damage / maxAgentRotationDamage) : 0; return `<rect x="${contributionGraphBarX}" y="${graphY}" width="${contributionGraphBarWidth}" height="8" rx="4" fill="#29352d" stroke="#526b58" stroke-width=".7"/><rect x="${contributionGraphBarX}" y="${graphY}" width="${barWidth}" height="8" rx="4" fill="#39e56e"/><text x="${damageShareColumnCenter}" y="${graphY + 22}" text-anchor="middle" font-size="12" font-weight="800" fill="#000000">${escapeSvg(entry.agent)} · ${percent.toFixed(0)}%</text>`; }).join("")}`;
       const teammatePortraitSize = 52;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
@@ -2598,7 +2716,7 @@ export default function Home() {
       const engineIconX = engineColumnCenter - engineIconSize / 2;
       const engineEntry = allWEngines.find((entry) => entry.name === item.engine);
       const engineImage = imageFor(engineEntry?.imageUrl ?? "");
-      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 58}" width="${engineIconSize}" height="${engineIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 58}" width="${engineIconSize}" height="${engineIconSize}" rx="7" fill="#29352d" stroke="#526258"/>`;
+      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 68}" width="${engineIconSize}" height="${engineIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 68}" width="${engineIconSize}" height="${engineIconSize}" rx="7" fill="#29352d" stroke="#526258"/>`;
       const engineNameLines = (item.engine || "None").match(/.{1,10}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean) ?? [item.engine || "None"];
       const driveSetGroups = item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }));
       const driveColumnCenter = (layoutX(600) + layoutX(770)) / 2;
@@ -2632,7 +2750,7 @@ export default function Home() {
       }).join("");
       const notesStartY = y + 123 - Math.max(0, noteLines.length - 1) * 8.5;
       const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${notesStartY + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
-      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineColumnCenter}" y="${y + 158 + lineIndex * 27}" text-anchor="middle" font-size="25" font-weight="800" fill="#000000">${escapeSvg(line)}</text>`).join("");
+      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineColumnCenter}" y="${y + 168 + lineIndex * 27}" text-anchor="middle" font-size="25" font-weight="800" fill="#000000">${escapeSvg(line)}</text>`).join("");
       const rowHeaderRules = `<g stroke="#526258" stroke-width="1">${rowHasAgentIdentity ? `<line x1="${layoutX(111)}" y1="${y + 55}" x2="${layoutX(190)}" y2="${y + 55}"/><line x1="${layoutX(206)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>` : `<line x1="${layoutX(48)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>`}<line x1="${layoutX(292)}" y1="${y + 55}" x2="${layoutX(438)}" y2="${y + 55}"/><line x1="${layoutX(452)}" y1="${y + 55}" x2="${layoutX(593)}" y2="${y + 55}"/><line x1="${layoutX(607)}" y1="${y + 55}" x2="${layoutX(763)}" y2="${y + 55}"/><line x1="${layoutX(777)}" y1="${y + 55}" x2="${layoutX(918)}" y2="${y + 55}"/><line x1="${layoutX(932)}" y1="${y + 55}" x2="${layoutX(1078)}" y2="${y + 55}"/><line x1="${layoutX(1092)}" y1="${y + 55}" x2="${hasNotes ? 1258 : 1463}" y2="${y + 55}"/>${hasNotes ? `<line x1="1272" y1="${y + 55}" x2="1463" y2="${y + 55}"/>` : ""}</g>`;
       return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineColumnCenter}" y="${y + 127}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
     }).join("");
@@ -2722,7 +2840,16 @@ export default function Home() {
     const headerAgentAnchor = showRightImagePanel ? "middle" : "start";
     const headerAgentPanels = agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="${headerAgentX}" y="29" text-anchor="${headerAgentAnchor}" font-size="10" font-weight="800" fill="#000000">${showRightImagePanel ? `BUILD ${String.fromCharCode(65 + testedBuildIndex)} · TESTED AGENT` : "Tested Agent:"}</text><text x="${headerAgentX}" y="50" text-anchor="${headerAgentAnchor}" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}`;
     const headerPanelDividers = showRightImagePanel ? `<line x1="610" y1="18" x2="610" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/><line x1="1035" y1="18" x2="1035" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/><line x1="1205" y1="18" x2="1205" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/>` : "";
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/>${rightImagePanel}${rightPanelCreditMarkup}<text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}${headerPanelDividers}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
+    const comparisonLayer = (key: ComparisonLayerKey, centerX: number, centerY: number, contents: string) => {
+      if (!comparisonManualMode) return contents;
+      const layer = comparisonLayerLayout[key];
+      return `<g transform="translate(${layer.x} ${layer.y}) translate(${centerX} ${centerY}) scale(${layer.scale}) translate(${-centerX} ${-centerY})">${contents}</g>`;
+    };
+    const headerLayer = comparisonLayer("header", 750, 95, `<text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}${headerPanelDividers}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>`);
+    const buildLayer = comparisonLayer("builds", 750, headerHeight + (capturedBuilds.length * rowHeight) / 2, rows);
+    const sideArtLayer = comparisonLayer("sideArt", 1635, height / 2, `${rightImagePanel}${rightPanelCreditMarkup}`);
+    const footerLayer = comparisonLayer("footer", 750, height - 16, `<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text>`);
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/>${sideArtLayer}${headerLayer}${buildLayer}${footerLayer}</svg>`;
     const imageColors = comparisonImageAppearance.gradientColors.length > 1 ? comparisonImageAppearance.gradientColors : [comparisonImageAppearance.background, comparisonImageAppearance.background];
     const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${color}"/>`).join("");
     const radians = comparisonImageAppearance.gradientAngle * Math.PI / 180;
@@ -5070,8 +5197,199 @@ export default function Home() {
                 <div className="rotation-saved-picker"><label>SAVED ROTATIONS<select value={savedRotations.some((item) => item.id === selectedRotationId && item.agent === currentAgent.name) ? selectedRotationId : ""} onChange={(event) => loadSavedRotation(event.target.value)}><option value="">Choose a saved rotation</option>{savedRotations.filter((item) => item.agent === currentAgent.name).map((item) => { const savedBuild = savedCharacterBuilds.find((build) => build.id === item.buildId); return <option key={item.id} value={item.id}>{item.name} · {savedBuild?.name ?? "Current setup"} · {item.mindscape ?? "M0"}</option>; })}</select></label>{(() => { const saved = savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name); return <button type="button" className={`favorite-toggle ${saved && isFavorite("rotation", saved.id) ? "is-favorite" : ""}`} aria-pressed={Boolean(saved && isFavorite("rotation", saved.id))} aria-label={saved && isFavorite("rotation", saved.id) ? "Remove rotation from favorites" : "Add rotation to favorites"} title={saved ? "Toggle rotation favorite" : "Save a rotation to favorite it"} disabled={!saved} onClick={() => saved && toggleFavorite("rotation", saved.id, saved.name)}>{saved && isFavorite("rotation", saved.id) ? "★" : "☆"}</button>; })()}</div>
                 <button className="danger-button" disabled={!savedRotations.some((item) => item.id === selectedRotationId)} onClick={() => { setSavedRotations((previous) => previous.filter((item) => item.id !== selectedRotationId)); setSelectedRotationId(""); }}>DELETE ROTATION</button>
               </div>
-              <p className="muted-note">Rotations are saved separately for each agent on this device. Skill levels cap at {skillLevelCap(mindscape)} for {mindscape}. Move multipliers default to Gachabase Level 12 values, with multi-hit rows summed for a complete action; higher levels scale automatically by an estimated 4.6% of the Lv. 12 value per level. Moves with no direct damage use 0%. Hits repeats the action. Anomaly Proc is available for every agent; set its multiplier as a percent of ATK. Its damage uses current AP, anomaly level, bonuses, crit setting, and target defenses. Maim values are separate for Armorer moves.</p>
-              {(() => { const steps = rotationStepsByAgent[currentAgent.name] ?? []; const options = currentAgent.isCustom ? (customRotationMovesByAgent[currentAgent.name] ?? []) : [...rotationAbilityOptions(currentAgent.name, sunnaCatGazeEligible || steps.some((item) => Boolean(item.sunnasCatGaze)), currentAgent.name === "Sunbringer" || steps.some((item) => item.isEmberburst), aftershockEligible || steps.some((item) => item.isAftershock)), "__ANOMALY_PROC__"]; const saveSteps = (next: RotationStep[]) => setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: next })); const stepDamage = calculateRotationStepDamage; const total = steps.reduce((sum, step) => sum + stepDamage(step), 0); const stackResourceName = currentAgent.name === "Cissia" ? "Venom" : (kitStackResourceNamesByAgent[currentAgent.name]?.trim() || "Kit stacks"); return <><div className="rotation-total cissia-venom-panel"><div className="kit-resource-summary"><button className="outline-button" onClick={() => setKitStackResourceVisibleByAgent((previous) => ({ ...previous, [currentAgent.name]: !(previous[currentAgent.name] ?? true) }))}>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? "HIDE RESOURCE" : "SHOW RESOURCE"}</button>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><hr className="kit-resource-divider" /><span>{`${stackResourceName.toUpperCase()} REMAINING`}</span><strong>{kitStacksAfter(currentAgent.name, steps[steps.length - 1] ?? { id: -1, ability: "", multiplier: "0", hits: "0", maimMultiplier: "0", maimInstances: "0" })}</strong></>}</div>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <div className="kit-resource-settings">{currentAgent.name === "Cissia" ? <><label>STARTING VENOM<NumberStepper type="number" min="0" step="1" value={cissiaStartingVenomByAgent.Cissia ?? (Number(mindscape.replace("M", "")) >= 1 ? "6" : "3")} onChange={(event) => setCissiaStartingVenomByAgent((previous) => ({ ...previous, Cissia: event.target.value }))} /></label><button className="outline-button" onClick={() => setCissiaStartingVenomByAgent((previous) => { const { Cissia: _cissia, ...rest } = previous; return rest; })}>USE MINDscape DEFAULT</button></> : <><label>STARTING {stackResourceName.toUpperCase()}<NumberStepper type="number" min="0" step="1" value={kitStartingStacksByAgent[currentAgent.name] ?? "0"} onChange={(event) => setKitStartingStacksByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label><label>RESOURCE NAME<input type="text" maxLength={40} value={kitStackResourceNamesByAgent[currentAgent.name] ?? ""} placeholder="Kit stacks" onChange={(event) => setKitStackResourceNamesByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label></>}</div>}</div><div className="rotation-step-list">{steps.length ? steps.map((step, index) => <article className="rotation-step" key={step.id}><div className="rotation-step-heading"><strong>{String(index + 1).padStart(2, "0")}</strong><div className="rotation-step-actions"><button className="outline-button" aria-label={`Move action ${index + 1} up`} title="Move action up" disabled={index === 0} onClick={() => { const reordered = [...steps]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; saveSteps(reordered); }}>↑</button><button className="outline-button" aria-label={`Move action ${index + 1} down`} title="Move action down" disabled={index === steps.length - 1} onClick={() => { const reordered = [...steps]; [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]]; saveSteps(reordered); }}>↓</button><button className="small-button danger-button" onClick={() => saveSteps(steps.filter((item) => item.id !== step.id))}>REMOVE</button></div></div>{(!currentAgent.isCustom || options.length > 0) && <label>{currentAgent.isCustom ? "Custom move" : "Gachabase ability"}<select value={step.anomalyProc ? "__ANOMALY_PROC__" : currentAgent.isCustom && !options.includes(step.ability) ? "" : step.ability} onChange={(event) => { const next = steps.map((item) => { if (item.id !== step.id) return item; const ability = event.target.value; if (ability === "__ANOMALY_PROC__") return configureAnomalyProcStep(item, item.anomalyType ?? defaultAnomalyType(currentAgent.element), currentAgent.element, currentAgent.name, mindscape); const level12 = level12AbilityDamage(currentAgent.name, ability); return { ...item, ability, anomalyProc: false, cissiaVenomGain: "0", cissiaExtraEnergy: ability === "EX Special Attack: Venomous Bite" ? (item.cissiaExtraEnergy ?? "0") : "0", multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, Number(item.skillLevel) || 12), maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, Number(item.skillLevel) || 12), maimInstances: level12?.maimMultiplier && Number(level12.maimMultiplier) > 0 ? "1" : "0" }; }); saveSteps(next); }}>{currentAgent.isCustom && <option value="">Choose a custom move</option>}{options.map((ability) => <option key={ability} value={ability}>{ability === "__ANOMALY_PROC__" ? "Anomaly Proc" : ability}</option>)}</select></label>}{step.isAftershock && <label>AFTERSHOCK SOURCE<select value={step.aftershockProvider ?? teamAftershockProviders[0] ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, aftershockProvider: event.target.value, skillLevel: String(aftershockSkillCap(event.target.value)), multiplier: aftershockStepMultiplier(event.target.value), hits: "1" } : item))}>{teamAftershockProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>}{!agentMoveCatalogByName.has(currentAgent.name) && !currentAgent.isCustom && !step.anomalyProc && <label>Exact move title (optional)<input value={step.ability} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, ability: event.target.value } : item))} placeholder="Copy the full move name from Gachabase" /></label>}<>{step.anomalyProc && <label>Anomaly type<select value={step.anomalyType ?? defaultAnomalyType(currentAgent.element)} onChange={(event) => { const type = event.target.value; saveSteps(steps.map((item) => item.id === step.id ? configureAnomalyProcStep(item, type, currentAgent.element, currentAgent.name, mindscape) : item)); }}>{anomalyProcTypes.map((type) => <option key={type.name} value={type.name}>{type.name}{type.name === "Abloom" ? " (AP-scaled)" : type.name === "Polarity Disorder" ? " (base + AP)" : ` (${type.multiplier}% ATK)`}</option>)}</select></label>}<div className="rotation-input-grid">{!step.anomalyProc && step.ability !== "Venom Count" && <label>Skill level (max {step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)})<NumberStepper type="number" min="1" max={step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)} step="1" value={step.skillLevel ?? "12"} onChange={(event) => { const levelCap = step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape); const value = Math.min(levelCap, Math.max(1, Number(event.target.value) || 1)); const oldLevel = Number(step.skillLevel) || 12; saveSteps(steps.map((item) => item.id === step.id ? { ...item, skillLevel: String(value), multiplier: scaleMoveMultiplier(item.multiplier, oldLevel, value), maimMultiplier: scaleMoveMultiplier(item.maimMultiplier, oldLevel, value) } : item)); }} /></label>}{(!step.anomalyProc || step.anomalyType !== "Abloom") && step.ability !== "Venom Count" && <label>{step.anomalyProc ? step.anomalyType === "Polarity Disorder" ? "Original Disorder base multiplier (% ATK)" : step.anomalyType === "Abloom" ? "Abloom base multiplier (% ATK)" : "Anomaly proc multiplier override (% ATK)" : "Multiplier (%)"}<NumberStepper type="number" min="0" step="0.1" value={step.multiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, multiplier: event.target.value } : item))} /></label>}{step.anomalyProc && step.anomalyType === "Polarity Disorder" && <><label>Polarity skill level<NumberStepper type="number" min="1" max="16" step="1" value={step.polaritySkillLevel ?? "12"} onChange={(event) => { const level = Math.min(16, Math.max(1, Number(event.target.value) || 1)); saveSteps(steps.map((item) => item.id === step.id ? { ...item, polaritySkillLevel: String(level), apMultiplier: String(725 + 225 * level) } : item)); }} /></label><label>Polarity share of original Disorder (%)<NumberStepper type="number" min="0" step="0.1" value={step.originalDisorderShare ?? "15"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, originalDisorderShare: event.target.value } : item))} /></label><label>AP multiplier (%)<NumberStepper type="number" min="0" step="1" value={step.apMultiplier ?? "3425"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, apMultiplier: event.target.value } : item))} /></label></>}{step.anomalyProc && step.anomalyType === "Abloom" && <><label>Source Anomaly element<select value={step.sourceAnomalyElement ?? "Physical"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyElement: event.target.value } : item))}>{Object.keys(abloomApRates).map((element) => <option key={element} value={element}>{element}</option>)}</select></label><label>Source Anomaly Proficiency (blank uses current AP)<NumberStepper type="number" min="0" step="1" value={step.sourceAnomalyAp ?? ""} placeholder={`Current build AP (${Math.round(Number(getFinalStatTotal("Anomaly Proficiency")) || 0)})`} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyAp: event.target.value } : item))} /></label></>}{currentAgent.name === "Cissia" && step.ability === "Venom Count" ? ((kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? <div className="rotation-cissia-count"><span>Venom after this move</span><strong>{cissiaVenomStacksAfter(step)}</strong></div> : null) : <label>{currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? "Corrode Bone triggers" : "Hits"}<NumberStepper type="number" min="0" step="1" value={step.hits} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, hits: event.target.value } : item))} /></label>}{currentAgent.name !== "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><label>{stackResourceName} gained<NumberStepper type="number" min="0" step="1" value={step.kitStackGain ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackGain: event.target.value } : item))} /></label><label>{stackResourceName} spent<NumberStepper type="number" min="0" step="1" value={step.kitStackSpend ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackSpend: event.target.value } : item))} /></label><div className="rotation-cissia-count"><span>{stackResourceName} after this move</span><strong>{kitStacksAfter(currentAgent.name, step)}</strong></div></>}{currentAgent.name === "Cissia" && step.ability === "EX Special Attack: Venomous Bite" && <label>Extra energy consumed<NumberStepper type="number" min="0" max="60" step="20" value={step.cissiaExtraEnergy ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, cissiaExtraEnergy: String(Math.min(60, Math.max(0, Number(event.target.value) || 0))) } : item))} /></label>}{currentAgent.name === "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <small className="form-hint">Venom after this move: {cissiaVenomStacksAfter(step)}. Kit gains are applied automatically; Corrode Bone consumes one stack per trigger, and Serpent&apos;s Kiss cashes out all remaining Venom.</small>}<label className="rotation-stun-check"><input type="checkbox" checked={step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive))} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inStun: event.target.checked } : item))} /><span>In Stun</span></label>{etherVeilToggleAvailable && <label className="rotation-veil-check"><input type="checkbox" checked={step.inEtherVeil ?? etherVeilActive} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inEtherVeil: event.target.checked } : item))} /><span>In Ether Veil</span></label>}{teamHasFangedMetalFourPiece && <label className="rotation-fanged-check"><input type="checkbox" checked={step.fangedMetalActive === true} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, fangedMetalActive: event.target.checked } : item))} /><span>Fanged Metal 4pc</span></label>}{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div><div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
+<p className="rotation-instructions">
+  Rotations are saved separately for each agent on this device. Skill levels cap at 12 for M0. Move multipliers default to Gachabase Level 12 values, with multi-hit rows summed for a complete action; higher levels scale automatically by an estimated 4.6% of the Lv. 12 value per level. Moves with no direct damage use 0%. Hits repeats the action. Anomaly Proc is available for every agent; set its multiplier as a percent of ATK. Its damage uses current AP, anomaly level, bonuses, crit setting, and target defenses. Maim values are separate for Armorer moves.
+</p>
+              
+<div className="rotation-buff-panels">
+  {/* BUFF LIBRARY */}
+  <div className="rotation-buff-creator">
+    <details id="rotation-buff-library" className="rotation-buff-dropdown">
+      <summary className="rotation-buff-title">
+        BUFF LIBRARY
+      </summary>
+
+      <div className="rotation-buff-library-content">
+        <p>Create buffs that can be assigned to any rotation action.</p>
+
+        <label>
+          Buff name
+          <input
+            id="rotation-buff-name"
+            type="text"
+            placeholder="Example: Sunna ATK Buff"
+          />
+        </label>
+
+        <label>
+          Source
+          <input
+            id="rotation-buff-source"
+            type="text"
+            placeholder="Example: Sunna EX Special"
+          />
+        </label>
+
+        <label>
+          Stat
+          <select id="rotation-buff-stat" defaultValue="ATK%">
+            <option value="ATK%">ATK%</option>
+            <option value="ATK">Flat ATK</option>
+            <option value="HP%">HP%</option>
+            <option value="DEF%">DEF%</option>
+            <option value="Crit Rate">Crit Rate</option>
+            <option value="Crit DMG">Crit DMG</option>
+            <option value="DMG%">DMG Bonus</option>
+            <option value="DEF Ignore%">DEF Ignore</option>
+            <option value="PEN">PEN</option>
+            <option value="PEN Ratio">PEN Ratio</option>
+            <option value="Anomaly Proficiency">Anomaly Proficiency</option>
+            <option value="Anomaly Mastery">Anomaly Mastery</option>
+          </select>
+        </label>
+
+        <label>
+          Buff value
+          <input
+            id="rotation-buff-value"
+            type="number"
+            min="0"
+            step="0.1"
+            defaultValue="40"
+          />
+        </label>
+
+        <button
+          className="green-button"
+          onClick={() => {
+            const name = (document.getElementById("rotation-buff-name") as HTMLInputElement).value.trim();
+            const source = (document.getElementById("rotation-buff-source") as HTMLInputElement).value.trim();
+            const stat = (document.getElementById("rotation-buff-stat") as HTMLSelectElement).value;
+            const value = Number((document.getElementById("rotation-buff-value") as HTMLInputElement).value);
+
+            if (!name || !Number.isFinite(value) || value < 0) return;
+
+            setRotationBuffOptions((previous) => [
+              ...previous,
+              {
+                id: `buff-${Date.now()}`,
+                name,
+                source,
+                stat,
+                value,
+              },
+            ]);
+          }}
+        >
+          CREATE BUFF
+        </button>
+      </div>
+    </details>
+  </div>
+
+  {/* SAVED BUFFS */}
+  <details className="rotation-buff-dropdown">
+    <summary className="rotation-buff-title">
+      SAVED BUFFS ({rotationBuffOptions.length})
+    </summary>
+
+    <div className="rotation-buff-saved-list">
+      {rotationBuffOptions.length === 0 ? (
+        <p>No buffs created yet.</p>
+      ) : (
+        rotationBuffOptions.map((buff) => (
+          <div className="rotation-buff-saved-item" key={buff.id}>
+            <div className="rotation-buff-saved-info">
+              <strong>{buff.name}</strong>
+              <small>
+                {buff.source || "Custom source"} · {buff.stat} · {buff.value}
+              </small>
+            </div>
+
+            <button
+              type="button"
+              className="small-button danger-button"
+              onClick={() => {
+                setRotationBuffOptions((previous) =>
+                  previous.filter((item) => item.id !== buff.id)
+                );
+
+                setRotationStepsByAgent((previous) =>
+                  Object.fromEntries(
+                    Object.entries(previous).map(([agent, steps]) => [
+                      agent,
+                      steps.map((step) => ({
+                        ...step,
+                        buffIds: (step.buffIds ?? []).filter(
+                          (id) => id !== buff.id
+                        ),
+                      })),
+                    ])
+                  )
+                );
+              }}
+            >
+              DELETE
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  </details>
+</div>
+              {(() => { const steps = rotationStepsByAgent[currentAgent.name] ?? []; const options = currentAgent.isCustom ? (customRotationMovesByAgent[currentAgent.name] ?? []) : [...rotationAbilityOptions(currentAgent.name, sunnaCatGazeEligible || steps.some((item) => Boolean(item.sunnasCatGaze)), currentAgent.name === "Sunbringer" || steps.some((item) => item.isEmberburst), aftershockEligible || steps.some((item) => item.isAftershock)), "__ANOMALY_PROC__"]; const saveSteps = (next: RotationStep[]) => setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: next })); const stepDamage = calculateRotationStepDamage; const total = steps.reduce((sum, step) => sum + stepDamage(step), 0); const stackResourceName = currentAgent.name === "Cissia" ? "Venom" : (kitStackResourceNamesByAgent[currentAgent.name]?.trim() || "Kit stacks"); return <><div className="rotation-total cissia-venom-panel"><div className="kit-resource-summary"><button className="outline-button" onClick={() => setKitStackResourceVisibleByAgent((previous) => ({ ...previous, [currentAgent.name]: !(previous[currentAgent.name] ?? true) }))}>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? "HIDE RESOURCE" : "SHOW RESOURCE"}</button>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><hr className="kit-resource-divider" /><span>{`${stackResourceName.toUpperCase()} REMAINING`}</span><strong>{kitStacksAfter(currentAgent.name, steps[steps.length - 1] ?? { id: -1, ability: "", multiplier: "0", hits: "0", maimMultiplier: "0", maimInstances: "0" })}</strong></>}</div>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <div className="kit-resource-settings">{currentAgent.name === "Cissia" ? <><label>STARTING VENOM<NumberStepper type="number" min="0" step="1" value={cissiaStartingVenomByAgent.Cissia ?? (Number(mindscape.replace("M", "")) >= 1 ? "6" : "3")} onChange={(event) => setCissiaStartingVenomByAgent((previous) => ({ ...previous, Cissia: event.target.value }))} /></label><button className="outline-button" onClick={() => setCissiaStartingVenomByAgent((previous) => { const { Cissia: _cissia, ...rest } = previous; return rest; })}>USE MINDscape DEFAULT</button></> : <><label>STARTING {stackResourceName.toUpperCase()}<NumberStepper type="number" min="0" step="1" value={kitStartingStacksByAgent[currentAgent.name] ?? "0"} onChange={(event) => setKitStartingStacksByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label><label>RESOURCE NAME<input type="text" maxLength={40} value={kitStackResourceNamesByAgent[currentAgent.name] ?? ""} placeholder="Kit stacks" onChange={(event) => setKitStackResourceNamesByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label></>}</div>}</div><div className="rotation-step-list">{steps.length ? steps.map((step, index) => <article className="rotation-step" key={step.id}><div className="rotation-step-heading"><strong>{String(index + 1).padStart(2, "0")}</strong><div className="rotation-step-actions"><button className="outline-button" aria-label={`Move action ${index + 1} up`} title="Move action up" disabled={index === 0} onClick={() => { const reordered = [...steps]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; saveSteps(reordered); }}>↑</button><button className="outline-button" aria-label={`Move action ${index + 1} down`} title="Move action down" disabled={index === steps.length - 1} onClick={() => { const reordered = [...steps]; [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]]; saveSteps(reordered); }}>↓</button><button className="small-button danger-button" onClick={() => saveSteps(steps.filter((item) => item.id !== step.id))}>REMOVE</button></div></div>{(!currentAgent.isCustom || options.length > 0) && <label>{currentAgent.isCustom ? "Custom move" : "Gachabase ability"}<select value={step.anomalyProc ? "__ANOMALY_PROC__" : currentAgent.isCustom && !options.includes(step.ability) ? "" : step.ability} onChange={(event) => { const next = steps.map((item) => { if (item.id !== step.id) return item; const ability = event.target.value; if (ability === "__ANOMALY_PROC__") return configureAnomalyProcStep(item, item.anomalyType ?? defaultAnomalyType(currentAgent.element), currentAgent.element, currentAgent.name, mindscape); const level12 = level12AbilityDamage(currentAgent.name, ability); return { ...item, ability, anomalyProc: false, cissiaVenomGain: "0", cissiaExtraEnergy: ability === "EX Special Attack: Venomous Bite" ? (item.cissiaExtraEnergy ?? "0") : "0", multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, Number(item.skillLevel) || 12), maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, Number(item.skillLevel) || 12), maimInstances: level12?.maimMultiplier && Number(level12.maimMultiplier) > 0 ? "1" : "0" }; }); saveSteps(next); }}>{currentAgent.isCustom && <option value="">Choose a custom move</option>}{options.map((ability) => <option key={ability} value={ability}>{ability === "__ANOMALY_PROC__" ? "Anomaly Proc" : ability}</option>)}</select></label>}{step.isAftershock && <label>AFTERSHOCK SOURCE<select value={step.aftershockProvider ?? teamAftershockProviders[0] ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, aftershockProvider: event.target.value, skillLevel: String(aftershockSkillCap(event.target.value)), multiplier: aftershockStepMultiplier(event.target.value), hits: "1" } : item))}>{teamAftershockProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>}{!agentMoveCatalogByName.has(currentAgent.name) && !currentAgent.isCustom && !step.anomalyProc && <label>Exact move title (optional)<input value={step.ability} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, ability: event.target.value } : item))} placeholder="Copy the full move name from Gachabase" /></label>}<>{step.anomalyProc && <label>Anomaly type<select value={step.anomalyType ?? defaultAnomalyType(currentAgent.element)} onChange={(event) => { const type = event.target.value; saveSteps(steps.map((item) => item.id === step.id ? configureAnomalyProcStep(item, type, currentAgent.element, currentAgent.name, mindscape) : item)); }}>{anomalyProcTypes.map((type) => <option key={type.name} value={type.name}>{type.name}{type.name === "Abloom" ? " (AP-scaled)" : type.name === "Polarity Disorder" ? " (base + AP)" : ` (${type.multiplier}% ATK)`}</option>)}</select></label>}<div className="rotation-input-grid">{!step.anomalyProc && step.ability !== "Venom Count" && <label>Skill level (max {step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)})<NumberStepper type="number" min="1" max={step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)} step="1" value={step.skillLevel ?? "12"} onChange={(event) => { const levelCap = step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape); const value = Math.min(levelCap, Math.max(1, Number(event.target.value) || 1)); const oldLevel = Number(step.skillLevel) || 12; saveSteps(steps.map((item) => item.id === step.id ? { ...item, skillLevel: String(value), multiplier: scaleMoveMultiplier(item.multiplier, oldLevel, value), maimMultiplier: scaleMoveMultiplier(item.maimMultiplier, oldLevel, value) } : item)); }} /></label>}{(!step.anomalyProc || step.anomalyType !== "Abloom") && step.ability !== "Venom Count" && <label>{step.anomalyProc ? step.anomalyType === "Polarity Disorder" ? "Original Disorder base multiplier (% ATK)" : step.anomalyType === "Abloom" ? "Abloom base multiplier (% ATK)" : "Anomaly proc multiplier override (% ATK)" : "Multiplier (%)"}<NumberStepper type="number" min="0" step="0.1" value={step.multiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, multiplier: event.target.value } : item))} /></label>}{step.anomalyProc && step.anomalyType === "Polarity Disorder" && <><label>Polarity skill level<NumberStepper type="number" min="1" max="16" step="1" value={step.polaritySkillLevel ?? "12"} onChange={(event) => { const level = Math.min(16, Math.max(1, Number(event.target.value) || 1)); saveSteps(steps.map((item) => item.id === step.id ? { ...item, polaritySkillLevel: String(level), apMultiplier: String(725 + 225 * level) } : item)); }} /></label><label>Polarity share of original Disorder (%)<NumberStepper type="number" min="0" step="0.1" value={step.originalDisorderShare ?? "15"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, originalDisorderShare: event.target.value } : item))} /></label><label>AP multiplier (%)<NumberStepper type="number" min="0" step="1" value={step.apMultiplier ?? "3425"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, apMultiplier: event.target.value } : item))} /></label></>}{step.anomalyProc && step.anomalyType === "Abloom" && <><label>Source Anomaly element<select value={step.sourceAnomalyElement ?? "Physical"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyElement: event.target.value } : item))}>{Object.keys(abloomApRates).map((element) => <option key={element} value={element}>{element}</option>)}</select></label><label>Source Anomaly Proficiency (blank uses current AP)<NumberStepper type="number" min="0" step="1" value={step.sourceAnomalyAp ?? ""} placeholder={`Current build AP (${Math.round(Number(getFinalStatTotal("Anomaly Proficiency")) || 0)})`} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyAp: event.target.value } : item))} /></label></>}{currentAgent.name === "Cissia" && step.ability === "Venom Count" ? ((kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? <div className="rotation-cissia-count"><span>Venom after this move</span><strong>{cissiaVenomStacksAfter(step)}</strong></div> : null) : <label>{currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? "Corrode Bone triggers" : "Hits"}<NumberStepper type="number" min="0" step="1" value={step.hits} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, hits: event.target.value } : item))} /></label>}{currentAgent.name !== "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><label>{stackResourceName} gained<NumberStepper type="number" min="0" step="1" value={step.kitStackGain ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackGain: event.target.value } : item))} /></label><label>{stackResourceName} spent<NumberStepper type="number" min="0" step="1" value={step.kitStackSpend ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackSpend: event.target.value } : item))} /></label><div className="rotation-cissia-count"><span>{stackResourceName} after this move</span><strong>{kitStacksAfter(currentAgent.name, step)}</strong></div></>}{currentAgent.name === "Cissia" && step.ability === "EX Special Attack: Venomous Bite" && <label>Extra energy consumed<NumberStepper type="number" min="0" max="60" step="20" value={step.cissiaExtraEnergy ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, cissiaExtraEnergy: String(Math.min(60, Math.max(0, Number(event.target.value) || 0))) } : item))} /></label>}{currentAgent.name === "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <small className="form-hint">Venom after this move: {cissiaVenomStacksAfter(step)}. Kit gains are applied automatically; Corrode Bone consumes one stack per trigger, and Serpent&apos;s Kiss cashes out all remaining Venom.</small>}<label className="rotation-stun-check"><input type="checkbox" checked={step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive))} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inStun: event.target.checked } : item))} /><span>In Stun</span></label>{etherVeilToggleAvailable && <label className="rotation-veil-check"><input type="checkbox" checked={step.inEtherVeil ?? etherVeilActive} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inEtherVeil: event.target.checked } : item))} /><span>In Ether Veil</span></label>}{teamHasFangedMetalFourPiece && <label className="rotation-fanged-check"><input type="checkbox" checked={step.fangedMetalActive === true} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, fangedMetalActive: event.target.checked } : item))} /><span>Fanged Metal 4pc</span></label>}<div className="rotation-buff-section">
+  <details className="rotation-buff-dropdown">
+    <summary className="rotation-buff-title">
+      ACTION BUFFS ({(step.buffIds ?? []).length} selected)
+    </summary>
+    <button
+  type="button"
+  className="buff-library-jump"
+  onClick={() => {
+    const library = document.getElementById("rotation-buff-library") as HTMLDetailsElement | null;
+    if (library) {
+      library.open = true;
+      library.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }}
+>
+  GO TO BUFF LIBRARY ↗
+</button>
+
+    {rotationBuffOptions.length === 0 ? (
+      <small className="form-hint">No buffs created yet.</small>
+    ) : (
+      <div className="rotation-buff-options">
+        {rotationBuffOptions.map((buff) => (
+          <label key={buff.id} className="rotation-buff-check">
+            <input
+              type="checkbox"
+              checked={(step.buffIds ?? []).includes(buff.id)}
+              onChange={(event) => {
+                const selected = new Set(step.buffIds ?? []);
+
+                if (event.target.checked) {
+                  selected.add(buff.id);
+                } else {
+                  selected.delete(buff.id);
+                }
+
+                saveSteps(
+                  steps.map((item) =>
+                    item.id === step.id
+                      ? { ...item, buffIds: Array.from(selected) }
+                      : item
+                  )
+                );
+              }}
+            />
+            <span>{buff.name}</span>
+          </label>
+        ))}
+      </div>
+    )}
+  </details>
+</div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div><div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
             </section>
             <section className="panel"><div className="panel-heading"><div><div className="section-kicker">SOURCE</div><h3>Level 12 move data</h3></div></div><p className="muted-note">Move names and Lv. 12 multipliers are sourced from Gachabase for {currentAgent.name}. <a href={currentAgentMoveData?.source ?? "https://zzz.gachabase.net/agents/release/3.4.0?lang=en-US"} target="_blank" rel="noreferrer">Open agent source ↗</a> Multi-hit rows are summed for each complete move. Zero values are retained for moves with no direct damage multiplier.</p></section>
           </div>
