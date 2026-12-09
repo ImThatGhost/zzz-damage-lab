@@ -1424,13 +1424,13 @@ export default function Home() {
   };
   const stunBuffProviders = [...new Set([...team.filter(Boolean), currentAgent.name].filter((name) => name && name !== "Choose an Agent"))];
   const stunBuffMindscapeLevel = (agentName: string) => agentName === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(agentName);
-  const enabledTeamBuffTotals = Object.entries(teamBuffSettings).reduce<Record<string, number>>((totals, [key, setting]) => {
-    const divider = key.indexOf("::");
-    const agentName = key.slice(0, divider);
-    const effectLabel = key.slice(divider + 2);
-    const preset = getTeamBuffPresets(agentName).find((effect) => effect.label === effectLabel);
-    const mindscapeUnlocked = !preset?.mindscape || stunBuffMindscapeLevel(agentName) >= preset.mindscape;
-    if (setting.enabled && (team.includes(agentName) || currentAgent.name === agentName) && mindscapeUnlocked && preset?.conditionMet !== false && (!preset?.selfOnly || currentAgent.name === agentName) && (!preset?.requiresEtherVeil || isEtherVeilPresetActive(preset)) && setting.stat && setting.stat !== "Stun DMG Multiplier%" && !isAdditionalAbilityPreset(preset)) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
+  const enabledTeamBuffTotals = stunBuffProviders.reduce<Record<string, number>>((totals, agentName) => {
+    for (const preset of getTeamBuffPresets(agentName)) {
+      const mindscapeUnlocked = !preset.mindscape || stunBuffMindscapeLevel(agentName) >= preset.mindscape;
+      if (preset.stat === "Stun DMG Multiplier%" || isAdditionalAbilityPreset(preset) || !mindscapeUnlocked || preset.conditionMet === false || (preset.selfOnly && currentAgent.name !== agentName) || (preset.requiresEtherVeil && !isEtherVeilPresetActive(preset))) continue;
+      const setting = getTeamBuffSetting(agentName, preset);
+      if (setting.enabled && setting.stat) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
+    }
     return totals;
   }, {});
   enabledTeamBuffTotals["Stun DMG Multiplier%"] = stunBuffProviders.reduce((total, agentName) => {
@@ -2856,7 +2856,7 @@ export default function Home() {
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Could not load that public showcase.");
 
       type EnkaProperty = { PropertyId?: number; PropertyValue?: number; PropertyLevel?: number };
-      type EnkaEquipment = { Id?: number; Level?: number; MainStatList?: EnkaProperty[]; MainPropertyList?: EnkaProperty[]; RandomPropertyList?: EnkaProperty[] };
+      type EnkaEquipment = { Id?: number; Level?: number; Rarity?: number; MainStatList?: EnkaProperty[]; MainPropertyList?: EnkaProperty[]; RandomPropertyList?: EnkaProperty[] };
       type EnkaAvatar = { Id?: number; TalentLevel?: number; IsHidden?: boolean; Weapon?: { Id?: number; UpgradeLevel?: number }; EquippedList?: Array<{ Slot?: number; Equipment?: EnkaEquipment }> };
       const playerInfo = payload.PlayerInfo as { ShowcaseDetail?: { AvatarList?: EnkaAvatar[] }; SocialDetail?: { ProfileDetail?: { Nickname?: string } } } | undefined;
       const avatarList = playerInfo?.ShowcaseDetail?.AvatarList;
@@ -2883,10 +2883,16 @@ export default function Home() {
         31701: "Elemental DMG%", 31703: "Elemental DMG%", 31801: "Elemental DMG%", 31803: "Elemental DMG%",
         31901: "Elemental DMG%", 31903: "Elemental DMG%",
       };
-      const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 31402, 30502, 31501, 31601, 31701, 31801, 31901]);
-      const importedValue = (property: EnkaProperty) => {
+      const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 23103, 30502, 31402, 31501, 31601, 31701, 31801, 31901]);
+      const importedMainValue = (property: EnkaProperty, equipment: EnkaEquipment) => {
         const raw = Number(property.PropertyValue) || 0;
-        return percentPropertyIds.has(Number(property.PropertyId)) ? raw / 100 : raw;
+        const level = Math.max(0, Math.min(15, Number(equipment.Level) || 0));
+        const rarity = Number(equipment.Rarity) || 4;
+        // S-rank discs use a 20% main-stat increase per level (4x at level 15).
+        // Lower-rarity discs use their own in-game level cap and growth.
+        const perLevel = rarity >= 4 ? 2000 : rarity === 3 ? 2500 : 3000;
+        const scaled = raw * (1 + level * perLevel / 10000);
+        return percentPropertyIds.has(Number(property.PropertyId)) ? scaled / 100 : scaled;
       };
       const defaultMainStats = Array.from({ length: 6 }, (_, slot) => {
         const stat = ["HP", "ATK", "DEF"][slot] ?? "";
@@ -2913,9 +2919,10 @@ export default function Home() {
           manualSets[slot] = discDrives.find((item) => item.id === setId)?.name ?? "";
           const main = equipment.MainStatList?.[0] ?? equipment.MainPropertyList?.[0];
           if (main) {
-            const stat = propertyNames[Number(main.PropertyId)] ?? "";
-            const value = stat ? importedValue(main) : 0;
-            mainStats[slot] = { stat, value: stat ? String(value || driveMainStatValues[stat] || 0) : "" };
+            const candidateStat = propertyNames[Number(main.PropertyId)] ?? "";
+            const stat = driveMainStatOptions[slot]?.includes(candidateStat) ? candidateStat : "";
+            const value = stat ? importedMainValue(main, equipment) : 0;
+            if (stat) mainStats[slot] = { stat, value: String(value || driveMainStatValues[stat] || 0) };
           }
           for (const [index, property] of (equipment.RandomPropertyList ?? []).slice(0, 4).entries()) {
             const stat = propertyNames[Number(property.PropertyId)] ?? "";
@@ -4281,7 +4288,7 @@ export default function Home() {
                     {memberEffects.map((effect) => {
                       const effectKey = `${member}::${effect.label}`;
                       const isAdditional = isAdditionalAbilityPreset(effect);
-                      const enabledByDefault = isAdditional ? memberAbilityMet && effect.conditionMet !== false && (!effect.selfOnly || currentAgent.name === member) && (!effect.requiresEtherVeil || isEtherVeilPresetActive(effect)) : effect.requiresEtherVeil ? isEtherVeilPresetActive(effect) : effect.stat === "Stun DMG Multiplier%";
+                      const enabledByDefault = isAdditional ? memberAbilityMet && effect.conditionMet !== false && (!effect.selfOnly || currentAgent.name === member) && (!effect.requiresEtherVeil || isEtherVeilPresetActive(effect)) : effect.requiresEtherVeil ? isEtherVeilPresetActive(effect) : true;
                       const setting = effect.dynamicValue ? getTeamBuffSetting(member, effect) : teamBuffSettings[effectKey] ?? { enabled: enabledByDefault, stat: effect.stat, value: effect.value };
                       const abilityEffectLocked = (isAdditional && (!memberAbilityMet || (effect.selfOnly && currentAgent.name !== member))) || effect.conditionMet === false || Boolean(effect.requiresEtherVeil && !isEtherVeilPresetActive(effect));
                       return <div className="team-buff-row" key={effectKey}>
@@ -5593,7 +5600,10 @@ export default function Home() {
           .mobile-navigation .nav-label { display: block; width: auto; min-height: 0; overflow-wrap: normal; font-size: 13px; line-height: 1.25; }
           .sidebar-bottom { margin-top: 15px; }
           .main-area { padding: 20px 13px; }
-          .topbar { align-items: flex-start; gap: 10px; }
+          .topbar { align-items: flex-start; gap: 10px; padding-bottom: 18px; }
+          .topbar > div:first-child { min-width: 0; flex: 1; }
+          .eyebrow { max-width: 100%; line-height: 1.35; overflow-wrap: anywhere; }
+          h1 { max-width: 100%; margin-top: 10px; font-size: clamp(20px, 6vw, 27px); line-height: 1.2; overflow-wrap: anywhere; }
           .topbar-actions { flex-direction: column; align-items: flex-end; gap: 8px; }
           .online-label { display: none; }
           .agent-layout { grid-template-columns: 95px 1fr; }
