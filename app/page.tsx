@@ -1292,7 +1292,7 @@ export default function Home() {
     ...rotationAgentOrder.filter((name) => rotationOrderCandidates.includes(name)),
     ...rotationOrderCandidates.filter((name) => !rotationAgentOrder.includes(name)),
   ];
-  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia", "Cissia"]);
+  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia", "Cissia", "Yidhari", "Nangong Yu", "Aria"]);
   const isEtherVeilProvider = (agentName: string) => etherVeilCapableAgents.has(agentName) || Boolean(allAgents.find((agent) => agent.name === agentName)?.hasEtherVeil);
   const partyEtherVeilProviders = [...new Set([currentAgent.name, ...team].filter((name) => name && name !== "Choose an Agent"))].filter(isEtherVeilProvider);
   const etherVeilToggleAvailable = partyEtherVeilProviders.length > 0;
@@ -4566,7 +4566,7 @@ export default function Home() {
                       <span className="custom-label">CUSTOM</span>
                     )}
                     <span role="button" tabIndex={0} aria-pressed={isFavorite("agent", agent.id)} aria-label={`${isFavorite("agent", agent.id) ? "Unfavorite" : "Favorite"} ${agent.name}`} title={isFavorite("agent", agent.id) ? "Remove from favorites" : "Add to favorites"} className={`card-action favorite-star ${isFavorite("agent", agent.id) ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); } }}>★</span>
-                    {agent.isCustom && <span role="button" tabIndex={0} className="card-action" onClick={(event) => { event.stopPropagation(); editCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); editCustomAgent(agent); } }}>EDIT AGENT</span>}{agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-delete" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomAgent(agent); } }}>DELETE AGENT</span>}
+                    {agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-edit" onClick={(event) => { event.stopPropagation(); editCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); editCustomAgent(agent); } }}>EDIT AGENT</span>}{agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-delete" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomAgent(agent); } }}>DELETE AGENT</span>}
                     <span className="card-action">OPEN AGENT →</span>
                   </button>
                 ))}
@@ -5520,18 +5520,20 @@ export default function Home() {
         .class-chip { padding: 8px 13px; border: 1px solid #27442e; border-radius: 20px; color: #9ab6a0; background: #111c14; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .class-chip:hover { border-color: #39ed70; color: #4af17a; }
         .class-chip.chip-selected { color: #061009; background: #39ed70; border-color: #39ed70; }
-        .custom-agent-box { margin: 16px 0; padding: 16px; border: 1px solid #285a35; border-radius: 8px; background: #101a13; }
-        .custom-agent-box > div:first-child { max-width: 420px; }
-        .custom-agent-icon-picker { max-width: 420px; margin-top: 13px; }
+        .custom-agent-box { width: min(100%, 1100px); min-height: 68vh; margin: 20px auto; padding: clamp(20px, 3vw, 36px); border: 1px solid #285a35; border-radius: 10px; background: #101a13; }
+        .custom-agent-box > div:first-child { width: 100%; max-width: none; }
+        .custom-agent-icon-picker { width: 100%; max-width: none; margin-top: 16px; }
         .custom-agent-icon-picker:focus-visible { outline: 2px solid #39ed70; outline-offset: 3px; }
         .custom-agent-icon-picker > label { display: block; margin-bottom: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-paste-hint { display: block; margin: 0 0 6px; color: #77947d; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .custom-agent-icon-picker input[type="file"] { width: 100%; padding: 8px; color: #a6b9aa; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .custom-agent-icon-preview { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
         .custom-agent-icon-preview img { width: 58px; height: 58px; border: 1px solid #31583b; border-radius: 7px; background: #101811; object-fit: contain; }
-        .custom-agent-class { margin-top: 13px; }
+        .custom-agent-class { width: 100%; margin-top: 16px; }
         .custom-agent-class strong { color: #4af17a; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
-        .custom-agent-class select { min-width: 220px; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-agent-class select { width: 100%; min-width: 0; padding: 11px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-agent-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 128px; min-height: 40px; padding: 9px 16px; border: 1px solid #39734a; border-radius: 6px; color: #9cebb1; background: #14281a; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
+        .custom-agent-edit:hover { border-color: #39ed70; color: #39ed70; background: #193522; }
         .custom-agent-void-hunter { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-void-hunter input { width: 16px; height: 16px; accent-color: #39ed70; }
         .custom-additional-ability-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #0c140e; }
