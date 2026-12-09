@@ -2655,10 +2655,10 @@ export default function Home() {
     };
     const statValues = testedBuild?.stats ?? {};
     const displayStats = getBuildDisplayStats(testedBuild).filter(([, key]) => statValues[key] !== undefined);
-    const statLineSpacing = displayStats.length > 1 ? Math.min(13, Math.max(10, 80 / (displayStats.length - 1))) : 14;
+    const statLineSpacing = displayStats.length > 1 ? Math.min(showRightImagePanel ? 16 : 13, Math.max(showRightImagePanel ? 12 : 10, (showRightImagePanel ? 112 : 80) / (displayStats.length - 1))) : showRightImagePanel ? 16 : 14;
     const statStartY = 154 - (displayStats.length - 1) * statLineSpacing;
     const testedAgentStatsX = showRightImagePanel ? 1347 : 1090;
-    const testedAgentStats = displayStats.map(([label, key, unit], index) => `<text x="${testedAgentStatsX}" y="${statStartY + index * statLineSpacing}" text-anchor="${showRightImagePanel ? "middle" : "start"}" font-size="${showRightImagePanel ? displayStats.length > 7 ? 10 : 12 : displayStats.length > 7 ? 9 : 10}" font-weight="800" fill="#000000">${label}: ${escapeSvg(statValues[key] ?? "—")}${unit}</text>`).join("");
+    const testedAgentStats = displayStats.map(([label, key, unit], index) => `<text x="${testedAgentStatsX}" y="${statStartY + index * statLineSpacing}" text-anchor="${showRightImagePanel ? "middle" : "start"}" font-size="${showRightImagePanel ? 14 : displayStats.length > 7 ? 9 : 10}" font-weight="800" fill="#000000">${label}: ${escapeSvg(statValues[key] ?? "—")}${unit}</text>`).join("");
     const otherAgentImageUrl = allAgents.find((agent) => agent.name === otherAgentBuild?.agent)?.portrait ?? "";
     const otherAgentPortrait = imageFor(otherAgentImageUrl);
     const otherAgentImage = otherAgentBuild ? otherAgentPortrait ? `<image href="${escapeSvg(otherAgentPortrait)}" x="1000" y="46" width="82" height="100" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1000" y="46" width="82" height="100" rx="8" fill="#29352d" stroke="#708177"/>` : "";
@@ -2675,7 +2675,7 @@ export default function Home() {
     const maxChartDps = Math.max(0, ...dpsChartItems.map((entry) => entry.dps ?? 0));
     const dpsChartX = showRightImagePanel ? 640 : agentComparison ? 1110 : 700;
     const dpsChartBarX = dpsChartX + 22;
-    const dpsChartBarMaxWidth = agentComparison ? 236 : 176;
+    const dpsChartBarMaxWidth = agentComparison ? 236 : showRightImagePanel ? 270 : 176;
     const dpsChartBarHeight = agentComparison ? 12 : 9;
     const dpsChartRowStep = agentComparison ? 26 : 23;
     const rightPanelChartTop = 18 + (138 - (50 + Math.max(0, dpsChartItems.length - 1) * dpsChartRowStep)) / 2;
