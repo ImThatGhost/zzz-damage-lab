@@ -724,6 +724,7 @@ export default function Home() {
     driveTokenClient.current.requestAccessToken({ prompt: "" });
   };
   const getLocalSavePayload = () => {
+    // Appearance and all other preferences use this app-owned key prefix too.
     const data = Object.fromEntries(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("zzz-damage-lab-"))).map((key) => [key, localStorage.getItem(key) ?? ""]));
     return { format: "zzz-damage-lab-save", version: 1, createdAt: new Date().toISOString(), data };
   };
@@ -5101,7 +5102,7 @@ export default function Home() {
                 <button type="button" className="outline-button" disabled={!driveAccessToken} onClick={() => void restoreSaveFromDrive()}>RESTORE FROM DRIVE</button>
                 {driveAccessToken && <button type="button" className="outline-button" onClick={() => { setDriveAccessToken(""); setSaveSyncStatus("Cleared Google Drive access for this browser session."); }}>CLEAR SESSION</button>}
               </div>
-              <p className="save-sync-status" role="status" aria-live="polite">{saveSyncStatus || "The save file includes builds, custom agents and equipment, teams, rotations, favorites, and appearance settings."}</p>
+              <p className="save-sync-status" role="status" aria-live="polite">{saveSyncStatus || "The save includes builds, custom agents and equipment, teams, rotations, favorites, and personalization: colors, backgrounds, font sizes, and custom fonts."}</p>
               <details className="save-sync-backup"><summary>USE A SAVE FILE INSTEAD</summary><p className="muted-note">Export a portable backup to send through AirDrop, messages, or another file transfer app.</p><div className="save-sync-actions"><button type="button" className="outline-button" onClick={() => void exportSaveData()}>SHARE OR DOWNLOAD SAVE</button><button type="button" className="outline-button" onClick={() => saveSyncFileInput.current?.click()}>IMPORT SAVE FILE</button><input ref={saveSyncFileInput} className="save-sync-file-input" type="file" accept=".json,application/json" onChange={(event) => void importSaveData(event)} /></div></details>
             </section>
           </div>

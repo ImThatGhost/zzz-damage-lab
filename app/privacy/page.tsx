@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       <p>ZZZ Damage Calcs is a community theorycrafting tool for Zenless Zone Zero. This policy explains what information the site uses and how Google Drive save sync works.</p>
 
       <h2>Data stored in your browser</h2>
-      <p>Your builds, custom agents and equipment, teams, rotations, favorites, and appearance settings are stored in this browser&apos;s local storage. The site does not keep these saves in a ZZZ Damage Calcs account or server-side save database. Browser storage can be cleared through your browser settings.</p>
+      <p>Your builds, custom agents and equipment, teams, rotations, favorites, and personalization settings (including custom colors, backgrounds, font sizes, and uploaded fonts) are stored in this browser&apos;s local storage. The site does not keep these saves in a ZZZ Damage Calcs account or server-side save database. Browser storage can be cleared through your browser settings.</p>
 
       <h2>Google Drive save sync</h2>
       <p>Google Drive access is optional. If you choose <strong>Connect Google Drive</strong>, Google asks you to authorize the <code>drive.appdata</code> scope. This grants the site access to its private app-data folder in your Drive, where it can create, update, or read the ZZZ Damage Calcs save file.</p>
