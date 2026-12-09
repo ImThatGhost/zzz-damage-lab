@@ -4508,6 +4508,7 @@ export default function Home() {
                       <div><div className="section-kicker">TEAM SLOT 0{index + 1}</div><h3>{teamAgent?.name ?? "Choose an Agent"}</h3></div>
                       {teamAgent && <div className="team-slot-build-context"><strong>{teamAgent.name} · {selectedTeamBuild?.name ?? "Current Build"}</strong><span>Investment {teamMindscapes[index]}</span></div>}
                       {teamAgent && <span className="tag">{teamAgent.specialty}</span>}
+                      {teamAgent && <button type="button" className="outline-button team-builder-select-agent" onClick={() => { selectMainTeamAgentForCalculator(index); setActivePage(navigation[0].name); }}>SELECT AGENT</button>}
                     </div>
                     <div className="team-builder-portrait" style={{ width: "100%", minHeight: "130px", overflow: "hidden" }}>
                       {teamAgent?.portrait ? <img src={teamAgent.portrait} alt={teamAgent.name + " icon"} loading="lazy" style={{ display: "block", width: "100%", height: "auto", maxWidth: "100%", objectFit: "contain", objectPosition: "center" }} /> : <span>{teamAgent ? "✦" : "+"}</span>}
@@ -5687,6 +5688,7 @@ export default function Home() {
         .team-slot-build-context { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; margin: 0 8px; color: #b4d0bc; text-align: center; }
         .team-slot-build-context strong { overflow-wrap: anywhere; color: var(--user-text, #e8eee9); font-size: 11px; font-weight: 900; line-height: 1.2; }
         .team-slot-build-context span { color: #91a997; font-size: 9px; font-weight: 800; }
+        .team-builder-select-agent { min-height: 30px; padding: 6px 9px; font-size: 9px; white-space: nowrap; }
         .team-builder-card > label { display: block; margin-top: 10px; }
         .team-builder-card select { padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .team-builder-card > input { width: 100%; margin-top: 8px; padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
