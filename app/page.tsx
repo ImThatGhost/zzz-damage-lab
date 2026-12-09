@@ -2534,16 +2534,16 @@ export default function Home() {
         const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${memberY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
         const teammateEngine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
         const teammateEngineImage = imageFor(teammateEngine?.imageUrl ?? "");
-        const teammateGearIconSize = 30;
-        const teammateGearY = memberY + 8;
+        const teammateGearIconSize = 38;
+        const teammateGearY = memberY + 4;
         const teammateEngineX = layoutX(125);
-        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 48}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
+        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 49}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
         const teammateDiscMarkup = (loadout?.driveSetGroups ?? []).slice(0, 3).map((group, discIndex) => {
           const discEntry = allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name);
           const discImage = imageFor(discEntry?.imageUrl ?? "");
           const discX = layoutX(125 + (teammateEngine ? 39 : 0) + discIndex * 39);
           const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
-          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 48}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
+          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 49}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
         }).join("");
         return `${portraitMarkup}${supportBadge}<text x="${teammateTextX}" y="${memberY + 8}" font-size="9" font-weight="800" fill="#000000">${escapeSvg(agentLabel)}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
       }).join("");
