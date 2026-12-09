@@ -695,12 +695,16 @@ export default function Home() {
   const [teamGroups, setTeamGroups] = useState<Array<"DPS" | "Support">>(["DPS", "Support", "Support"]);
   const [teamSpecialties, setTeamSpecialties] = useState<Array<AgentClass | "All">>(["All", "All", "All"]);
   const [agentDatabaseGroup, setAgentDatabaseGroup] = useState<"All" | "DPS" | "Support">("All");
+  const [agentDatabaseSearch, setAgentDatabaseSearch] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [mainAgentSearch, setMainAgentSearch] = useState("");
   const [mainAgentDropdownOpen, setMainAgentDropdownOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState<AgentClass | "All">("All");
   const [agentFactionFilter, setAgentFactionFilter] = useState("All");
   const [agentRankFilter, setAgentRankFilter] = useState<"All" | "S" | "A" | "Unranked">("All");
+  const [agentElementFilter, setAgentElementFilter] = useState("All");
+  const [agentFeatureFilter, setAgentFeatureFilter] = useState<"All" | "Ether Veil" | "Aftershock" | "Custom">("All");
+  const [agentReleaseSort, setAgentReleaseSort] = useState<"newest" | "oldest">("newest");
   const [team, setTeam] = useState(["", "", ""]);
   const [teamMindscapes, setTeamMindscapes] = useState(["M0", "M0", "M0"]);
   const [teamEngineRefinements, setTeamEngineRefinements] = useState(["W1", "W1", "W1"]);
@@ -745,6 +749,9 @@ export default function Home() {
   const [engineSearch, setEngineSearch] = useState("");
   const [engineRank, setEngineRank] = useState<"All" | "S" | "A" | "B">("All");
   const [engineSpecialty, setEngineSpecialty] = useState("All");
+  const [engineExclusiveAgent, setEngineExclusiveAgent] = useState("All");
+  const [engineMainStat, setEngineMainStat] = useState("All");
+  const [engineReleaseSort, setEngineReleaseSort] = useState<"newest" | "oldest">("newest");
   const [customWEngines, setCustomWEngines] = useState<WEngine[]>([]);
   const [pendingDeleteCustomWEngine, setPendingDeleteCustomWEngine] = useState<WEngine | null>(null);
   const [customCatalogsReady, setCustomCatalogsReady] = useState(false);
@@ -767,6 +774,8 @@ export default function Home() {
   const [activeDiscSetGroup, setActiveDiscSetGroup] = useState(0);
   const [discSearch, setDiscSearch] = useState("");
   const [discCategory, setDiscCategory] = useState("All");
+  const [discOriginFilter, setDiscOriginFilter] = useState<"All" | "Built-in" | "Custom">("All");
+  const [discReleaseSort, setDiscReleaseSort] = useState<"newest" | "oldest">("newest");
   const [customDiscDrives, setCustomDiscDrives] = useState<DiscDriveSet[]>([]);
   const [showCustomDiscDriveForm, setShowCustomDiscDriveForm] = useState(false);
   const [customDiscDriveDraft, setCustomDiscDriveDraft] = useState({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [] as Array<{ stat: string; value: string }>, fourPieceBuffs: [] as Array<{ stat: string; value: string }> });
@@ -1267,6 +1276,8 @@ export default function Home() {
   const activeDiscGroupPieces = discSetAssignmentMode === "Manual" ? 1 : discSetMode === "4+2" && activeDiscSetGroup === 0 ? 4 : 2;
   const whiteWaterBalladPieces = discSelections.filter((setName) => setName === "White Water Ballad").length;
   const currentAgentFangedMetalPieces = discSelections.filter((setName) => setName === "Fanged Metal").length;
+  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia", "Cissia", "Yidhari", "Nangong Yu", "Aria"]);
+  const isEtherVeilProvider = (agentName: string) => etherVeilCapableAgents.has(agentName) || Boolean(allAgents.find((agent) => agent.name === agentName)?.hasEtherVeil);
   const mainAgentOptions = allAgents.filter(
     (agent) => agent.group === mainAgentGroup &&
       (mainAgentSpecialty === "All" || agent.specialty === mainAgentSpecialty) &&
@@ -1276,11 +1287,18 @@ export default function Home() {
 
   const visibleAgents = allAgents.filter(
     (agent) =>
+      (!agentDatabaseSearch.trim() || `${agent.name} ${agent.element} ${agent.specialty} ${agent.faction}`.toLowerCase().includes(agentDatabaseSearch.trim().toLowerCase())) &&
       (agentDatabaseGroup === "All" || agent.group === agentDatabaseGroup) &&
       (selectedClass === "All" || agent.specialty === selectedClass) &&
       (agentFactionFilter === "All" || agent.faction === agentFactionFilter) &&
+      (agentElementFilter === "All" || agent.element === agentElementFilter) &&
+      (agentFeatureFilter === "All" || (agentFeatureFilter === "Ether Veil" ? isEtherVeilProvider(agent.name) : agentFeatureFilter === "Aftershock" ? Boolean(agent.hasAftershock) || aftershockAgentNames.has(agent.name) : Boolean(agent.isCustom))) &&
       (agentRankFilter === "All" || (agentRankFilter === "Unranked" ? !agent.rank : agent.rank === agentRankFilter))
   ).sort((left, right) => {
+    if (Boolean(left.isCustom) !== Boolean(right.isCustom)) return left.isCustom ? -1 : 1;
+    const releaseId = (agent: Agent) => Number(agentMoveCatalog[agent.id]?.source.match(/\/agents\/(\d+)\//)?.[1]) || 0;
+    const releaseOrder = agentReleaseSort === "newest" ? releaseId(right) - releaseId(left) : releaseId(left) - releaseId(right);
+    if (releaseOrder) return releaseOrder;
     const order = (agent: Agent) => agent.isCustom ? 0 : favoriteEntries.some((favorite) => favorite.type === "agent" && favorite.id === agent.id) ? 1 : 2;
     return order(left) - order(right);
   });
@@ -1292,8 +1310,6 @@ export default function Home() {
     ...rotationAgentOrder.filter((name) => rotationOrderCandidates.includes(name)),
     ...rotationOrderCandidates.filter((name) => !rotationAgentOrder.includes(name)),
   ];
-  const etherVeilCapableAgents = new Set(["Ye Shunguang", "Sunna", "Zhao", "Lucia", "Cissia", "Yidhari", "Nangong Yu", "Aria"]);
-  const isEtherVeilProvider = (agentName: string) => etherVeilCapableAgents.has(agentName) || Boolean(allAgents.find((agent) => agent.name === agentName)?.hasEtherVeil);
   const partyEtherVeilProviders = [...new Set([currentAgent.name, ...team].filter((name) => name && name !== "Choose an Agent"))].filter(isEtherVeilProvider);
   const etherVeilToggleAvailable = partyEtherVeilProviders.length > 0;
   const activeEtherVeilProvider = partyEtherVeilProviders.includes(etherVeilProvider) ? etherVeilProvider : partyEtherVeilProviders[0] ?? "";
@@ -1787,12 +1803,28 @@ export default function Home() {
     const matchesSearch = !query || `${item.name} ${item.exclusiveAgent} ${item.specialty}`.toLowerCase().includes(query);
     const matchesRank = engineRank === "All" || item.rank === engineRank;
     const matchesSpecialty = engineSpecialty === "All" || item.specialty === engineSpecialty;
-    return matchesSearch && matchesRank && matchesSpecialty;
-  }).sort((a, b) => engineRankOrder[a.rank] - engineRankOrder[b.rank] || a.name.localeCompare(b.name));
+    const matchesExclusiveAgent = engineExclusiveAgent === "All" || (engineExclusiveAgent === "None" ? !item.exclusiveAgent : item.exclusiveAgent === engineExclusiveAgent);
+    const matchesMainStat = engineMainStat === "All" || item.mainStat === engineMainStat;
+    return matchesSearch && matchesRank && matchesSpecialty && matchesExclusiveAgent && matchesMainStat;
+  }).sort((a, b) => {
+    const aCustom = a.id.startsWith("custom-");
+    const bCustom = b.id.startsWith("custom-");
+    if (aCustom !== bCustom) return aCustom ? -1 : 1;
+    const aIndex = wEngines.findIndex((item) => item.id === a.id);
+    const bIndex = wEngines.findIndex((item) => item.id === b.id);
+    return engineReleaseSort === "newest" ? aIndex - bIndex : bIndex - aIndex;
+  });
   const visibleDiscDrives = allDiscDrives.filter((item) => {
     const query = discSearch.trim().toLowerCase();
     const matchesSearch = !query || `${item.name} ${item.category} ${item.twoPieceBonus} ${item.fourPieceBonus}`.toLowerCase().includes(query);
-    return matchesSearch && (discCategory === "All" || item.category === discCategory);
+    const matchesOrigin = discOriginFilter === "All" || (discOriginFilter === "Custom" ? item.id.startsWith("custom-") : !item.id.startsWith("custom-"));
+    return matchesSearch && matchesOrigin && (discCategory === "All" || item.category === discCategory);
+  }).sort((a, b) => {
+    const aCustom = a.id.startsWith("custom-");
+    const bCustom = b.id.startsWith("custom-");
+    if (aCustom !== bCustom) return aCustom ? -1 : 1;
+    const idOrder = (Number.parseInt(b.id, 10) || 0) - (Number.parseInt(a.id, 10) || 0);
+    return discReleaseSort === "newest" ? idOrder : -idOrder;
   });
   const discDropdownOptions = allDiscDrives.filter((item) => {
     const query = discSearch.trim().toLowerCase();
@@ -4345,17 +4377,21 @@ export default function Home() {
             </div>
 
             <div className="agent-database-filters">
+              <label>SEARCH<input value={agentDatabaseSearch} onChange={(event) => setAgentDatabaseSearch(event.target.value)} placeholder="Name, element, faction…" /></label>
               <label>FILTER BY GROUP<select value={agentDatabaseGroup} onChange={(event) => setAgentDatabaseGroup(event.target.value as "All" | "DPS" | "Support")}><option value="All">All groups</option><option value="DPS">DPS</option><option value="Support">Support</option></select></label>
               <label>FILTER BY SPECIALTY<select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value as AgentClass | "All")}><option value="All">All specialties</option>{classOptions.map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</select></label>
               <label>FILTER BY FACTION<select value={agentFactionFilter} onChange={(event) => setAgentFactionFilter(event.target.value)}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}</select></label>
+              <label>FILTER BY ELEMENT<select value={agentElementFilter} onChange={(event) => setAgentElementFilter(event.target.value)}><option value="All">All elements</option>{Array.from(new Set(allAgents.map((agent) => agent.element))).sort().map((element) => <option key={element} value={element}>{element}</option>)}</select></label>
+              <label>FILTER BY FEATURE<select value={agentFeatureFilter} onChange={(event) => setAgentFeatureFilter(event.target.value as typeof agentFeatureFilter)}><option value="All">All features</option><option value="Ether Veil">Ether Veil</option><option value="Aftershock">Aftershock</option><option value="Custom">Custom agents</option></select></label>
+              <button type="button" className="outline-button engine-reset" onClick={() => { setAgentDatabaseSearch(""); setAgentDatabaseGroup("All"); setSelectedClass("All"); setAgentFactionFilter("All"); setAgentElementFilter("All"); setAgentFeatureFilter("All"); setAgentRankFilter("All"); }}>CLEAR FILTERS</button>
             </div>
 
-            <label className="agent-rank-filter">FILTER BY RANK<select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
+            <div className="database-filter-actions"><label className="agent-rank-filter">FILTER BY RANK<select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
               <option value="All">All ranks</option>
               <option value="S">S-Rank</option>
               <option value="A">A-Rank</option>
               <option value="Unranked">Unranked</option>
-            </select></label>
+            </select></label><button type="button" className="outline-button engine-reset" onClick={() => setAgentReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{agentReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button></div>
 
             {showCustomAgent && (
               <div className="custom-agent-box">
@@ -4566,7 +4602,7 @@ export default function Home() {
                       <span className="custom-label">CUSTOM</span>
                     )}
                     <span role="button" tabIndex={0} aria-pressed={isFavorite("agent", agent.id)} aria-label={`${isFavorite("agent", agent.id) ? "Unfavorite" : "Favorite"} ${agent.name}`} title={isFavorite("agent", agent.id) ? "Remove from favorites" : "Add to favorites"} className={`card-action favorite-star ${isFavorite("agent", agent.id) ? "is-favorite" : ""}`} onClick={(event) => { event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggleFavorite("agent", agent.id, agent.name); } }}>★</span>
-                    {agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-edit" onClick={(event) => { event.stopPropagation(); editCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); editCustomAgent(agent); } }}>EDIT AGENT</span>}{agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-delete" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomAgent(agent); } }}>DELETE AGENT</span>}
+                    {agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-edit" onClick={(event) => { event.stopPropagation(); editCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); editCustomAgent(agent); } }}>EDIT AGENT</span>}{agent.isCustom && <span role="button" tabIndex={0} className="card-action custom-agent-delete custom-agent-delete-action" onClick={(event) => { event.stopPropagation(); setPendingDeleteCustomAgent(agent); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); setPendingDeleteCustomAgent(agent); } }}>DELETE AGENT</span>}
                     <span className="card-action">OPEN AGENT →</span>
                   </button>
                 ))}
@@ -4631,7 +4667,14 @@ export default function Home() {
               <select value={engineSpecialty} onChange={(event) => setEngineSpecialty(event.target.value)} aria-label="Filter by specialty">
                 {["All", ...Array.from(new Set(allWEngines.map((item) => item.specialty)))].map((specialty) => <option key={specialty} value={specialty}>{specialty === "All" ? "All specialties" : specialty}</option>)}
               </select>
-              <button className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); }}>
+              <select value={engineExclusiveAgent} onChange={(event) => setEngineExclusiveAgent(event.target.value)} aria-label="Filter W-Engines by signature agent">
+                {["All", "None", ...Array.from(new Set(allWEngines.map((item) => item.exclusiveAgent).filter(Boolean))).sort()].map((name) => <option key={name} value={name}>{name === "All" ? "All signature agents" : name === "None" ? "No signature agent" : name}</option>)}
+              </select>
+              <select value={engineMainStat} onChange={(event) => setEngineMainStat(event.target.value)} aria-label="Filter W-Engines by main stat">
+                {["All", ...Array.from(new Set(allWEngines.map((item) => item.mainStat))).sort()].map((stat) => <option key={stat} value={stat}>{stat === "All" ? "All main stats" : stat}</option>)}
+              </select>
+              <button type="button" className="outline-button engine-reset" onClick={() => setEngineReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{engineReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
+              <button type="button" className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); setEngineExclusiveAgent("All"); setEngineMainStat("All"); }}>
                 CLEAR FILTERS
               </button>
             </div>
@@ -4694,10 +4737,14 @@ export default function Home() {
               <select value={discCategory} onChange={(event) => setDiscCategory(event.target.value)} aria-label="Filter Drive Disc sets by bonus type">
                 {["All", ...Array.from(new Set(allDiscDrives.map((item) => item.category)))].map((category) => <option key={category} value={category}>{category === "All" ? "All bonus types" : category}</option>)}
               </select>
+              <select value={discOriginFilter} onChange={(event) => setDiscOriginFilter(event.target.value as typeof discOriginFilter)} aria-label="Filter Drive Disc sets by source">
+                <option value="All">All set sources</option><option value="Built-in">Built-in sets</option><option value="Custom">Custom sets</option>
+              </select>
               <select value={String(activeDiscSetGroup)} onChange={(event) => setActiveDiscSetGroup(Number(event.target.value))} aria-label="Choose Drive Disc set group">
                 {Array.from({ length: discSetGroupCount }, (_, index) => <option key={index} value={index}>{discSetAssignmentMode === "Manual" ? `Slot ${index + 1}` : `${discSetMode === "4+2" && index === 0 ? "4-piece set" : "2-piece set"} ${index + 1}`}</option>)}
               </select>
-              <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); }}>CLEAR FILTERS</button>
+              <button type="button" className="outline-button engine-reset" onClick={() => setDiscReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{discReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
+              <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); setDiscOriginFilter("All"); }}>CLEAR FILTERS</button>
             </div>
 
             {visibleDiscDrives.length ? (
@@ -5403,7 +5450,8 @@ export default function Home() {
         .page-placeholder { margin-top: 25px; min-height: 280px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px; }
 
         .engine-source-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
-        .engine-filter-row { display: grid; grid-template-columns: minmax(200px, 1.6fr) repeat(2, minmax(140px, .8fr)) minmax(115px, .55fr); gap: 10px; margin-top: 22px; }
+        .engine-filter-row { display: grid; grid-template-columns: minmax(180px, 1.4fr) repeat(4, minmax(110px, .8fr)) auto auto; gap: 10px; margin-top: 22px; }
+        .disc-filter-row { grid-template-columns: minmax(180px, 1.3fr) repeat(3, minmax(110px, .8fr)) auto auto; }
         .engine-reset { min-height: 36px; }
         .engine-card { min-height: 230px; }
         .engine-card.engine-selected { border-color: #39ed70; box-shadow: 0 0 0 1px #39ed7050, 0 0 18px #39ed701a; }
@@ -5517,6 +5565,8 @@ export default function Home() {
         .agent-database-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 10px; }
         .agent-database-filters label { display: grid; min-width: 180px; gap: 6px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
         .agent-database-filters select { width: 100%; padding: 8px 10px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
+        .agent-database-filters input { width: min(280px, 100%); padding: 8px 10px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .database-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
         .class-chip { padding: 8px 13px; border: 1px solid #27442e; border-radius: 20px; color: #9ab6a0; background: #111c14; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .class-chip:hover { border-color: #39ed70; color: #4af17a; }
         .class-chip.chip-selected { color: #061009; background: #39ed70; border-color: #39ed70; }
@@ -5571,6 +5621,8 @@ export default function Home() {
         .custom-agent-aftershock button.selected { color: #061009; background: #39ed70; border-color: #39ed70; }
         .custom-agent-actions { display: flex; gap: 8px; margin-top: 14px; }
         .custom-agent-delete { color: #ef727b; cursor: pointer; }
+        .custom-agent-delete-action { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 30px; padding: 5px 10px; border: 1px solid #9f3440; border-radius: 5px; color: #ff9ca4; background: #35161a; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
+        .custom-agent-delete-action:hover { border-color: #ef727b; color: #fff; background: #592028; }
         .agent-delete-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .72); }
         .agent-delete-dialog { width: min(420px, 100%); display: grid; justify-items: center; gap: 16px; padding: 24px; border: 1px solid #31583b; border-radius: 12px; color: #dce9df; background: #101811; box-shadow: 0 20px 70px rgba(0, 0, 0, .55); text-align: center; }
         .agent-delete-portrait { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid #31583b; border-radius: 9px; color: #45ef77; background: #15231a; font-size:calc(28px + var(--user-font-size-delta, 0px)); }
