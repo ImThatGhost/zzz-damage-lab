@@ -40,8 +40,28 @@ type GradientControlSettings = { enabled: boolean; colors: string[]; style: Grad
 const gradientControl = (color: string): GradientControlSettings => ({ enabled: false, colors: [color, color], style: "linear", angle: 135, radius: 75, x: 50, y: 50 });
 type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string };
 const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "" };
-type ComparisonImageAppearance = Pick<AppearanceSettings, "accent" | "background" | "gradient" | "gradientColors" | "gradientStyle" | "gradientAngle" | "gradientRadius" | "gradientX" | "gradientY" | "panel" | "panelGradient" | "text" | "textOutline" | "textOutlineColor" | "textOutlineWidth"> & { panelBorder: string; portraitBorderColor: string; portraitBorderWidth: number; singleAgentPortraitPosition: "right" | "build" };
-const imageAppearanceFromSite = (appearance: AppearanceSettings): ComparisonImageAppearance => ({ accent: appearance.accent, background: appearance.background, gradient: appearance.gradient, gradientColors: [...appearance.gradientColors], gradientStyle: appearance.gradientStyle, gradientAngle: appearance.gradientAngle, gradientRadius: appearance.gradientRadius, gradientX: appearance.gradientX, gradientY: appearance.gradientY, panel: appearance.panel, panelGradient: { ...appearance.panelGradient, colors: [...appearance.panelGradient.colors] }, panelBorder: appearance.border, portraitBorderColor: appearance.accent, portraitBorderWidth: 2, singleAgentPortraitPosition: "right", text: appearance.text, textOutline: appearance.textOutline, textOutlineColor: appearance.textOutlineColor, textOutlineWidth: appearance.textOutlineWidth });
+type ComparisonImageAppearance = Pick<AppearanceSettings, "accent" | "background" | "gradient" | "gradientColors" | "gradientStyle" | "gradientAngle" | "gradientRadius" | "gradientX" | "gradientY" | "panel" | "panelGradient" | "text" | "textOutline" | "textOutlineColor" | "textOutlineWidth"> & { panelBorder: string; portraitBorderColor: string; portraitBorderWidth: number; singleAgentPortraitPosition: "right" | "build" | "panel"; rightPanelImage: string; panelPortraitX: number; panelPortraitY: number; panelPortraitSize: number };
+const imageAppearanceFromSite = (appearance: AppearanceSettings): ComparisonImageAppearance => ({ accent: appearance.accent, background: appearance.background, gradient: appearance.gradient, gradientColors: [...appearance.gradientColors], gradientStyle: appearance.gradientStyle, gradientAngle: appearance.gradientAngle, gradientRadius: appearance.gradientRadius, gradientX: appearance.gradientX, gradientY: appearance.gradientY, panel: appearance.panel, panelGradient: { ...appearance.panelGradient, colors: [...appearance.panelGradient.colors] }, panelBorder: appearance.border, portraitBorderColor: appearance.accent, portraitBorderWidth: 2, singleAgentPortraitPosition: "right", rightPanelImage: "", panelPortraitX: 50, panelPortraitY: 8, panelPortraitSize: 52, text: appearance.text, textOutline: appearance.textOutline, textOutlineColor: appearance.textOutlineColor, textOutlineWidth: appearance.textOutlineWidth });
+
+function readComparisonPanelImage(file: File, onRead: (dataUrl: string) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result !== "string") return;
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      onRead(canvas.toDataURL("image/webp", 0.84));
+    };
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
 const appearanceGradient = (colors: string[], style: GradientStyle, angle = 135, radius = 75, x = 50, y = 50) => {
   const stops = colors.length > 1 ? colors : [colors[0] ?? "#080b09", "#14251a"];
   const colorList = stops.join(", ");
@@ -962,6 +982,7 @@ export default function Home() {
   const [comparisonPreviewTitle, setComparisonPreviewTitle] = useState("BUILD DAMAGE COMPARISON");
   const [comparisonPreviewDescription, setComparisonPreviewDescription] = useState("");
   const [comparisonImageAppearance, setComparisonImageAppearance] = useState<ComparisonImageAppearance>(imageAppearanceFromSite(defaultAppearance));
+  const [comparisonPortraitDragPosition, setComparisonPortraitDragPosition] = useState<{ x: number; y: number } | null>(null);
   const comparisonPanelColor = comparisonImageAppearance.panel ?? appearance.panel ?? defaultAppearance.panel;
   const comparisonPanelGradient = comparisonImageAppearance.panelGradient ?? gradientControl(comparisonPanelColor);
   const comparisonPanelBorder = comparisonImageAppearance.panelBorder ?? appearance.border ?? defaultAppearance.border;
@@ -1012,28 +1033,7 @@ export default function Home() {
   const [editingCustomAgentId, setEditingCustomAgentId] = useState<string | null>(null);
   const [showCustomAgent, setShowCustomAgent] = useState(false);
   const [customAgents, setCustomAgents] = useState<Agent[]>([]);
-  const [agentPortraitOverrides, setAgentPortraitOverrides] = useState<Record<string, string>>({});
-  const [agentPortraitOverridesReady, setAgentPortraitOverridesReady] = useState(false);
   const [pendingDeleteCustomAgent, setPendingDeleteCustomAgent] = useState<Agent | null>(null);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("zzz-damage-lab-agent-portraits");
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          setAgentPortraitOverrides(Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[0] === "string" && typeof entry[1] === "string" && entry[1].startsWith("data:image/"))));
-        }
-      }
-    } catch { /* Keep catalog portraits when saved uploads cannot be read. */ }
-    setAgentPortraitOverridesReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!agentPortraitOverridesReady) return;
-    try { window.localStorage.setItem("zzz-damage-lab-agent-portraits", JSON.stringify(agentPortraitOverrides)); }
-    catch { /* Uploaded portraits remain active for this session if storage is full. */ }
-  }, [agentPortraitOverrides, agentPortraitOverridesReady]);
 
   useEffect(() => {
     try {
@@ -1156,7 +1156,11 @@ export default function Home() {
             panelBorder: validColor(savedTheme.panelBorder, appearance.border),
             portraitBorderColor: validColor(savedTheme.portraitBorderColor, appearance.accent),
             portraitBorderWidth: typeof savedTheme.portraitBorderWidth === "number" && Number.isFinite(savedTheme.portraitBorderWidth) ? Math.min(12, Math.max(0, savedTheme.portraitBorderWidth)) : 2,
-            singleAgentPortraitPosition: savedTheme.singleAgentPortraitPosition === "build" ? "build" : "right",
+            singleAgentPortraitPosition: savedTheme.singleAgentPortraitPosition === "build" || savedTheme.singleAgentPortraitPosition === "panel" ? savedTheme.singleAgentPortraitPosition : "right",
+            rightPanelImage: typeof savedTheme.rightPanelImage === "string" && savedTheme.rightPanelImage.startsWith("data:image/") ? savedTheme.rightPanelImage : "",
+            panelPortraitX: typeof savedTheme.panelPortraitX === "number" ? Math.max(0, Math.min(100, savedTheme.panelPortraitX)) : 50,
+            panelPortraitY: typeof savedTheme.panelPortraitY === "number" ? Math.max(0, Math.min(100, savedTheme.panelPortraitY)) : 8,
+            panelPortraitSize: typeof savedTheme.panelPortraitSize === "number" ? Math.max(20, Math.min(100, savedTheme.panelPortraitSize)) : 52,
             gradient: typeof savedTheme.gradient === "boolean" ? savedTheme.gradient : appearance.gradient,
             gradientColors: gradientColors.length > 1 ? gradientColors : [background, appearance.gradientEnd],
             gradientStyle: parseGradientStyle(savedTheme.gradientStyle),
@@ -1410,7 +1414,25 @@ export default function Home() {
     catch { /* Saved rotations remain usable for this session if storage is unavailable. */ }
   }, [savedRotationsReady, savedRotations]);
 
-  const allAgents = [...customAgents, ...agents].map((agent) => agentPortraitOverrides[agent.id] ? { ...agent, portrait: agentPortraitOverrides[agent.id] } : agent);
+  const allAgents = [...customAgents, ...agents];
+  const capturedComparisonBuilds = comparisonBuilds.filter((snapshot) => snapshot !== null);
+  const comparisonAgentNames = Array.from(new Set(capturedComparisonBuilds.map((snapshot) => snapshot.agent)));
+  const hasSingleComparisonAgent = comparisonAgentNames.length === 1;
+  const comparisonPreviewAgent = allAgents.find((agent) => agent.name === comparisonAgentNames[0]);
+  const comparisonPanelEditorWidth = 240;
+  const comparisonPanelEditorHeight = Math.max(240, (190 + capturedComparisonBuilds.length * 174 + 48) * comparisonPanelEditorWidth / 270);
+  const comparisonPanelPortraitSize = comparisonPanelEditorWidth * comparisonImageAppearance.panelPortraitSize / 100;
+  const comparisonPanelPortraitDragPosition = comparisonPortraitDragPosition ?? { x: comparisonImageAppearance.panelPortraitX, y: comparisonImageAppearance.panelPortraitY };
+  function getComparisonPanelPortraitPosition(clientX: number, clientY: number, stage: HTMLElement) {
+    const rect = stage.getBoundingClientRect();
+    const size = rect.width * comparisonImageAppearance.panelPortraitSize / 100;
+    const xTravel = Math.max(1, rect.width - size);
+    const yTravel = Math.max(1, rect.height - size);
+    return {
+      x: Math.max(0, Math.min(100, (clientX - rect.left - size / 2) / xTravel * 100)),
+      y: Math.max(0, Math.min(100, (clientY - rect.top - size / 2) / yTravel * 100)),
+    };
+  }
   const factionOptions = Array.from(new Set(allAgents.map((agent) => agent.faction).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   const allWEngines = [...wEngines, ...customWEngines];
   const allDiscDrives = [...discDrives, ...customDiscDrives];
@@ -2387,6 +2409,7 @@ export default function Home() {
     const baseline = comparisonBuilds[comparisonBaselineIndex];
     const agentComparison = new Set(capturedBuilds.map(({ snapshot }) => snapshot!.agent)).size > 1;
     const rowHasAgentIdentity = agentComparison || (!agentComparison && comparisonImageAppearance.singleAgentPortraitPosition === "build");
+    const showRightImagePanel = !agentComparison && comparisonImageAppearance.singleAgentPortraitPosition === "panel";
     const artworkUrls = capturedBuilds.flatMap(({ snapshot }) => {
       const item = snapshot!;
       const team = (item.team.filter(Boolean).length ? item.team.filter(Boolean) : [item.agent]).map((name) => allAgents.find((agent) => agent.name === name)?.portrait ?? "");
@@ -2419,7 +2442,7 @@ export default function Home() {
     }));
     try { await document.fonts.load("600 20px Quicksand"); } catch { /* The image still exports with a sans-serif fallback. */ }
     const imageFor = (url: string) => artwork.get(url) ?? "";
-    const width = 1500;
+    const width = showRightImagePanel ? 1770 : 1500;
     const headerHeight = 190;
     const rowHeight = 174;
     const height = headerHeight + capturedBuilds.length * rowHeight + 48;
@@ -2573,6 +2596,10 @@ export default function Home() {
     const otherAgentBuild = otherAgentEntry?.snapshot ?? null;
     const testedAgentPortrait = imageFor(allAgents.find((agent) => agent.name === testedAgentName)?.portrait ?? "");
     const testedAgentImage = comparisonImageAppearance.singleAgentPortraitPosition === "right" ? `${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1290" y="18" width="140" height="140" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1290" y="18" width="140" height="140" rx="10" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="1290.5" y="18.5" width="139" height="139" rx="10" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
+    const panelPortraitSize = 270 * comparisonImageAppearance.panelPortraitSize / 100;
+    const panelPortraitX = 1500 + (270 - panelPortraitSize) * comparisonImageAppearance.panelPortraitX / 100;
+    const panelPortraitY = Math.max(0, height - panelPortraitSize) * comparisonImageAppearance.panelPortraitY / 100;
+    const rightImagePanel = showRightImagePanel ? `<defs><clipPath id="right-art-clip"><rect x="1500" y="0" width="270" height="${height}"/></clipPath><clipPath id="right-portrait-clip"><rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10"/></clipPath></defs><rect x="1500" y="0" width="270" height="${height}" fill="${escapeSvg(comparisonPanelColor)}" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="2"/>${comparisonImageAppearance.rightPanelImage ? `<image href="${escapeSvg(comparisonImageAppearance.rightPanelImage)}" x="1500" y="0" width="270" height="${height}" preserveAspectRatio="xMidYMid slice" clip-path="url(#right-art-clip)"/>` : ""}<rect x="1500" y="0" width="270" height="${height}" fill="#080b09" opacity="${comparisonImageAppearance.rightPanelImage ? 0.12 : 0}"/>${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#right-portrait-clip)"/>` : `<rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="${panelPortraitX + 0.5}" y="${panelPortraitY + 0.5}" width="${Math.max(0, panelPortraitSize - 1)}" height="${Math.max(0, panelPortraitSize - 1)}" rx="10" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
     const getBuildDisplayStats = (build: typeof testedBuild): Array<[string, string, string]> => {
       if (!build) return [];
       const damageElement = baseElementForAttribute(build.element);
@@ -2626,7 +2653,7 @@ export default function Home() {
       ? `<rect x="665" y="20" width="245" height="116" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/><text x="787.5" y="52" text-anchor="middle" font-size="15" font-weight="700" fill="#000000">Baseline build:</text><text x="787.5" y="82" text-anchor="middle" font-size="17" font-weight="800" fill="#000000">${escapeSvg(baseline.agent)}</text><text x="787.5" y="108" text-anchor="middle" font-size="15" fill="#000000">${escapeSvg(baseline.name)}</text>`
       : "";
     const headerAgentPanels = agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="1090" y="29" text-anchor="start" font-size="10" font-weight="800" fill="#000000">Tested Agent:</text><text x="1090" y="50" text-anchor="start" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}`;
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/><text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/>${rightImagePanel}<text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>${rows}<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text></svg>`;
     const imageColors = comparisonImageAppearance.gradientColors.length > 1 ? comparisonImageAppearance.gradientColors : [comparisonImageAppearance.background, comparisonImageAppearance.background];
     const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${color}"/>`).join("");
     const radians = comparisonImageAppearance.gradientAngle * Math.PI / 180;
@@ -4938,7 +4965,7 @@ export default function Home() {
             <section className="panel">
               <div className="panel-heading"><div><div className="section-kicker">{currentAgent.isCustom ? "CUSTOM MOVES" : "GACHABASE MOVES"}</div><h3>{currentAgent.name}’s rotation</h3></div><div className="rotation-header-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}</div></div>
               <div className={`rotation-setup-grid ${currentAgent.isCustom ? "has-custom-moves" : selectedAgent ? "has-rotation-order" : ""}`}><div className="rotation-setup-agent">
-              <div className="rotation-agent-picture-row"><div className="rotation-custom-agent-picture" aria-label={`${currentAgent.name} portrait`}>{currentAgent.portrait ? <img src={currentAgent.portrait} alt={currentAgent.name} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span aria-hidden="true">{currentAgent.name.slice(0, 1).toUpperCase()}</span>}</div>{selectedAgent && <div className="rotation-portrait-actions"><label className="outline-button">UPLOAD IMAGE<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (dataUrl) => setAgentPortraitOverrides((saved) => ({ ...saved, [currentAgent.id]: dataUrl }))); event.currentTarget.value = ""; }} /></label>{agentPortraitOverrides[currentAgent.id] && <button type="button" className="outline-button" onClick={() => setAgentPortraitOverrides((saved) => { const next = { ...saved }; delete next[currentAgent.id]; return next; })}>RESET IMAGE</button>}</div>}</div>
+              <div className="rotation-agent-picture-row"><div className="rotation-custom-agent-picture" aria-label={`${currentAgent.name} portrait`}>{currentAgent.portrait ? <img src={currentAgent.portrait} alt={currentAgent.name} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span aria-hidden="true">{currentAgent.name.slice(0, 1).toUpperCase()}</span>}</div></div>
               <label className="rotation-agent-picker">AGENT<select value={selectedAgent} onChange={(event) => {
                 if (event.target.value === "__reselect_current_agent__") {
                   return;
@@ -5214,7 +5241,17 @@ export default function Home() {
             <label>IMAGE PANEL BORDER<div><DraggableColorPicker value={comparisonPanelBorder} label="image panel border" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, panelBorder: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonPanelBorder.toUpperCase()}</code></div></label>
              <label>AGENT PORTRAIT BORDER<div><DraggableColorPicker value={comparisonImageAppearance.portraitBorderColor} label="agent portrait border" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, portraitBorderColor: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.portraitBorderColor.toUpperCase()}</code></div></label>
              <label className="comparison-agent-border-size">PORTRAIT BORDER SIZE<input type="range" min="0" max="12" step="1" value={comparisonImageAppearance.portraitBorderWidth} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, portraitBorderWidth: Number(event.target.value) })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.portraitBorderWidth}px · 0 hides border</code></label>
-             {comparisonBuilds.filter((snapshot) => snapshot !== null).length > 0 && new Set(comparisonBuilds.filter((snapshot) => snapshot !== null).map((snapshot) => snapshot.agent)).size === 1 && <label className="comparison-agent-position">SINGLE AGENT PORTRAIT POSITION<select value={comparisonImageAppearance.singleAgentPortraitPosition} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, singleAgentPortraitPosition: event.target.value === "build" ? "build" : "right" })); setComparisonPreviewDirty(true); }}><option value="right">Header right</option><option value="build">Build row portrait position</option></select><small>Choose where the tested agent portrait appears in this single-agent report.</small></label>}
+             {hasSingleComparisonAgent && <>
+               <label className="comparison-agent-position">SINGLE AGENT IMAGE LAYOUT<select value={comparisonImageAppearance.singleAgentPortraitPosition} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, singleAgentPortraitPosition: event.target.value === "build" || event.target.value === "panel" ? event.target.value : "right" })); setComparisonPreviewDirty(true); }}><option value="right">Header right</option><option value="panel">Right-side image panel (Enka style)</option><option value="build">Build-row portrait position</option></select><small>Choose the portrait location for this single-agent report.</small></label>
+               {comparisonImageAppearance.singleAgentPortraitPosition === "panel" && <div className="comparison-right-panel-editor">
+                 <div className="comparison-right-panel-actions"><label className="outline-button">UPLOAD CUSTOM SIDE IMAGE<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readComparisonPanelImage(file, (dataUrl) => { setComparisonImageAppearance((previous) => ({ ...previous, rightPanelImage: dataUrl })); setComparisonPreviewDirty(true); }); event.currentTarget.value = ""; }} /></label>{comparisonImageAppearance.rightPanelImage && <button type="button" className="outline-button" onClick={() => { setComparisonImageAppearance((previous) => ({ ...previous, rightPanelImage: "" })); setComparisonPreviewDirty(true); }}>REMOVE IMAGE</button>}</div>
+                 <div className="comparison-right-panel-editor-stage" style={{ width: comparisonPanelEditorWidth, height: comparisonPanelEditorHeight, backgroundColor: comparisonPanelColor, backgroundImage: comparisonImageAppearance.rightPanelImage ? `linear-gradient(#080b0920,#080b0920),url("${comparisonImageAppearance.rightPanelImage}")` : undefined }} aria-label="Right-side image panel preview">
+                   {comparisonPreviewAgent?.portrait ? <button type="button" className="comparison-right-panel-portrait" aria-label="Drag agent portrait to reposition it" title="Drag to move the portrait" style={{ left: (comparisonPanelEditorWidth - comparisonPanelPortraitSize) * comparisonPanelPortraitDragPosition.x / 100, top: (comparisonPanelEditorHeight - comparisonPanelPortraitSize) * comparisonPanelPortraitDragPosition.y / 100, width: comparisonPanelPortraitSize, height: comparisonPanelPortraitSize, borderColor: comparisonImageAppearance.portraitBorderColor, borderWidth: comparisonImageAppearance.portraitBorderWidth }} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setComparisonPortraitDragPosition({ x: comparisonImageAppearance.panelPortraitX, y: comparisonImageAppearance.panelPortraitY }); }} onPointerMove={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const stage = event.currentTarget.parentElement; if (stage) setComparisonPortraitDragPosition(getComparisonPanelPortraitPosition(event.clientX, event.clientY, stage)); }} onPointerUp={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const stage = event.currentTarget.parentElement; if (stage) { const position = getComparisonPanelPortraitPosition(event.clientX, event.clientY, stage); setComparisonPortraitDragPosition(null); setComparisonImageAppearance((previous) => ({ ...previous, panelPortraitX: position.x, panelPortraitY: position.y, singleAgentPortraitPosition: "panel" })); setComparisonPreviewDirty(true); } }} onPointerCancel={() => setComparisonPortraitDragPosition(null)} onKeyDown={(event) => { if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return; event.preventDefault(); const dx = event.key === "ArrowLeft" ? -2 : event.key === "ArrowRight" ? 2 : 0; const dy = event.key === "ArrowUp" ? -2 : event.key === "ArrowDown" ? 2 : 0; setComparisonImageAppearance((previous) => ({ ...previous, panelPortraitX: Math.max(0, Math.min(100, previous.panelPortraitX + dx)), panelPortraitY: Math.max(0, Math.min(100, previous.panelPortraitY + dy)), singleAgentPortraitPosition: "panel" })); setComparisonPreviewDirty(true); }}><img src={comparisonPreviewAgent.portrait} alt={`${comparisonPreviewAgent.name} portrait`} /></button> : <div className="comparison-right-panel-portrait-placeholder">{comparisonPreviewAgent?.name.slice(0, 1) ?? "?"}</div>}
+                 </div>
+                 <label className="comparison-agent-border-size">PORTRAIT SIZE<input type="range" min="20" max="100" step="1" value={comparisonImageAppearance.panelPortraitSize} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, panelPortraitSize: Number(event.target.value) })); setComparisonPreviewDirty(true); }} /><code>{Math.round(comparisonImageAppearance.panelPortraitSize * 2.7)}px in report</code></label>
+                 <small>Drag the portrait in this preview to place it over your custom side image. Arrow keys move it in small steps.</small>
+               </div>}
+             </>}
             <label>IMAGE ACCENT<div><DraggableColorPicker value={comparisonImageAppearance.accent} label="image accent" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, accent: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.accent.toUpperCase()}</code></div></label>
             <label>IMAGE TEXT<div><DraggableColorPicker value={comparisonImageAppearance.text} label="image text" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, text: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.text.toUpperCase()}</code></div></label>
             <label className="comparison-image-outline-toggle"><input type="checkbox" checked={comparisonImageAppearance.textOutline} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, textOutline: event.target.checked })); setComparisonPreviewDirty(true); }} /> OUTLINE TEXT</label>
@@ -5388,10 +5425,6 @@ export default function Home() {
         .custom-rotation-move-input input, .custom-rotation-move-input select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .custom-rotation-move-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 8px; margin-top: 10px; }
         .rotation-agent-picture-row { display: flex; align-items: flex-start; margin: 10px 0 12px; }
-        .rotation-portrait-actions { display: grid; align-content: center; gap: 6px; margin-left: 10px; }
-        .rotation-portrait-actions label { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); cursor: pointer; }
-        .rotation-portrait-actions input[type="file"] { display: none; }
-        .rotation-portrait-actions button { min-height: 32px; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .custom-move-manager { display: grid; min-width: 0; align-self: start; align-content: start; gap: 14px; margin: 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #101811; }
         .custom-move-manager-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .custom-move-manager-heading h3 { margin-top: 4px; }
@@ -6049,6 +6082,16 @@ export default function Home() {
         .comparison-agent-border-size input { padding: 0 !important; border: 0 !important; accent-color: var(--user-accent, #39ed70); }
         .comparison-agent-position select { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
         .comparison-agent-position small { grid-column: auto; }
+        .comparison-right-panel-editor { display: grid; justify-items: start; gap: 9px; padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #080d09; }
+        .comparison-right-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+        .comparison-right-panel-actions label, .comparison-right-panel-actions button { position: relative; padding: 7px 9px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .comparison-right-panel-actions input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+        .comparison-right-panel-editor-stage { position: relative; overflow: hidden; border: 1px solid var(--user-border, #294b32); background-position: center; background-size: cover; touch-action: none; }
+        .comparison-right-panel-portrait { position: absolute; display: block; overflow: hidden; padding: 0; border-style: solid; border-radius: 10px; background: #101811; cursor: grab; touch-action: none; }
+        .comparison-right-panel-portrait:active { cursor: grabbing; }
+        .comparison-right-panel-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+        .comparison-right-panel-portrait-placeholder { position: absolute; top: 8%; left: 50%; display: grid; width: 52%; aspect-ratio: 1; place-items: center; transform: translateX(-50%); border: 2px solid var(--user-accent, #39ed70); border-radius: 10px; color: var(--user-text, #e8eee9); background: #101811; font-size: 34px; }
+        .comparison-right-panel-editor > small { max-width: 340px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-image-appearance-grid small { grid-column: 1 / -1; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 3px; }
         .comparison-preview-actions button { min-height: 40px; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
