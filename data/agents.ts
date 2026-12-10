@@ -1,4 +1,6 @@
-﻿export type AgentClass =
+﻿import { agentKits } from "./agentKits";
+
+export type AgentClass =
   | "Attack"
   | "Anomaly"
   | "Rupture"
@@ -69,6 +71,7 @@ export type Agent = {
   portrait: string;
   corePassive: string;
   mindscapes: string[];
+  mindscapeEffects?: Record<string, { name: string; text: string }>;
   isCustom?: boolean;
   hasAftershock?: boolean;
   hasEtherVeil?: boolean;
@@ -391,8 +394,9 @@ export const officialAgents: Agent[] = roster.map((row) => ({
   baseStats: toBaseStats(level60Stats[row.id]),
   specialtyStats: level60SpecialtyStats[row.id],
   portrait: portraitUrls[row.id] ?? "",
-  corePassive: "Not entered yet",
+  corePassive: agentKits[row.id]?.core ?? "Not entered yet",
   mindscapes: [...mindscapes],
+  mindscapeEffects: agentKits[row.id]?.mindscapeEffects,
 }));
 
 // Kept for compatibility with app/page.tsx.

@@ -16,6 +16,7 @@ import agentMovesData from "../data/agentMoves.json";
 import wEnginePassives from "../data/wenginePassives.json";
 import { wEngines, type WEngine } from "../data/wengines";
 import { discDrives, type DiscDriveSet } from "../data/discDrives";
+import { kitBuffPresets } from "../data/agentKitBuffs";
 
 const navigation = [
   { name: "Damage Calculator", icon: "⌗" },
@@ -1966,7 +1967,7 @@ export default function Home() {
     ...(elementDamageStat ? [{ stat: elementDamageStat, label: `${damageElement} DMG`, unit: "%" }] : []),
     ...(currentAgent.specialty === "Armorer" ? [{ stat: "Laceration DMG", label: "Laceration DMG", unit: "%" }] : []),
   ];
-  const teamBuffStatOptions = [...buffInputDefinitions.map((item) => item.stat), ...driveElementNames.map((element) => `${element} DMG`), "Laceration DMG", "DMG%", "Basic DMG%", "DMG Taken%", "Other Attribute DMG Taken%", "Stun DMG Multiplier%", "Stunned Chain Attack DMG%", "Target DEF Reduction%", "Target RES Reduction%", "Fire RES Reduction%", "Ice RES Reduction%"];
+  const teamBuffStatOptions = [...buffInputDefinitions.map((item) => item.stat), ...driveElementNames.map((element) => `${element} DMG`), "Laceration DMG", "DMG%", "Basic DMG%", "DMG Taken%", "Other Attribute DMG Taken%", "Stun DMG Multiplier%", "Stunned Chain Attack DMG%", "Target DEF Reduction%", "Target RES Reduction%", "Fire RES Reduction%", "Ice RES Reduction%", "Physical RES Reduction%", "Electric RES Reduction%", "Ether RES Reduction%", "Wind RES Reduction%"];
   const getAdditionalAbilityRule = (agentName: string): AdditionalAbilityRule | undefined => {
     const existing = additionalAbilityRules[agentName];
     if (existing) return existing;
@@ -2005,7 +2006,9 @@ export default function Home() {
     return { value: String(Number(value.toFixed(2))), conditionMet: true };
   }
   const getTeamBuffPresets = (agentName: string): TeamBuffPreset[] => {
-    const base = teamBuffPresets[agentName] ?? [];
+    const existingBase = teamBuffPresets[agentName] ?? [];
+    const kitBase = (kitBuffPresets[agentName] ?? []).filter((kit) => !existingBase.some((item) => item.stat === kit.stat && item.value === kit.value && (item.mindscape ?? 0) === (kit.mindscape ?? 0)));
+    const base = [...existingBase, ...kitBase];
     const owner = allAgents.find((agent) => agent.name === agentName);
     const custom = owner?.additionalAbility;
     const veilBuffs = (owner?.etherVeilBuffs ?? []).map((buff, index) => {
