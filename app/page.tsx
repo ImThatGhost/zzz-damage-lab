@@ -563,7 +563,7 @@ const factionTagColors: Record<string, string> = {
   "Yunkui Summit": "#e99b9b",
   Unknown: "#83918a",
 };
-const factionDisplayName = (faction: string) => faction === "Roscaelifer" ? "Rosacelfier" : faction === "New Eridu Public Security" ? "Pubsec" : faction === "Krampus Compliance Authority" ? "Krampus" : faction;
+const factionDisplayName = (faction: string) => faction === "Roscaelifer" ? "Rosacelfier" : faction === "New Eridu Public Security" ? "New Eridu Public Security" : faction === "Krampus Compliance Authority" ? "Krampus Compliance Authority" : faction;
 const aftershockMultiplierOverrides: Record<string, string> = { Lucia: "1100" };
 function rotationAbilityOptions(agentName: string, includeSunnaCatGaze = false, includeEmberburst = false, includeAftershock = false) { const moves = agentMoveCatalogByName.get(agentName)?.moves.map((move) => move.name) ?? gachabaseSkillSections; return [...moves, ...(agentName === "Cissia" ? ["Venom Count"] : []), ...(includeSunnaCatGaze ? ["Cat’s Gaze"] : []), ...(includeEmberburst ? ["Emberburst"] : []), ...(includeAftershock ? ["Aftershock"] : [])]; }
 function level12AbilityDamage(agentName: string, ability: string) {
