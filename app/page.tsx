@@ -117,7 +117,7 @@ function hsvToHex(h: number, s: number, v: number) {
 }
 
 type SelectChangeEvent = { target: { value: string; id: string }; currentTarget: { value: string; id: string } };
-type SelectOptionItem = { value: string; label: string; disabled?: boolean };
+type SelectOptionItem = { value: string; label: string; disabled?: boolean; icon?: string; iconFallback?: string };
 
 function SearchableSelect({ value, onChange, options, hiddenOptions = [], placeholder = "Search…", ariaLabel, id, disabled, className, style, title }: { value: string; onChange: (value: string) => void; options: SelectOptionItem[]; hiddenOptions?: SelectOptionItem[]; placeholder?: string; ariaLabel?: string; id?: string; disabled?: boolean; className?: string; style?: CSSProperties; title?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -184,7 +184,7 @@ function SearchableSelect({ value, onChange, options, hiddenOptions = [], placeh
       {open && box && portalTarget && createPortal(
         <div className="searchable-select-list" id={listId} role="listbox" ref={listRef} style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}>
           {filtered.length === 0 ? <div className="searchable-select-empty">No matches</div> : filtered.map((option, index) => (
-            <div key={`${index}-${option.value}`} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={`searchable-select-option ${index === highlight ? "is-highlighted" : ""} ${option.value === value ? "is-selected" : ""} ${option.disabled ? "is-disabled" : ""}`} onMouseEnter={() => setHighlight(index)} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); choose(option); }}>{option.label}</div>
+            <div key={`${index}-${option.value}`} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={`searchable-select-option ${index === highlight ? "is-highlighted" : ""} ${option.value === value ? "is-selected" : ""} ${option.disabled ? "is-disabled" : ""}`} onMouseEnter={() => setHighlight(index)} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); choose(option); }}>{option.icon && <img className="select-option-icon" src={option.icon} alt="" referrerPolicy="no-referrer" onError={iconFallbackHandler(option.iconFallback)} />}{option.label}</div>
           ))}
         </div>,
         portalTarget
@@ -633,7 +633,144 @@ type TeamBuffPreset = { label: string; stat: string; value: string; refinementVa
 type DriveSetGroup = { name: string; pieces: number };
 type TeamShowcaseLoadout = { agent: string; engine: string; refinement?: string; driveSetGroups: DriveSetGroup[]; buildId?: string };
 type SavedCharacterBuild = { id: string; name: string; sourceLabel?: string; agent: string; engine: string; engineRefinement?: string; engineEffectEnabled?: boolean; driveSets: string[]; stats: Record<string, string>; damage: number; mindscape: string; discSetAssignmentMode: "Preset" | "Manual"; manualDiscSelections: string[]; discSetMode: "4+2" | "2+2+2"; discSetChoices: string[]; discMainStats: Array<{ stat: string; value: string }>; discSubstats: Array<Array<{ stat: string; rolls: number }>>; manualStatDrafts: Record<string, string>; buffs: Record<string, string> };
-type SavedTeamPreset = { id: string; name: string; team: string[]; groups: Array<"DPS" | "Support">; specialties: Array<AgentClass | "All">; mindscapes: string[]; engineSelections: string[]; engineRefinements: string[]; buildSelections: string[] };
+const bangbooData: Record<string, { rank: "S" | "A"; hp?: number; atk?: number; def?: number; impact?: number }> = {
+  "Agent Gulliver": { rank: "S", hp: 4210, atk: 8380, def: 666, impact: 103 },
+  "Amillion": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Ariel": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Bangvolver": { rank: "S", hp: 4210, atk: 8057, def: 781, impact: 103 },
+  "Belion": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Biggest Fan": { rank: "S", hp: 5095, atk: 7896, def: 666, impact: 110 },
+  "Birkblick": { rank: "S", hp: 4210, atk: 7896, def: 666, impact: 123 },
+  "Butler": { rank: "S", hp: 5095, atk: 7896, def: 666, impact: 110 },
+  "Mercury": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Miss Esme": { rank: "S", hp: 5095, atk: 7896, def: 666, impact: 110 },
+  "Officer Cui": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Plugboo": { rank: "S", hp: 4210, atk: 8057, def: 723, impact: 99 },
+  "Red Moccus": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Resonaboo": { rank: "S", hp: 4210, atk: 8057, def: 723, impact: 99 },
+  "Robin": { rank: "S", hp: 4210, atk: 8621, def: 666, impact: 117 },
+  "Rocketboo": { rank: "S", hp: 4210, atk: 8541, def: 723, impact: 99 },
+  "Safety": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Sharkboo": { rank: "S", hp: 4210, atk: 8057, def: 723, impact: 99 },
+  "Snap": { rank: "S", hp: 5095, atk: 7896, def: 666, impact: 110 },
+  "Sprout": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Ultra Jake": { rank: "S", hp: 4210, atk: 8863, def: 666, impact: 103 },
+  "Sleepwalkerboo": { rank: "S" },
+  "Avocaboo": { rank: "A", hp: 4632, atk: 5825, def: 781, impact: 100 },
+  "Baddieboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Bagboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Bild N. Boolok": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Boollseye": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Booltergeist": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Booressure": { rank: "A", hp: 4632, atk: 5825, def: 781, impact: 100 },
+  "Brawlerboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Cryboo": { rank: "A", hp: 3827, atk: 6198, def: 723, impact: 90 },
+  "Devilboo": { rank: "A", hp: 3827, atk: 6570, def: 723, impact: 90 },
+  "Electroboo": { rank: "A", hp: 3827, atk: 6198, def: 723, impact: 90 },
+  "Excaliboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Exploreboo": { rank: "A", hp: 4632, atk: 6074, def: 666, impact: 100 },
+  "Knightboo": { rank: "A", hp: 4632, atk: 5825, def: 781, impact: 100 },
+  "Luckyboo": { rank: "A", hp: 3827, atk: 6198, def: 781, impact: 94 },
+  "Magnetiboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Overtimeboo": { rank: "A", hp: 3827, atk: 6570, def: 781, impact: 94 },
+  "Paperboo": { rank: "A", hp: 4632, atk: 5825, def: 781, impact: 100 },
+  "Penguinboo": { rank: "A", hp: 3827, atk: 6198, def: 723, impact: 90 },
+  "Pom-Pom": { rank: "A" },
+  "Sumoboo": { rank: "A", hp: 3827, atk: 5825, def: 781, impact: 112 }
+};
+type BangbooRequirement = { kind: "faction" | "element" | "specialty" | "text"; value: string; count: number };
+type BangbooPassive = { requirement: BangbooRequirement; effects: string[]; chainAttackDmg?: number; chainAttackDmgConditional?: number; note?: string };
+const bangbooPassives: Record<string, BangbooPassive> = {
+  "Agent Gulliver": { requirement: { kind: "faction", value: "Section 6", count: 2 }, effects: ["+60% DMG against Shocked enemies", "+120% Anomaly Buildup against other Attribute Anomalies"] },
+  "Amillion": { requirement: { kind: "faction", value: "Cunning Hares", count: 2 }, effects: ["Up to +90% Chain Attack DMG, scaling with fewer enemies"], chainAttackDmg: 90, note: "Max value assumed (single enemy)." },
+  "Belion": { requirement: { kind: "faction", value: "Yunkui Summit", count: 2 }, effects: ["+50% Bangboo DMG", "Ultimate reduces Active Skill cooldown by 4s, up to 2 triggers"] },
+  "Miss Esme": { requirement: { kind: "faction", value: "Spook Shack", count: 2 }, effects: ["+30% HP recovery", "+30% Energy generated"] },
+  "Officer Cui": { requirement: { kind: "faction", value: "Criminal Investigation Special Response Team", count: 2 }, effects: ["50% chance of an extra bite, up to 3 consecutive triggers", "+70% Chain Attack DMG"], chainAttackDmg: 70 },
+  "Birkblick": { requirement: { kind: "faction", value: "Krampus Compliance Authority", count: 2 }, effects: [] },
+  "Mercury": { requirement: { kind: "faction", value: "Defense Force", count: 2 }, effects: [] },
+  "Biggest Fan": { requirement: { kind: "faction", value: "Angels of Delusion", count: 2 }, effects: [] },
+  "Plugboo": { requirement: { kind: "element", value: "Electric", count: 2 }, effects: ["+200% Chain Attack Anomaly Buildup"] },
+  "Red Moccus": { requirement: { kind: "faction", value: "Sons of Calydon", count: 2 }, effects: ["+72% Active Skill DMG", "Cooldown reduced by 8s when its target is defeated"] },
+  "Resonaboo": { requirement: { kind: "element", value: "Ether", count: 2 }, effects: ["+200% Chain Attack Anomaly Buildup"] },
+  "Robin": { requirement: { kind: "faction", value: "Mockingbird", count: 1 }, effects: ["Attack: +90% DMG", "Stun: +54% Daze", "Anomaly: +180% Anomaly Buildup"] },
+  "Rocketboo": { requirement: { kind: "element", value: "Fire", count: 2 }, effects: ["+200% Chain Attack Anomaly Buildup"] },
+  "Safety": { requirement: { kind: "faction", value: "Belobog", count: 2 }, effects: ["+40% Chain Attack DMG", "Additional +40% against Burning or Shocked enemies"], chainAttackDmg: 40, chainAttackDmgConditional: 40 },
+  "Sharkboo": { requirement: { kind: "element", value: "Ice", count: 2 }, effects: ["+200% Chain Attack Anomaly Buildup"] },
+  "Snap": { requirement: { kind: "faction", value: "Stars of Lyra", count: 2 }, effects: ["Restores 8% Max HP when applying Superstar"] },
+  "Bangvolver": { requirement: { kind: "element", value: "Physical", count: 2 }, effects: ["+200% Chain Attack Anomaly Buildup"] },
+  "Avocaboo": { requirement: { kind: "specialty", value: "Support", count: 1 }, effects: ["+40% HP recovery", "+3 Active Skill charges"] },
+  "Baddieboo": { requirement: { kind: "specialty", value: "Anomaly", count: 1 }, effects: ["+40% Chain Attack DMG", "Additional +30% against Organic enemies"], chainAttackDmg: 40 },
+  "Bagboo": { requirement: { kind: "specialty", value: "Attack", count: 1 }, effects: ["+60% Chain Attack DMG"], chainAttackDmg: 60 },
+  "Boollseye": { requirement: { kind: "text", value: "1 Pierce-type agent", count: 1 }, effects: ["+60% Chain Attack DMG"], chainAttackDmg: 60 },
+  "Booressure": { requirement: { kind: "specialty", value: "Support", count: 1 }, effects: ["+100% additional Energy for off-field agents"] },
+  "Brawlerboo": { requirement: { kind: "text", value: "1 Attack or Anomaly", count: 1 }, effects: ["+240% first dive attack DMG"] },
+  "Butler": { requirement: { kind: "faction", value: "Victoria Housekeeping", count: 2 }, effects: ["+40% Energy generated"] },
+  "Cryboo": { requirement: { kind: "element", value: "Fire", count: 2 }, effects: ["+120% Chain Attack Anomaly Buildup"] },
+  "Devilboo": { requirement: { kind: "element", value: "Ether", count: 2 }, effects: ["+80% Chain Attack Anomaly Buildup", "+9 seconds coordination duration and +8 activations"] },
+  "Electroboo": { requirement: { kind: "element", value: "Electric", count: 2 }, effects: ["+120% Chain Attack Anomaly Buildup"] },
+  "Exploreboo": { requirement: { kind: "specialty", value: "Support", count: 1 }, effects: ["+30% HP recovery and shield generation", "+0.08 Energy Regen/s"] },
+  "Knightboo": { requirement: { kind: "specialty", value: "Support", count: 1 }, effects: ["+40 + (Bangboo level × 2) ATK for 10 seconds"] },
+  "Luckyboo": { requirement: { kind: "element", value: "Physical", count: 2 }, effects: ["+40% Active Skill Anomaly Buildup", "+1.6 seconds continuous attack duration"] },
+  "Magnetiboo": { requirement: { kind: "specialty", value: "Anomaly", count: 1 }, effects: ["+60% Active Skill DMG and increased attack range"] },
+  "Overtimeboo": { requirement: { kind: "text", value: "1 Attack or Anomaly", count: 1 }, effects: ["+40% Active Skill DMG per activation, up to +160%"] },
+  "Paperboo": { requirement: { kind: "specialty", value: "Defense", count: 1 }, effects: ["Shield up to 21% of its Max HP"] },
+  "Penguinboo": { requirement: { kind: "element", value: "Ice", count: 2 }, effects: ["+120% Chain Attack Anomaly Buildup"] },
+  "Sumoboo": { requirement: { kind: "specialty", value: "Stun", count: 1 }, effects: ["+36% Active Skill Daze against enemies above 50% Daze"] },
+};
+type BangbooCoreInfo = { icon: string; lines?: Array<[string, string[]]>; reqs?: number[]; chain?: number[] };
+const bangbooCoreData: Record<string, BangbooCoreInfo> = {
+  "Agent Gulliver": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Agent_Gulliver_Icon.png", lines: [["DMG vs Shocked enemies", ["30%", "37%", "45%", "52%", "60%"]], ["Anomaly Buildup vs other non-Electric Attribute Anomalies", ["60%", "75%", "90%", "105%", "120%"]]] },
+  "Avocaboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Avocaboo_Icon.png", lines: [["Active Skill HP recovery", ["20%", "25%", "30%", "35%", "40%"]], ["Additional charges", ["3", "3", "3", "3", "3"]]] },
+  "Bangvolver": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Bangvolver_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["100%", "125%", "150%", "175%", "200%"]]] },
+  "Belion": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Belion_Icon.png", lines: [["Bangboo DMG", ["25%", "31%", "37%", "43%", "50%"]], ["Ultimate cooldown reduction (max 2 triggers)", ["4s", "4s", "4s", "4s", "4s"]]], reqs: [2, 1, 1, 1, 1] },
+  "Birkblick": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Birkblick_Icon.png", lines: [["Daze per stack (max 3, 15s, on EX Special Attack)", ["4%", "5%", "6%", "7%", "8%"]], ["DMG at 3 stacks", ["10%", "12.5%", "15%", "17.5%", "20%"]]], reqs: [2, 1, 1, 1, 1] },
+  "Biggest Fan": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Biggest_Fan_Icon.png", lines: [["Squad ATK for 30s after Active Skill", ["50", "62", "75", "87", "100"]], ["Anomaly Buildup from Bangboo Chain Attack", ["15%", "18.8%", "22.5%", "26%", "30%"]]], reqs: [2, 1, 1, 1, 1] },
+  "Booressure": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Booressure_Icon.png", lines: [["Additional Energy for off-field characters", ["60%", "70%", "80%", "90%", "100%"]]] },
+  "Brawlerboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Brawlerboo_Icon.png", lines: [["First dive attack DMG", ["120%", "150%", "180%", "210%", "240%"]]] },
+  "Butler": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Butler_Icon.png", lines: [["Active Skill Energy generation", ["20%", "25%", "30%", "35%", "40%"]]] },
+  "Cryboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Cryboo_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["60%", "75%", "90%", "105%", "120%"]]] },
+  "Devilboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Devilboo_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["40%", "50%", "60%", "70%", "80%"]], ["Coordination duration", ["5s", "6s", "7s", "8s", "9s"]], ["Additional activations", ["4", "5", "6", "7", "8"]]] },
+  "Knightboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Knightboo_Icon.png", lines: [["ATK for 10s", ["20 + Lv x 1.2", "25 + Lv x 1.4", "30 + Lv x 1.6", "35 + Lv x 1.8", "40 + Lv x 2"]]] },
+  "Luckyboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Luckyboo_Icon.png", lines: [["Active Skill Anomaly Buildup", ["20%", "25%", "30%", "35%", "40%"]], ["Continuous strike duration", ["+0.8s", "+1.0s", "+1.2s", "+1.4s", "+1.6s"]]] },
+  "Mercury": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Mercury_Icon.png", lines: [["Next Active Skill DMG (on Aftershock DMG, max 2 stacks)", ["22.5%", "28.1%", "33.7%", "39.3%", "45%"]]], reqs: [2, 1, 1, 1, 1] },
+  "Miss Esme": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Miss_Esme_Icon.png", lines: [["Spectral Bubble HP recovery", ["20%", "25%", "30%", "35%", "40%"]], ["Twinkling Star Energy generation", ["20%", "25%", "30%", "35%", "40%"]]], reqs: [2, 1, 1, 1, 1] },
+  "Officer Cui": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Officer_Cui_Icon.png", lines: [["Chain Attack DMG", ["35%", "43%", "52%", "60%", "70%"]], ["Extra bite chance (max 3 consecutive)", ["50%", "50%", "50%", "50%", "50%"]]], chain: [35, 43, 52, 60, 70] },
+  "Overtimeboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Overtimeboo_Icon.png", lines: [["Active Skill DMG per activation", ["25%", "29%", "32%", "36%", "40%"]], ["Maximum DMG increase", ["100%", "116%", "128%", "144%", "160%"]]] },
+  "Paperboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Paperboo_Icon.png", lines: [["Chain Attack shield, 1 enemy (% Max HP)", ["10%", "11%", "12%", "13%", "14%"]], ["2 enemies", ["12%", "13.2%", "14.4%", "15.6%", "16.8%"]], ["3 enemies", ["15%", "16.5%", "18%", "19.5%", "21%"]]] },
+  "Plugboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Plugboo_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["100%", "125%", "150%", "175%", "200%"]]] },
+  "Robin": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Robin_Icon.png", lines: [["Attack: DMG", ["45%", "56%", "67%", "78%", "90%"]], ["Stun: Daze", ["27%", "34%", "40%", "47%", "54%"]], ["Anomaly: Anomaly Buildup", ["90%", "112.5%", "135%", "157.5%", "180%"]]] },
+  "Rocketboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Rocketboo_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["100%", "125%", "150%", "175%", "200%"]]] },
+  "Resonaboo": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Resonaboo_Icon.png", lines: [["Chain Attack Anomaly Buildup", ["100%", "125%", "150%", "175%", "200%"]]] },
+  "Safety": { icon: "https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_Safety_Icon.png", lines: [["Chain Attack DMG", ["20%", "25%", "30%", "35%", "40%"]], ["Additional DMG vs Burning or Shocked", ["20%", "25%", "30%", "35%", "40%"]]], chain: [20, 25, 30, 35, 40] },
+};
+const bangbooCoreInfo = (name: string) => bangbooCoreData[name];
+const bangbooSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const bangbooLocalIcon = (name: string) => `/bangboo/${bangbooSlug(name)}.png`;
+const iconFallbackHandler = (fallback?: string) => (event: { currentTarget: HTMLImageElement }) => { const img = event.currentTarget; if (fallback && !img.dataset.fallbackTried) { img.dataset.fallbackTried = "1"; img.src = fallback; } else img.style.visibility = "hidden"; };
+const bangbooIconProps = (name: string) => ({ src: bangbooLocalIcon(name), alt: "", referrerPolicy: "no-referrer" as const, onError: iconFallbackHandler(bangbooCoreInfo(name)?.icon ?? `https://zenless-zone-zero.fandom.com/wiki/Special:FilePath/Bangboo_${name.replace(/ /g, "_")}_Icon.png`) });
+const bangbooCategories = (name: string): string[] => {
+  const text = [...(bangbooCoreData[name]?.lines?.map((line) => line[0]) ?? []), ...(bangbooPassives[name]?.effects ?? [])].join(" ").toLowerCase();
+  const out: string[] = [];
+  if (/dmg/.test(text) && !/shield|hp recovery/.test(text.replace(/dmg/g, ""))) out.push("Damage");
+  if (/dmg/.test(text) && !out.includes("Damage")) out.push("Damage");
+  if (/anomaly buildup/.test(text)) out.push("Anomaly");
+  if (/daze/.test(text)) out.push("Stun");
+  if (/energy|hp recovery|shield|charges|atk for|squad atk|duration|activations/.test(text)) out.push("Support");
+  return [...new Set(out)];
+};
+const bangbooEffectFilters = ["All effects", "Damage", "Anomaly", "Stun", "Support"];
+const bangbooRequirementLabel = (r: BangbooRequirement) => r.kind === "text" ? r.value : `${r.count} ${r.value}${r.kind === "specialty" ? " agent" : ""}`;
+const bangbooRequirementMet = (r: BangbooRequirement, members: Array<{ element?: string; faction?: string; specialty?: string }>): boolean | null => {
+  if (r.kind === "text") {
+    if (/pierce/i.test(r.value)) return null;
+    const options = r.value.replace(/^\d+\s*/, "").split(/\s+or\s+/i).map((value) => value.trim().toLowerCase());
+    return members.filter((member) => options.includes((member.specialty ?? "").toLowerCase())).length >= r.count;
+  }
+  const field = r.kind;
+  return members.filter((member) => (member[field] ?? "").toLowerCase().includes(r.value.toLowerCase())).length >= r.count;
+};
+const teamBangbooSuggestions = Object.keys(bangbooData);
+type SavedTeamPreset = { id: string; name: string; team: string[]; groups: Array<"DPS" | "Support">; specialties: Array<AgentClass | "All">; mindscapes: string[]; engineSelections: string[]; engineRefinements: string[]; buildSelections: string[]; bangboo?: string };
 type FavoriteEntry = { type: "agent" | "wengine" | "disc" | "rotation"; id: string; label: string };
 const isEnkaImportedBuild = (build: SavedCharacterBuild) => Boolean(build.sourceLabel) || build.name.startsWith("Enka ") || build.name.includes(" Enka:");
 const getImportedBuildAccountLabel = (build: SavedCharacterBuild) => {
@@ -754,6 +891,11 @@ const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
   Cissia: [
     { label: "Additional Ability: Squad CRIT DMG +40%", stat: "Crit DMG", value: "40", source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18404427?lang=en-us" },
     { label: "Ether Veil: Cold-Blooded · Squad CRIT DMG +5%", stat: "Crit DMG", value: "5", source: "https://zzz.gachabase.net/agents/1521/cissia/release/3.2.0/18404427?lang=en-us", requiresEtherVeil: true, requiresEtherVeilFrom: "Cissia" },
+    { label: "Additional Ability: Cissia's own CRIT DMG +10% (with Venom)", stat: "Crit DMG", value: "10", source: "https://www.icy-veins.com/zenless-zone-zero/cissia-profile-skills-mindscapes", selfOnly: true },
+    { label: "Core Passive: Corrode Bone CRIT Rate +6% x3 stacks (self)", stat: "Crit Rate", value: "18", source: "https://www.icy-veins.com/zenless-zone-zero/cissia-profile-skills-mindscapes", selfOnly: true },
+    { label: "Core Passive: squad Electric DMG ignores DEF (6% base, +1% per 0.12 Energy Regen above 1.4, max 25%; edit value)", stat: "Target DEF Reduction%", value: "6", source: "https://www.icy-veins.com/zenless-zone-zero/cissia-profile-skills-mindscapes" },
+    { label: "M1 Traveler and Prey: Core Passive DEF ignore x1.4 (+40% of base 6%)", stat: "Target DEF Reduction%", value: "2.4", source: "https://www.icy-veins.com/zenless-zone-zero/cissia-profile-skills-mindscapes", mindscape: 1 },
+    { label: "M1 Traveler and Prey: squad ignores 5% Electric RES", stat: "Electric RES Reduction%", value: "5", source: "https://www.icy-veins.com/zenless-zone-zero/cissia-profile-skills-mindscapes", mindscape: 1 },
   ],
   Seth: [
     { label: "Shielded agent Anomaly Proficiency +100", stat: "Anomaly Proficiency", value: "100", source: "https://zzz.gachabase.net/agents/1271/seth/release/2.7.0/14634631" },
@@ -1140,6 +1282,11 @@ export default function Home() {
   const [agentFeatureFilter, setAgentFeatureFilter] = useState<"All" | "Ether Veil" | "Aftershock" | "Custom">("All");
   const [agentReleaseSort, setAgentReleaseSort] = useState<"newest" | "oldest">("newest");
   const [team, setTeam] = useState(["", "", ""]);
+  const [teamBangboo, setTeamBangboo] = useState("");
+  const [bangbooCore, setBangbooCore] = useState(5);
+  const [bangbooRankFilter, setBangbooRankFilter] = useState("All ranks");
+  const [bangbooEffectFilter, setBangbooEffectFilter] = useState("All effects");
+  const [bangbooTeamOnly, setBangbooTeamOnly] = useState(false);
   const [teamMindscapes, setTeamMindscapes] = useState(["M0", "M0", "M0"]);
   const [teamEngineRefinements, setTeamEngineRefinements] = useState(["W1", "W1", "W1"]);
   const [teamEngineSelections, setTeamEngineSelections] = useState(["", "", ""]);
@@ -1250,7 +1397,7 @@ export default function Home() {
   const [savedRotationsReady, setSavedRotationsReady] = useState(false);
   const [rotationName, setRotationName] = useState("My Rotation");
   const [selectedRotationId, setSelectedRotationId] = useState("");
-  const [comparisonBuilds, setComparisonBuilds] = useState<Array<{ name: string; notes?: string; agent: string; mindscape?: string; element: string; specialty: string; engine: string; engineRefinement?: string; engineEffect?: string; team: string[]; teamMindscapes?: string[]; teamLoadouts?: TeamShowcaseLoadout[]; teamRotationContributions?: Array<{ agent: string; damage: number }>; rotationOrder?: string[]; driveSets: string[]; driveSetGroups?: DriveSetGroup[]; stats: Record<string, string>; selectedSubstats?: Array<{ stat: string; value: string }>; damage: number; rotationName: string; rotationDamage: number; rotationDurationSeconds: number; damageBasis: string; anomalyCanCrit?: boolean; skillMultiplier: string; damageTarget: string } | null>>([null, null]);
+  const [comparisonBuilds, setComparisonBuilds] = useState<Array<{ name: string; notes?: string; agent: string; mindscape?: string; element: string; specialty: string; engine: string; engineRefinement?: string; engineEffect?: string; team: string[]; teamMindscapes?: string[]; teamLoadouts?: TeamShowcaseLoadout[]; bangboo?: string; teamRotationContributions?: Array<{ agent: string; damage: number }>; rotationOrder?: string[]; driveSets: string[]; driveSetGroups?: DriveSetGroup[]; stats: Record<string, string>; selectedSubstats?: Array<{ stat: string; value: string }>; damage: number; rotationName: string; rotationDamage: number; rotationDurationSeconds: number; damageBasis: string; anomalyCanCrit?: boolean; skillMultiplier: string; damageTarget: string } | null>>([null, null]);
   const [comparisonBuildNames, setComparisonBuildNames] = useState(["Build A", "Build B"]);
   const [comparisonBuildNotes, setComparisonBuildNotes] = useState(["", ""]);
   const [comparisonBaselineIndex, setComparisonBaselineIndex] = useState(0);
@@ -2049,7 +2196,18 @@ export default function Home() {
   const anomalyProcScale = Math.max(0, Number(anomalyMultiplier) || 0) / 100;
   const anomalyProficiencyMultiplier = Math.max(0, Number(getFinalStatTotal("Anomaly Proficiency")) || 0) / 100;
   const anomalyLevelFactor = Math.max(0, Number(anomalyLevelMultiplier) || 0);
-  const attackTypeBonus = (attackType === "Chain Attack" && enemyState === "Stunned" ? (enabledTeamBuffTotals["Stunned Chain Attack DMG%"] ?? 0) : 0) + (attackType === "Basic Attack" ? (enabledTeamBuffTotals["Basic DMG%"] ?? 0) : 0);
+  const bangbooTeamMembers = [...new Set([...team.filter(Boolean), currentAgent.name])].map((name) => allAgents.find((agent) => agent.name === name)).filter((agent): agent is Agent => Boolean(agent));
+  const filteredBangboos = teamBangbooSuggestions.filter((name) => {
+    if (bangbooRankFilter !== "All ranks" && bangbooData[name].rank !== bangbooRankFilter[0]) return false;
+    if (bangbooEffectFilter !== "All effects" && !bangbooCategories(name).includes(bangbooEffectFilter)) return false;
+    if (bangbooTeamOnly) { const passive = bangbooPassives[name]; if (!passive) return false; const requirement = { ...passive.requirement, count: bangbooCoreInfo(name)?.reqs?.[bangbooCore - 1] ?? passive.requirement.count }; if (bangbooRequirementMet(requirement, bangbooTeamMembers) !== true) return false; }
+    return true;
+  });
+  const activeBangbooPassive = bangbooPassives[teamBangboo.trim()];
+  const activeBangbooRequirement = activeBangbooPassive ? { ...activeBangbooPassive.requirement, count: bangbooCoreInfo(teamBangboo.trim())?.reqs?.[bangbooCore - 1] ?? activeBangbooPassive.requirement.count } : undefined;
+  const bangbooChainDmgValue = bangbooCoreInfo(teamBangboo.trim())?.chain?.[bangbooCore - 1] ?? activeBangbooPassive?.chainAttackDmg ?? 0;
+  const bangbooChainDmgBonus = activeBangbooRequirement && attackType === "Chain Attack" && bangbooRequirementMet(activeBangbooRequirement, bangbooTeamMembers) === true ? bangbooChainDmgValue : 0;
+  const attackTypeBonus = (attackType === "Chain Attack" && enemyState === "Stunned" ? (enabledTeamBuffTotals["Stunned Chain Attack DMG%"] ?? 0) : 0) + (attackType === "Basic Attack" ? (enabledTeamBuffTotals["Basic DMG%"] ?? 0) : 0) + bangbooChainDmgBonus;
   const cloudcleaveVeilDamageBonus = selectedWEngine?.name === "Cloudcleave Radiance" && etherVeilActive ? 25 : 0;
   const yeShunguangUnityDamageBonus = currentAgent.name === "Ye Shunguang" ? 25 + (Number(mindscape.replace("M", "")) >= 1 ? 10 : 0) : 0;
   const damageBonusPercent = Math.max(-100, Number(getFinalStatTotal(elementDamageStat ?? "")) || 0) + (Number(extraDamageBonus) || 0) + (enabledTeamBuffTotals["DMG%"] ?? 0) + attackTypeBonus + cloudcleaveVeilDamageBonus + yeShunguangUnityDamageBonus;
@@ -2313,10 +2471,13 @@ const actionCritMultiplier =
     }
     const moveBase = isSharpDamage ? baseDamageStat : actionAttack;
    const moveCrit = isSharpDamage ? armorerLacerationMultiplier : actionCritMultiplier;
-    const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    const cissiaMindscapeLevel = currentAgent.name === "Cissia" ? Number(mindscape.replace("M", "")) || 0 : 0;
+    const cissiaCorrodeResMultiplier = cissiaMindscapeLevel >= 1 ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - targetResReduction - 10) / 100) : resistanceMultiplier;
+    const cissiaKissMultiplier = cissiaMindscapeLevel >= 2 && step.ability === "Basic Attack: Serpent's Kiss" ? 1.35 : 1;
+    const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * cissiaKissMultiplier * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * defenseMultiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeResMultiplier : resistanceMultiplier) * targetDamageMultiplierForRotationStep(step);
     const corrodeBoneMove = level12AbilityDamage("Cissia", "Corrode Bone");
     const corrodeBoneMultiplier = Math.max(0, Number(corrodeBoneMove?.multiplier) || 0) / 100 * (1 + multiplierGrowthPerLevel * ((Number(step.skillLevel) || 12) - 12));
-    const cissiaCashoutDamage = cissiaCashoutStacks * actionAttack * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+    const cissiaCashoutDamage = cissiaCashoutStacks * actionAttack * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * cissiaCorrodeResMultiplier * targetDamageMultiplierForRotationStep(step);
     const maimMultiplierForStep = Math.max(0, Number(step.maimMultiplier) || 0) / 100;
     const maimHits = Math.min(3, Math.max(0, Math.floor(Number(step.maimInstances) || 0)));
     const maim = isSharpDamage && step.isMaimAction ? baseDamageStat * maimMultiplierForStep * rotationDamageBonusMultiplier(step) * sharpDamageMultiplier * armorerLacerationMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * maimHits : 0;
@@ -2768,6 +2929,7 @@ const actionCritMultiplier =
       engineSelections: [...teamEngineSelections],
       engineRefinements: [...teamEngineRefinements],
       buildSelections: [...teamBuildSelections],
+      bangboo: teamBangboo.trim(),
     };
     setSavedTeamPresets((previous) => [...previous, preset]);
     setSelectedTeamPresetId(preset.id);
@@ -2790,6 +2952,7 @@ const actionCritMultiplier =
       engineSelections: [...teamEngineSelections],
       engineRefinements: [...teamEngineRefinements],
       buildSelections: [...teamBuildSelections],
+      bangboo: teamBangboo.trim(),
     };
     setSavedTeamPresets((previous) => previous.map((item) => item.id === presetId ? updated : item));
     setTeamPresetName(newName);
@@ -2812,6 +2975,7 @@ const actionCritMultiplier =
     setTeamEngineSelections(["", "", ""]);
     setTeamEngineRefinements(["W1", "W1", "W1"]);
     setTeamBuildSelections(["", "", ""]);
+    setTeamBangboo("");
     setMainTeamAgentSearch(["", "", ""]);
     setTeamAgentSearch(["", "", ""]);
     setLoadedTeamPresetId("");
@@ -2836,6 +3000,7 @@ const actionCritMultiplier =
     setTeamEngineSelections(Array.from({ length: 3 }, (_, index) => preset.engineSelections[index] ?? ""));
     setTeamEngineRefinements(Array.from({ length: 3 }, (_, index) => preset.engineRefinements[index] ?? "W1"));
     setTeamBuildSelections(builds);
+    setTeamBangboo(typeof preset.bangboo === "string" ? preset.bangboo : "");
     setMainTeamAgentSearch(["", "", ""]);
     setTeamAgentSearch(["", "", ""]);
     const activeSlot = slots.indexOf(currentAgent.name);
@@ -3078,10 +3243,10 @@ const actionCritMultiplier =
         const savedTeamName = savedTeamPresets.find((preset) => preset.team.filter(Boolean).slice().sort().join("|") === normalizedTeam)?.name;
         const teamName = savedTeamName || `Team: ${item.team.filter(Boolean).join(" + ")}`;
         const teamSectionCenter = (layoutX(30) + layoutX(285)) / 2;
-        return `<text x="${teamSectionCenter}" y="${y + 38}" text-anchor="middle" font-size="13" font-weight="900" fill="#000000">${escapeSvg(teamName)}</text>${teamIcons}`;
+        return `<text x="${teamSectionCenter}" y="${y + 38}" text-anchor="middle" font-size="13" font-weight="900" fill="#000000">${escapeSvg(teamName)}</text>${item.bangboo ? `<text x="${teamSectionCenter}" y="${y + 50}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">Bangboo · ${escapeSvg(item.bangboo.length > 22 ? `${item.bangboo.slice(0, 21)}…` : item.bangboo)}</text>` : ""}${teamIcons}`;
       })();
       const teammateColumnCenter = (layoutX(198) + layoutX(285)) / 2;
-      const agentTeamColumn = rowHasAgentIdentity ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}` : "";
+      const agentTeamColumn = rowHasAgentIdentity ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}${item.bangboo ? `<text x="${teammateColumnCenter}" y="${y + 170}" text-anchor="middle" font-size="7" font-weight="800" letter-spacing=".5" fill="#000000">BANGBOO</text><text x="${teammateColumnCenter}" y="${y + 183}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${escapeSvg(item.bangboo.length > 13 ? `${item.bangboo.slice(0, 12)}…` : item.bangboo)}</text>` : ""}` : "";
       const engineColumnCenter = (layoutX(445) + layoutX(600)) / 2;
       const engineIconSize = 58;
       const engineIconX = engineColumnCenter - engineIconSize / 2;
@@ -3306,6 +3471,7 @@ const actionCritMultiplier =
     setTeamEngineSelections(slots.map((agentName, index) => agentName ? loadouts[index]?.engine || "" : ""));
     setTeamEngineRefinements(slots.map((agentName, index) => agentName ? normalizeEngineRefinement(loadouts[index]?.refinement ?? savedCharacterBuilds.find((build) => build.id === buildIds[index])?.engineRefinement) : "W1"));
     setTeamBuildSelections(buildIds);
+    setTeamBangboo(snapshot.bangboo ?? "");
     setTeamGroups(slots.map((agentName) => (allAgents.find((agent) => agent.name === agentName)?.group === "DPS" ? "DPS" : "Support")));
     setTeamSpecialties(slots.map((agentName) => allAgents.find((agent) => agent.name === agentName)?.specialty ?? "All"));
     setTeamAgentSearch(["", "", ""]);
@@ -3373,6 +3539,7 @@ const teamRotationContributions = [
       team: team.filter(Boolean),
       teamMindscapes: team.flatMap((member, index) => member ? [teamMindscapes[index] ?? "M0"] : []),
       teamLoadouts,
+      bangboo: teamBangboo.trim() || undefined,
       teamRotationContributions,
       rotationOrder: orderedRotationAgents,
       driveSets: [...new Set(discSelections.filter(Boolean))],
@@ -4156,6 +4323,63 @@ const teamRotationContributions = [
     setCurrentSavedBuildId((id) => ids.has(id) ? "" : id);
     if (imported) setSelectedImportedBuildIds([]);
   }
+
+  const renderCombatBuffs = () => (() => {
+                const formatBuff = (stat: string, value: number) => `${Number(value.toFixed(2))}${stat.endsWith("%") ? "%" : ""}`;
+                const totalRows = Object.entries(enabledTeamBuffTotals).filter(([, value]) => Number.isFinite(value) && value !== 0).sort(([a], [b]) => a.localeCompare(b));
+                const members = [...new Set([...team.filter(Boolean), currentAgent.name].filter((member) => member && member !== "Choose an Agent"))];
+                const sources = members.map((member) => {
+                  const memberMindscape = member === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(member);
+                  const abilityMet = isAdditionalAbilityMet(member);
+                  const rows = getTeamBuffPresets(member).filter((effect) => !effect.mindscape || memberMindscape >= effect.mindscape).flatMap((effect) => {
+                    const effectKey = `${member}::${effect.label}`;
+                    const isAdditional = isAdditionalAbilityPreset(effect);
+                    const enabledByDefault = isAdditional ? abilityMet && effect.conditionMet !== false && (!effect.selfOnly || currentAgent.name === member) && (!effect.requiresEtherVeil || isEtherVeilPresetActive(effect)) : effect.requiresEtherVeil ? isEtherVeilPresetActive(effect) : true;
+                    const setting = effect.dynamicValue ? getTeamBuffSetting(member, effect) : teamBuffSettings[effectKey] ?? { enabled: enabledByDefault, stat: effect.stat, value: effect.value };
+                    const locked = (isAdditional && (!abilityMet || (effect.selfOnly && currentAgent.name !== member))) || effect.conditionMet === false || Boolean(effect.requiresEtherVeil && !isEtherVeilPresetActive(effect));
+                    const value = Number(setting.value);
+                    if (locked || !setting.enabled || !setting.stat || !Number.isFinite(value) || value === 0) return [];
+                    return [{ key: effectKey, label: effect.label, stat: setting.stat, value, tag: isAdditional ? "ABILITY" : effect.mindscape ? `M${effect.mindscape}` : "PASSIVE" }];
+                  });
+                  return { member, rows };
+                }).filter((source) => source.rows.length > 0);
+                const enginePassiveRows = selectedEnginePassives.map((passive, index) => ({ key: `${passive.stat}-${index}`, label: (passive as { label?: string }).label ?? passive.stat, stat: passive.stat, value: Number(passive.value) || 0 })).filter((row) => row.value !== 0);
+                const bangbooName = teamBangboo.trim();
+                const bangbooInfo = bangbooData[bangbooName];
+                return <div className="combat-buffs-grid">
+                  <div className="combat-buffs-column">
+                    <div className="combat-buff-card">
+                      <h4>BUFF TOTALS</h4>
+                      {totalRows.length ? totalRows.map(([stat, value]) => <div className="combat-buff-row" key={stat}><b>{formatBuff(stat, value)}</b><span>{stat}</span></div>) : <p className="muted-note">No active buffs yet.</p>}
+                    </div>
+                    {bangbooName && <div className="combat-buff-card">
+                      <h4>{bangbooData[bangbooName] && <img className="combat-buff-icon" {...bangbooIconProps(bangbooName)} />}BANGBOO · {bangbooName.toUpperCase()}</h4>
+                      {bangbooInfo?.hp !== undefined ? <>
+                        <div className="combat-buff-row"><b>{bangbooInfo.hp.toLocaleString()}</b><span>HP</span></div>
+                        <div className="combat-buff-row"><b>{bangbooInfo.atk?.toLocaleString()}</b><span>ATK</span></div>
+                        <div className="combat-buff-row"><b>{bangbooInfo.def?.toLocaleString()}</b><span>DEF</span></div>
+                        <div className="combat-buff-row"><b>{bangbooInfo.impact}</b><span>Impact</span></div>
+                      </> : <p className="muted-note">Level 60 stats aren’t available for this Bangboo yet.</p>}
+                      {(() => { const passive = bangbooPassives[bangbooName]; if (!passive) return <p className="muted-note">Passive values for this Bangboo aren’t in the database yet.</p>; const core = bangbooCoreInfo(bangbooName); const requirement = { ...passive.requirement, count: core?.reqs?.[bangbooCore - 1] ?? passive.requirement.count }; const met = bangbooRequirementMet(requirement, allAgents.filter((agent) => members.includes(agent.name))); const chainValue = core?.chain?.[bangbooCore - 1] ?? passive.chainAttackDmg; return <>
+                        <div className="combat-buff-row"><b>{met === null ? "?" : met ? "ON" : "OFF"}</b><span>Core {bangbooCore} requirement<small>{bangbooRequirementLabel(requirement)}</small></span></div>
+                        {core?.lines ? core.lines.map(([label, values]) => <div className="combat-buff-row" key={label}><b>{values[bangbooCore - 1]}</b><span>{label}</span></div>) : passive.effects.map((effect) => <div className="combat-buff-row" key={effect}><span>{effect}</span></div>)}
+                        <p className="muted-note">{chainValue ? `Chain Attack DMG +${chainValue}% is applied to Chain Attack damage while the requirement is met. ` : ""}Other passive effects are shown for reference and aren’t applied to damage.{met === null ? " This requirement can’t be verified automatically." : ""}</p>
+                      </>; })()}
+                    </div>}
+                  </div>
+                  <div className="combat-buffs-column">
+                    {sources.map((source) => <div className="combat-buff-card" key={source.member}>
+                      <h4>{(() => { const portrait = allAgents.find((agent) => agent.name === source.member)?.portrait; return portrait ? <img className="combat-buff-icon" src={portrait} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null; })()}{source.member.toUpperCase()}</h4>
+                      {source.rows.map((row) => <div className="combat-buff-row" key={row.key}><b>{formatBuff(row.stat, row.value)}</b><span>{row.stat}<small>{row.label}</small></span><em>{row.tag}</em></div>)}
+                    </div>)}
+                    {enginePassiveRows.length > 0 && <div className="combat-buff-card">
+                      <h4>{selectedWEngine?.imageUrl && <img className="combat-buff-icon" src={selectedWEngine.imageUrl} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} />}W-ENGINE PASSIVES{selectedWEngine?.name ? ` · ${selectedWEngine.name.toUpperCase()}` : ""}</h4>
+                      {enginePassiveRows.map((row) => <div className="combat-buff-row" key={row.key}><b>{formatBuff(row.stat, row.value)}</b><span>{row.stat}<small>{row.label}</small></span><em>W-ENGINE</em></div>)}
+                    </div>}
+                    {!sources.length && !enginePassiveRows.length && <p className="muted-note">Buff sources will be listed here once a character with an active buff is on the team.</p>}
+                  </div>
+                </div>;
+              })();
 
   return (
     <main className={`app-shell ${appearance.labelAccentGradient.enabled ? "label-accent-gradient" : ""}`} onClickCapture={(event) => {
@@ -5111,7 +5335,7 @@ const teamRotationContributions = [
                   <button type="button" className="outline-button" onClick={() => setTeamPresetConfirm(null)}>CANCEL</button>
                 </div>;
               })()}
-              <p className="muted-note">Team presets save agent slots, mindscapes, W-Engines, refinements, and selected character builds in this browser. Loading a team fills in its name; Overwrite appears while a saved team is loaded and replaces it with your current setup (edit the name first to rename it).</p>
+              <p className="muted-note">Team presets save agent slots, mindscapes, W-Engines, refinements, selected character builds, and the team Bangboo in this browser. Loading a team fills in its name; Overwrite appears while a saved team is loaded and replaces it with your current setup (edit the name first to rename it).</p>
             </section>
             <div className="team-builder-grid">
               {team.map((member, index) => {
@@ -5171,9 +5395,30 @@ const teamRotationContributions = [
                 );
               })}
             </div>
+            <section className="panel team-bangboo-panel">
+              <div className="panel-heading"><div><div className="section-kicker">SUPPORT UNIT</div><h3>Bangboo</h3></div>{teamBangboo.trim() && <span className="tag">{teamBangboo.trim()}</span>}</div>
+              <label htmlFor="team-bangboo-input">TEAM BANGBOO</label>
+              <div className="team-bangboo-filters">
+                <Select aria-label="Filter by rank" value={bangbooRankFilter} onChange={(event) => setBangbooRankFilter(event.target.value)}>{["All ranks", "S-Rank", "A-Rank"].map((option) => <option key={option} value={option}>{option}</option>)}</Select>
+                <Select aria-label="Filter by effect" value={bangbooEffectFilter} onChange={(event) => setBangbooEffectFilter(event.target.value)}>{bangbooEffectFilters.map((option) => <option key={option} value={option}>{option}</option>)}</Select>
+                <label className="team-bangboo-toggle"><input type="checkbox" checked={bangbooTeamOnly} onChange={(event) => setBangbooTeamOnly(event.target.checked)} /> Active with my team</label>
+                <small>{filteredBangboos.length} of {teamBangbooSuggestions.length} shown</small>
+              </div>
+              <div className="team-bangboo-row">
+                {bangbooData[teamBangboo.trim()] ? <img className="team-bangboo-icon" {...bangbooIconProps(teamBangboo.trim())} /> : <span className="team-bangboo-icon" aria-hidden="true" />}
+                <SearchableSelect id="team-bangboo-input" ariaLabel="Team Bangboo" value={teamBangboo.trim()} onChange={setTeamBangboo} placeholder="Choose a Bangboo" options={filteredBangboos.map((name) => ({ value: name, label: `${name} · ${bangbooData[name].rank}`, icon: bangbooLocalIcon(name), iconFallback: bangbooCoreInfo(name)?.icon }))} hiddenOptions={teamBangboo.trim() ? [{ value: teamBangboo.trim(), label: teamBangboo.trim() }] : []} />
+                <Select aria-label="Bangboo Core level" className="team-bangboo-core" value={String(bangbooCore)} onChange={(event) => setBangbooCore(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((level) => <option key={level} value={String(level)}>{`Core ${level}`}</option>)}</Select>
+                {teamBangboo && <button type="button" className="outline-button" onClick={() => setTeamBangboo("")}>CLEAR</button>}
+              </div>
+              {(() => { const name = teamBangboo.trim(); const info = bangbooData[name]; if (!info) return null; const passive = bangbooPassives[name]; const requirement = passive ? { ...passive.requirement, count: bangbooCoreInfo(name)?.reqs?.[bangbooCore - 1] ?? passive.requirement.count } : undefined; const met = requirement ? bangbooRequirementMet(requirement, bangbooTeamMembers) : undefined; return <div className="team-bangboo-card">
+                <div className="team-bangboo-card-head"><span className={`bangboo-rank rank-${info.rank}`}>{info.rank}-RANK</span>{bangbooCategories(name).map((category) => <span className="tag" key={category}>{category}</span>)}{requirement && <span className={`bangboo-req ${met === null ? "unknown" : met ? "on" : "off"}`}>{met === null ? "Requirement unverified" : met ? "Requirement met" : "Requirement not met"} · {bangbooRequirementLabel(requirement)}</span>}</div>
+                {info.hp !== undefined ? <div className="team-bangboo-tiles">{([["HP", info.hp], ["ATK", info.atk], ["DEF", info.def], ["IMPACT", info.impact]] as Array<[string, number | undefined]>).map(([label, value]) => <div className="team-bangboo-tile" key={label}><small>{label}</small><b>{value?.toLocaleString()}</b></div>)}<small className="team-bangboo-level">Level 60</small></div> : <small>Level 60 stats not available yet</small>}
+              </div>; })()}
+              <p className="muted-note">One Bangboo per team. It’s saved and loaded with your team presets. Pick a Bangboo from the list.</p>
+            </section>
             <section className="panel team-summary-panel">
               <div className="panel-heading"><div><div className="section-kicker">CURRENT SQUAD</div><h3>Team Overview</h3></div></div>
-              {team.some(Boolean) ? <div className="team-summary-list">{team.map((member, index) => { const teamAgent = allAgents.find((agent) => agent.name === member); return teamAgent ? <div className="team-summary-member" key={index}><strong>0{index + 1} · {teamAgent.name}</strong><span>{teamAgent.element} · {teamAgent.specialty} · {teamAgent.faction || "Faction unavailable"}</span></div> : <div className="team-summary-member empty" key={index}><strong>0{index + 1} · Empty slot</strong><span>Select an agent above to fill this position.</span></div>; })}</div> : <p className="muted-note">Your team overview will appear here after you select an agent.</p>}
+              {team.some(Boolean) ? <div className="team-summary-list">{team.map((member, index) => { const teamAgent = allAgents.find((agent) => agent.name === member); return teamAgent ? <div className="team-summary-member" key={index}><strong>0{index + 1} · {teamAgent.name}</strong><span>{teamAgent.element} · {teamAgent.specialty} · {teamAgent.faction || "Faction unavailable"}</span></div> : <div className="team-summary-member empty" key={index}><strong>0{index + 1} · Empty slot</strong><span>Select an agent above to fill this position.</span></div>; })}{teamBangboo.trim() && <div className="team-summary-member"><strong>Bangboo · {teamBangboo.trim()}</strong><span>Team support unit</span></div>}</div> : <p className="muted-note">Your team overview will appear here after you select an agent.</p>}
             </section>
 
             <section className="panel ability-check-panel">
@@ -5228,6 +5473,11 @@ const teamRotationContributions = [
                 })}
                 {!abilityCheckMemberNames.length && <p className="muted-note">Add a character to configure its buff.</p>}
               </div>
+            </section>
+
+            <section className="panel combat-buffs-panel">
+              <div className="panel-heading"><div><div className="section-kicker">TEAM EFFECTS</div><h3>Combat Buffs</h3></div><span className="tag">{currentAgent.name}</span></div>
+              {renderCombatBuffs()}
             </section>
           </div>
         ) : activePage === "Agent Database" ? (
@@ -6062,6 +6312,11 @@ const teamRotationContributions = [
 </div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div>{steps.length > 0 && <div className="rotation-header-actions rotation-bottom-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}{selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button>}</div>}<div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
             </section>
             <section className="panel"><div className="panel-heading"><div><div className="section-kicker">SOURCE</div><h3>Level 12 move data</h3></div></div><p className="muted-note">Move names and Lv. 12 multipliers are sourced from Gachabase for {currentAgent.name}. <a href={currentAgentMoveData?.source ?? "https://zzz.gachabase.net/agents/release/3.4.0?lang=en-US"} target="_blank" rel="noreferrer">Open agent source ↗</a> Multi-hit rows are summed for each complete move. Zero values are retained for moves with no direct damage multiplier.</p></section>
+          
+            <section className="panel combat-buffs-panel">
+              <div className="panel-heading"><div><div className="section-kicker">TEAM EFFECTS</div><h3>Combat Buffs</h3></div><span className="tag">{currentAgent.name}</span></div>
+              {renderCombatBuffs()}
+            </section>
           </div>
         ) : activePage === "Build Comparison" ? (
           <div className="comparison-page">
@@ -6084,7 +6339,7 @@ const teamRotationContributions = [
                     <div className="comparison-loadout-title"><b>{String.fromCharCode(65 + index)}</b><span><strong>{snapshot?.name ?? comparisonBuildNames[index] ?? `Build ${String.fromCharCode(65 + index)}`}</strong><small>{snapshot ? `${snapshot.agent} · ${snapshot.element} ${snapshot.specialty}` : "No build captured"}</small></span><button className="green-button comparison-use-team" disabled={!snapshot} onClick={() => snapshot && loadCapturedTeam(snapshot)}>USE TEAM</button></div>
                     <div className="comparison-loadout-body">
                       <div className="comparison-team-icons">{members.length ? members.map((name, memberIndex) => { const agent = allAgents.find((item) => item.name === name); return <span className="comparison-team-icon" key={`${name}-${memberIndex}`} title={name}>{agent?.portrait ? <img src={agent.portrait} alt={name} /> : <i>{name.slice(0, 1)}</i>}</span>; }) : <span className="comparison-empty">Capture a build to show its team</span>}</div>
-                      <div className="comparison-loadout-notes"><div><small>TEAM</small><strong>{snapshot ? members.join(" · ") : "Capture a build to show its team"}</strong></div><div><small>EQUIPMENT</small><strong>{snapshot ? `${snapshot.engine || "No W-Engine"} ${snapshot.engineRefinement ?? ""} · ${snapshot.driveSets.length ? snapshot.driveSets.join(" / ") : "No Drive Disc sets"}` : "Capture a build to show equipment"}</strong></div>{snapshot?.engineEffect && <div><small>W-ENGINE EFFECT</small><strong>{snapshot.engineEffect}</strong></div>}{snapshot?.notes?.trim() && <div><small>NOTES</small><strong>{snapshot.notes}</strong></div>}</div>
+                      <div className="comparison-loadout-notes"><div><small>TEAM</small><strong>{snapshot ? members.join(" · ") : "Capture a build to show its team"}</strong></div><div><small>EQUIPMENT</small><strong>{snapshot ? `${snapshot.engine || "No W-Engine"} ${snapshot.engineRefinement ?? ""} · ${snapshot.driveSets.length ? snapshot.driveSets.join(" / ") : "No Drive Disc sets"}` : "Capture a build to show equipment"}</strong></div>{snapshot?.bangboo && <div><small>BANGBOO</small><strong>{snapshot.bangboo}</strong></div>}{snapshot?.engineEffect && <div><small>W-ENGINE EFFECT</small><strong>{snapshot.engineEffect}</strong></div>}{snapshot?.notes?.trim() && <div><small>NOTES</small><strong>{snapshot.notes}</strong></div>}</div>
                     </div>
                   </article>;
                 })}</div>
@@ -6687,6 +6942,46 @@ const teamRotationContributions = [
         .team-presets-save-group, .team-presets-load-group { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
         .team-presets-save-group { justify-content: flex-end; }
         .team-presets-load-group { justify-content: flex-start; }
+        .team-bangboo-row { display: flex; align-items: center; gap: 8px; max-width: 520px; }
+        .team-bangboo-row .searchable-select { flex: 1 1 220px; }
+        .team-bangboo-row .team-bangboo-core { flex: 0 0 110px; width: 110px; }
+        .team-bangboo-row .searchable-select input { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; }
+        .team-bangboo-icon { width: 40px; height: 40px; flex: none; border: 1px solid #294b32; border-radius: 8px; object-fit: contain; background: #101811; }
+        .select-option-icon { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; border-radius: 4px; object-fit: contain; }
+        .team-bangboo-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 520px; margin: 4px 0 10px; }
+        .team-bangboo-filters .searchable-select { flex: 1 1 130px; width: auto; }
+        .team-bangboo-filters .searchable-select input { width: 100%; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size: calc(12px + var(--user-font-size-delta, 0px)); }
+        .team-bangboo-toggle { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; color: #b6c9bb; font-size: calc(11px + var(--user-font-size-delta, 0px)); font-weight: 700; cursor: pointer; }
+        .team-bangboo-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--user-accent, #39ed70); }
+        .team-bangboo-filters > small { margin-left: auto; color: #6c9275; }
+        .team-bangboo-card { display: grid; gap: 10px; max-width: 520px; margin-top: 12px; padding: 12px; border: 1px solid #1e3825; border-radius: 8px; background: #0b100c; }
+        .team-bangboo-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .bangboo-rank { padding: 3px 8px; border-radius: 4px; font-size: calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .8px; }
+        .bangboo-rank.rank-S { color: #1a1204; background: #f3c44e; }
+        .bangboo-rank.rank-A { color: #14091f; background: #b58cf0; }
+        .bangboo-req { padding: 3px 8px; border-radius: 4px; border: 1px solid #294b32; font-size: calc(10px + var(--user-font-size-delta, 0px)); font-weight: 700; }
+        .bangboo-req.on { color: #39ed70; border-color: #39ed70; }
+        .bangboo-req.off { color: #f08a7e; border-color: #8a4038; }
+        .bangboo-req.unknown { color: #d9c27a; border-color: #6e6032; }
+        .team-bangboo-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+        .team-bangboo-tile { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #1e3825; border-radius: 6px; background: #101811; }
+        .team-bangboo-tile small { color: #6c9275; font-size: calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
+        .team-bangboo-tile b { color: #e8f3ea; font-size: calc(15px + var(--user-font-size-delta, 0px)); }
+        .team-bangboo-level { grid-column: 1 / -1; color: #6c9275; }
+        @media (max-width: 520px) { .team-bangboo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .team-bangboo-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 2px; color: #b6c9bb; font-size: calc(11px + var(--user-font-size-delta, 0px)); }
+        .team-bangboo-stats b { color: #e8f3ea; margin-left: 4px; }
+        .team-bangboo-stats small { color: #6c9275; }
+        .combat-buffs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+        .combat-buffs-column { display: grid; gap: 12px; min-width: 0; }
+        .combat-buff-card { padding: 10px 12px; border: 1px solid #1e3825; border-radius: 8px; background: #0b100c; }
+        .combat-buff-icon { width: 28px; height: 28px; flex: none; border-radius: 6px; object-fit: cover; background: #101811; }
+        .combat-buff-card h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid #1e3825; color: #6c9275; font-size: calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 1.2px; }
+        .combat-buff-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 4px 0; color: #dce9df; font-size: calc(12px + var(--user-font-size-delta, 0px)); }
+        .combat-buff-row b { color: #39ed70; font-weight: 700; }
+        .combat-buff-row span small { display: block; color: #6c9275; font-size: calc(10px + var(--user-font-size-delta, 0px)); }
+        .combat-buff-row em { padding: 1px 6px; border: 1px solid #294b32; border-radius: 4px; color: #91a997; font-size: calc(9px + var(--user-font-size-delta, 0px)); font-style: normal; letter-spacing: .6px; }
+        @media (max-width: 760px) { .combat-buffs-grid { grid-template-columns: 1fr; } }
         .team-presets-save-group label { flex: 0 1 340px; }
         .team-presets-load-group .team-presets-field { flex: 0 1 380px; }
         .team-presets-divider { align-self: stretch; width: 1px; background: var(--user-border, #285a35); }
