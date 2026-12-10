@@ -549,7 +549,7 @@ const factionTagColors: Record<string, string> = {
   "Cunning Hares": "#f3c66b",
   "Covenant of Dayat": "#a9d5d8",
   "Hollow Special Operations Section 6": "#83c8ff",
-  Krampus: "#e2a6c8",
+  "Krampus Compliance Authority": "#e2a6c8",
   Mockingbird: "#c7a7ed",
   "New Eridu Public Security": "#86d7bb",
   "Obol Squad": "#f09783",
@@ -563,7 +563,7 @@ const factionTagColors: Record<string, string> = {
   "Yunkui Summit": "#e99b9b",
   Unknown: "#83918a",
 };
-const factionDisplayName = (faction: string) => faction === "Roscaelifer" ? "Rosacelfier" : faction === "New Eridu Public Security" ? "New Eridu Public Security" : faction === "Krampus Compliance Authority" ? "Krampus Compliance Authority" : faction;
+const factionDisplayName = (faction: string) => faction === "Roscaelifer" ? "Rosacelfier" : faction === "New Eridu Public Security" ? "Pubsec" : faction === "Krampus Compliance Authority" ? "Krampus" : faction;
 const aftershockMultiplierOverrides: Record<string, string> = { Lucia: "1100" };
 function rotationAbilityOptions(agentName: string, includeSunnaCatGaze = false, includeEmberburst = false, includeAftershock = false) { const moves = agentMoveCatalogByName.get(agentName)?.moves.map((move) => move.name) ?? gachabaseSkillSections; return [...moves, ...(agentName === "Cissia" ? ["Venom Count"] : []), ...(includeSunnaCatGaze ? ["Cat’s Gaze"] : []), ...(includeEmberburst ? ["Emberburst"] : []), ...(includeAftershock ? ["Aftershock"] : [])]; }
 function level12AbilityDamage(agentName: string, ability: string) {
@@ -767,6 +767,13 @@ const bangbooRequirementMet = (r: BangbooRequirement, members: Array<{ element?:
     return members.filter((member) => options.includes((member.specialty ?? "").toLowerCase())).length >= r.count;
   }
   const field = r.kind;
+  if (field === "faction") {
+    // Agents store short faction names (e.g. "Krampus"); Bangboo requirements use full names ("Krampus Compliance Authority").
+    // Bangboo wording -> the faction names stored on agents (departments that sit under a larger faction).
+    const factionAliases: Record<string, string[]> = { "criminal investigation special response team": ["new eridu public security"], "defense force": ["obol squad"], "section 6": ["hollow special operations section 6"] };
+    const wanted = [r.value, factionDisplayName(r.value), ...(factionAliases[r.value.toLowerCase()] ?? [])].map((value) => value.toLowerCase());
+    return members.filter((member) => { const faction = (member.faction ?? "").toLowerCase(); return Boolean(faction) && wanted.some((value) => faction.includes(value) || value.includes(faction)); }).length >= r.count;
+  }
   return members.filter((member) => (member[field] ?? "").toLowerCase().includes(r.value.toLowerCase())).length >= r.count;
 };
 const teamBangbooSuggestions = Object.keys(bangbooData);
@@ -873,6 +880,10 @@ const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
   Dialyn: [
     { label: "Additional Ability: Squad DMG +40%", stat: "DMG%", value: "40", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en" },
     { label: "Core Passive: Stun DMG Multiplier +30%", stat: "Stun DMG Multiplier%", value: "30", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en" },
+    { label: "Additional Ability: M1 Boundless Hospitality: squad ignores 15% All-Attribute RES (Overwhelmingly Positive)", stat: "Target RES Reduction%", value: "15", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en", mindscape: 1 },
+    { label: "M2 24/7 Hotline: Stun DMG Multiplier +20% (Malicious Complaint)", stat: "Stun DMG Multiplier%", value: "20", source: "https://www.zzz-build.com/agents/dialyn/skills", mindscape: 2 },
+    { label: "M2 24/7 Hotline: squad DMG +15% vs Malicious Complaint targets", stat: "DMG%", value: "15", source: "https://www.zzz-build.com/agents/dialyn/skills", mindscape: 2 },
+    { label: "Additional Ability: M4 The Past Never Fades: Dialyn ATK +500 (Overwhelmingly Positive)", stat: "ATK", value: "500", source: "https://zzz.gachabase.net/agents/1481/dialyn/release?lang=en", mindscape: 4, selfOnly: true },
   ],
   Soukaku: [
     { label: "Quick Assist ATK +1,000 (maximum)", stat: "ATK", value: "1000", source: "https://zzz.gachabase.net/agents/1131/soukaku/release/3.4.0/20966653?lang=en" },
@@ -903,6 +914,7 @@ const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
   Trigger: [
     { label: "Core Passive: Stun DMG Multiplier +35% (works while unstunned)", stat: "Stun DMG Multiplier%", value: "35", source: "https://zzz.gachabase.net/agents/1361/trigger/release?lang=eng", appliesWhileUnstunned: true },
     { label: "M1 Sharpened Senses: Stun DMG Multiplier +20% (works while unstunned)", stat: "Stun DMG Multiplier%", value: "20", source: "https://www.prydwen.gg/zenless/characters/trigger", mindscape: 1, appliesWhileUnstunned: true },
+    { label: "M2 Ether Vision: Hunter's Gaze squad CRIT DMG +24% (4 stacks x 6%)", stat: "Crit DMG", value: "24", source: "https://www.prydwen.gg/zenless/characters/trigger", mindscape: 2 },
   ],
   Robin: [
     { label: "Guardian Aria: Squad DMG +20%", stat: "DMG%", value: "20", source: "https://zzz.gachabase.net/agents/1661/robin/release?lang=en" },
@@ -911,6 +923,8 @@ const teamBuffPresets: Record<string, TeamBuffPreset[]> = {
   Yuzuha: [
     { label: "Squad ATK +1,200 (maximum)", stat: "ATK", value: "1200", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us" },
     { label: "Tanuki Wish: Squad DMG +15%", stat: "DMG%", value: "15", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us" },
+    { label: "M1 Sweet Scare: target All-Attribute RES -10%", stat: "Target RES Reduction%", value: "10", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us", mindscape: 1 },
+    { label: "M2: Squad DMG +15% after EX Special / Ultimate (40s)", stat: "DMG%", value: "15", source: "https://zzz.gachabase.net/agents/1411/yuzuha/release?lang=en-us", mindscape: 2 },
   ],
   "Pan Yinhu": [
     { label: "Quick Assist: Sheer Force +540 (maximum)", stat: "Sheer Force", value: "540", source: "https://zzz.gachabase.net/agents/1421/pan-yinhu/release?lang=zh" },
