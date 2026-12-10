@@ -1,7 +1,7 @@
-﻿
-"use client";
+﻿"use client";
 
-import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type InputHTMLAttributes } from "react";
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   agents,
   createCustomAgent,
@@ -116,6 +116,186 @@ function hsvToHex(h: number, s: number, v: number) {
   return `#${[r, g, b].map((n) => Math.round((n + m) * 255).toString(16).padStart(2, "0")).join("")}`;
 }
 
+type SelectChangeEvent = { target: { value: string; id: string }; currentTarget: { value: string; id: string } };
+type SelectOptionItem = { value: string; label: string; disabled?: boolean };
+
+function SearchableSelect({ value, onChange, options, hiddenOptions = [], placeholder = "Search…", ariaLabel, id, disabled, className, style, title }: { value: string; onChange: (value: string) => void; options: SelectOptionItem[]; hiddenOptions?: SelectOptionItem[]; placeholder?: string; ariaLabel?: string; id?: string; disabled?: boolean; className?: string; style?: CSSProperties; title?: string }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlight, setHighlight] = useState(0);
+  const [box, setBox] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
+  const selected = options.find((option) => option.value === value) ?? hiddenOptions.find((option) => option.value === value);
+  const needle = query.trim().toLowerCase();
+  const filtered = options.filter((option) => !needle || option.label.toLowerCase().includes(needle));
+  const closeList = () => { setOpen(false); setQuery(""); };
+  const measure = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 10;
+    const above = rect.top - 10;
+    const up = below < 180 && above > below;
+    setBox({ left: rect.left, width: Math.max(rect.width, 160), maxHeight: Math.max(120, Math.min(280, up ? above : below)), ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    measure();
+    const handleOutside = (event: PointerEvent) => { const target = event.target as Node; if (!rootRef.current?.contains(target) && !listRef.current?.contains(target)) closeList(); };
+    document.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => { document.removeEventListener("pointerdown", handleOutside); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+  }, [open]);
+  useEffect(() => { if (open) setHighlight(query ? 0 : Math.max(0, filtered.findIndex((option) => option.value === value))); }, [query, open]);
+  useEffect(() => { if (!open) return; (listRef.current?.children[highlight] as HTMLElement | undefined)?.scrollIntoView({ block: "nearest" }); }, [highlight, open, box]);
+  useEffect(() => { if (disabled && open) closeList(); }, [disabled]);
+  const choose = (option?: SelectOptionItem) => { if (!option || option.disabled) return; if (option.value !== value) onChange(option.value); closeList(); };
+  const portalTarget = open && typeof document !== "undefined" ? (rootRef.current?.closest(".app-shell") as HTMLElement | null) ?? document.body : null;
+  return (
+    <div className={`searchable-select ${disabled ? "is-disabled" : ""} ${className ?? ""}`} style={style} ref={rootRef}>
+      <input
+        id={id}
+        type="text"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        title={title}
+        disabled={disabled}
+        value={open ? query : selected?.label ?? ""}
+        placeholder={open ? (selected?.label || placeholder) : placeholder}
+        onFocus={() => { if (!disabled) setOpen(true); }}
+        onClick={() => { if (!disabled) setOpen(true); }}
+        onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") { event.preventDefault(); if (!open) setOpen(true); else setHighlight((index) => Math.min(index + 1, Math.max(filtered.length - 1, 0))); }
+          else if (event.key === "ArrowUp") { event.preventDefault(); setHighlight((index) => Math.max(index - 1, 0)); }
+          else if (event.key === "Enter") { if (open && filtered[highlight]) { event.preventDefault(); choose(filtered[highlight]); } }
+          else if (event.key === "Escape" || event.key === "Tab") closeList();
+        }}
+      />
+      <span className="searchable-select-caret" aria-hidden="true"><svg className={`select-chevron${open ? " is-open" : ""}`} viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l4 4 4-4" /></svg></span>
+      {open && box && portalTarget && createPortal(
+        <div className="searchable-select-list" id={listId} role="listbox" ref={listRef} style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}>
+          {filtered.length === 0 ? <div className="searchable-select-empty">No matches</div> : filtered.map((option, index) => (
+            <div key={`${index}-${option.value}`} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={`searchable-select-option ${index === highlight ? "is-highlighted" : ""} ${option.value === value ? "is-selected" : ""} ${option.disabled ? "is-disabled" : ""}`} onMouseEnter={() => setHighlight(index)} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); choose(option); }}>{option.label}</div>
+          ))}
+        </div>,
+        portalTarget
+      )}
+    </div>
+  );
+}
+
+const selectNodeText = (node: ReactNode): string => Array.isArray(node) ? node.map(selectNodeText).join("") : typeof node === "string" || typeof node === "number" ? String(node) : isValidElement(node) ? selectNodeText((node.props as { children?: ReactNode }).children) : "";
+function collectSelectOptions(children: ReactNode, visible: SelectOptionItem[] = [], hidden: SelectOptionItem[] = []) {
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return;
+    const props = child.props as { value?: string | number; children?: ReactNode; disabled?: boolean; hidden?: boolean };
+    if (child.type === Fragment || child.type === "optgroup") { collectSelectOptions(props.children, visible, hidden); return; }
+    if (child.type !== "option") return;
+    const label = selectNodeText(props.children);
+    const item: SelectOptionItem = { value: props.value === undefined ? label : String(props.value), label, disabled: props.disabled };
+    (props.hidden ? hidden : visible).push(item);
+  });
+  return { visible, hidden };
+}
+
+/** Drop-in replacement for a native select: same props and option children, but searchable and opens on click/focus. */
+function Select({ value, defaultValue, onChange, children, ...rest }: { value?: string | number | null; defaultValue?: string; onChange?: (event: SelectChangeEvent) => void; children?: ReactNode; size?: number; id?: string; disabled?: boolean; className?: string; style?: CSSProperties; title?: string; "aria-label"?: string }) {
+  const [internal, setInternal] = useState(defaultValue ?? "");
+  const current = defaultValue === undefined ? String(value ?? "") : internal;
+  const { visible, hidden } = collectSelectOptions(children);
+  return <SearchableSelect
+    value={current}
+    options={visible}
+    hiddenOptions={hidden}
+    ariaLabel={rest["aria-label"]}
+    id={rest.id}
+    disabled={rest.disabled}
+    className={rest.className}
+    style={rest.style}
+    title={rest.title}
+    placeholder={visible.find((option) => option.value === "")?.label ?? "Search…"}
+    onChange={(next) => { if (defaultValue !== undefined) setInternal(next); onChange?.({ target: { value: next, id: rest.id ?? "" }, currentTarget: { value: next, id: rest.id ?? "" } }); }}
+  />;
+}
+
+function SearchableMultiSelect({ items, ariaLabel, emptyLabel = "None active", placeholder = "Search…" }: { items: Array<{ id: string; label: string; checked: boolean; onToggle: (checked: boolean) => void }>; ariaLabel: string; emptyLabel?: string; placeholder?: string }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlight, setHighlight] = useState(0);
+  const [box, setBox] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
+  const needle = query.trim().toLowerCase();
+  const filtered = items.filter((item) => !needle || item.label.toLowerCase().includes(needle));
+  const summary = items.filter((item) => item.checked).map((item) => item.label).join(", ") || emptyLabel;
+  const closeList = () => { setOpen(false); setQuery(""); };
+  const measure = () => {
+    const el = rootRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 10;
+    const above = rect.top - 10;
+    const up = below < 150 && above > below;
+    setBox({ left: rect.left, width: Math.max(rect.width, 190), maxHeight: Math.max(100, Math.min(260, up ? above : below)), ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    measure();
+    const handleOutside = (event: PointerEvent) => { const target = event.target as Node; if (!rootRef.current?.contains(target) && !listRef.current?.contains(target)) closeList(); };
+    document.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => { document.removeEventListener("pointerdown", handleOutside); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+  }, [open]);
+  useEffect(() => { setHighlight(0); }, [query, open]);
+  const portalTarget = open && typeof document !== "undefined" ? (rootRef.current?.closest(".app-shell") as HTMLElement | null) ?? document.body : null;
+  return (
+    <div className="searchable-select" ref={rootRef}>
+      <input
+        type="text"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        value={open ? query : summary}
+        placeholder={open ? placeholder : emptyLabel}
+        title={summary}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") { event.preventDefault(); if (!open) setOpen(true); else setHighlight((index) => Math.min(index + 1, Math.max(filtered.length - 1, 0))); }
+          else if (event.key === "ArrowUp") { event.preventDefault(); setHighlight((index) => Math.max(index - 1, 0)); }
+          else if (event.key === "Enter") { if (open && filtered[highlight]) { event.preventDefault(); filtered[highlight].onToggle(!filtered[highlight].checked); } }
+          else if (event.key === "Escape" || event.key === "Tab") closeList();
+        }}
+      />
+      <span className="searchable-select-caret" aria-hidden="true"><svg className={`select-chevron${open ? " is-open" : ""}`} viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l4 4 4-4" /></svg></span>
+      {open && box && portalTarget && createPortal(
+        <div className="searchable-select-list" id={listId} role="listbox" aria-multiselectable="true" ref={listRef} style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}>
+          {filtered.length === 0 ? <div className="searchable-select-empty">No matches</div> : filtered.map((item, index) => (
+            <div key={item.id} role="option" aria-selected={item.checked} className={`searchable-select-option is-check ${index === highlight ? "is-highlighted" : ""} ${item.checked ? "is-selected" : ""}`} onMouseEnter={() => setHighlight(index)} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); item.onToggle(!item.checked); }}><input type="checkbox" checked={item.checked} readOnly tabIndex={-1} /><span>{item.label}</span></div>
+          ))}
+        </div>,
+        portalTarget
+      )}
+    </div>
+  );
+}
+
 function DraggableColorPicker({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
   const pickerId = useId();
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -173,6 +353,22 @@ function ThemeColorPicker({ label, color, settings, onColorChange, onSettingsCha
   return <AppearanceColorPicker label={label} solidColor={color} gradientColors={settings.colors} gradient={settings.enabled} gradientStyle={settings.style} gradientAngle={settings.angle} gradientRadius={settings.radius} gradientX={settings.x} gradientY={settings.y} onSolidChange={(value) => { onColorChange(value); onSettingsChange({ colors: [value, ...settings.colors.slice(1)] }); }} onGradientChange={(enabled) => onSettingsChange({ enabled })} onGradientColorsChange={(colors) => onSettingsChange({ colors })} onGradientStyleChange={(style) => onSettingsChange({ style, enabled: true })} onGradientAngleChange={(angle) => onSettingsChange({ angle, enabled: true })} onGradientRadiusChange={(radius) => onSettingsChange({ radius, enabled: true })} onGradientPositionChange={(axis, value) => onSettingsChange({ [axis]: value, enabled: true })} />;
 }
 
+function EtherVeilPicker({ providers, selected, onChange, compact = false, label = "ETHER VEILS", onReset }: { providers: string[]; selected: string[]; onChange: (next: string[]) => void; compact?: boolean; label?: string; onReset?: () => void }) {
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { const closeOnOutside = (event: PointerEvent) => { if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setOpen(false); }; document.addEventListener("pointerdown", closeOnOutside); return () => document.removeEventListener("pointerdown", closeOnOutside); }, []);
+  const toggle = (name: string) => onChange(selected.includes(name) ? selected.filter((item) => item !== name) : [...selected, name]);
+  return <div className={`ether-veil-picker${compact ? " compact" : ""}`} ref={pickerRef}>
+    <span className="ether-veil-picker-label">{label}</span>
+    <button type="button" className="ether-veil-picker-trigger" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((value) => !value)}><span className="ether-veil-picker-value">{selected.length ? selected.join(" + ") : "None active"}</span><span className="ether-veil-picker-caret" aria-hidden="true"><svg className={`select-chevron${open ? " is-open" : ""}`} viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l4 4 4-4" /></svg></span></button>
+    {open && <div className="ether-veil-picker-menu" role="group" aria-label={label}>
+      {providers.map((name) => <label key={name} className="ether-veil-picker-option"><input type="checkbox" checked={selected.includes(name)} onChange={() => toggle(name)} /><span>{name}</span></label>)}
+      {selected.length > 0 && <button type="button" className="ether-veil-picker-clear" onClick={() => onChange([])}>Clear all</button>}
+      {onReset && <button type="button" className="ether-veil-picker-clear" onClick={() => { onReset(); setOpen(false); }}>Use global selection</button>}
+    </div>}
+  </div>;
+}
+
 function NumberStepper({ value, onChange, step, min, max, disabled, readOnly, ...inputProps }: InputHTMLAttributes<HTMLInputElement>) {
   const adjust = (direction: -1 | 1) => {
     if (!onChange || disabled || readOnly) return;
@@ -181,7 +377,7 @@ function NumberStepper({ value, onChange, step, min, max, disabled, readOnly, ..
     const next = Math.min(max === undefined ? Infinity : Number(max), Math.max(min === undefined ? -Infinity : Number(min), (Number.isFinite(current) ? current : Number(min) || 0) + direction * increment));
     onChange({ target: { value: String(Number(next.toFixed(6))) } } as ChangeEvent<HTMLInputElement>);
   };
-  return <div className="number-stepper"><input {...inputProps} type="number" value={value} step={step} min={min} max={max} disabled={disabled} readOnly={readOnly} onChange={onChange} /><div className="number-stepper-buttons"><button type="button" className="disc-roll-button" aria-label="Decrease value" title="Decrease value" disabled={disabled || readOnly} onClick={() => adjust(-1)}>↓</button><button type="button" className="disc-roll-button" aria-label="Increase value" title="Increase value" disabled={disabled || readOnly} onClick={() => adjust(1)}>↑</button></div></div>;
+  return <div className="number-stepper"><input {...inputProps} type="number" value={value} step={step} min={min} max={max} disabled={disabled} readOnly={readOnly} onChange={onChange} /><div className="number-stepper-buttons"><button type="button" className="disc-roll-button" aria-label="Increase value" title="Increase value" disabled={disabled || readOnly} onClick={() => adjust(1)}>↑</button><button type="button" className="disc-roll-button" aria-label="Decrease value" title="Decrease value" disabled={disabled || readOnly} onClick={() => adjust(-1)}>↓</button></div></div>;
 }
 
 function readCatalogIcon(file: File, onRead: (dataUrl: string) => void) {
@@ -213,6 +409,9 @@ type RotationStep = {
   skillLevel?: string;
   anomalyProc?: boolean;
   anomalyType?: string;
+  anomalyCanCrit?: boolean;
+  anomalyCritRate?: string;
+  anomalyCritDamage?: string;
   apMultiplier?: string;
   polaritySkillLevel?: string;
   originalDisorderShare?: string;
@@ -231,6 +430,7 @@ type RotationStep = {
   kitStackSpend?: string;
   inStun?: boolean;
   inEtherVeil?: boolean;
+  etherVeilProviders?: string[];
   buffIds?: string[];
   timeSeconds?: string;
 };
@@ -262,6 +462,7 @@ function defaultAnomalyType(element: string) {
 }
 function anomalyProcMultiplier(type: string) { return anomalyProcTypes.find((item) => item.name === type)?.multiplier ?? 713; }
 function defaultAbloomElement() { return "Physical"; }
+const critMultiplierFor = (mode: string, rate: number, damage: number) => mode === "Expected" ? 1 + Math.min(100, rate) / 100 * damage / 100 : mode === "Critical" ? 1 + damage / 100 : 1;
 function configureAnomalyProcStep(step: RotationStep, type: string, element: string, agentName: string, mindscape: string): RotationStep {
   return {
     ...step,
@@ -967,6 +1168,8 @@ export default function Home() {
   const [savedTeamPresetsReady, setSavedTeamPresetsReady] = useState(false);
   const [teamPresetName, setTeamPresetName] = useState("");
   const [selectedTeamPresetId, setSelectedTeamPresetId] = useState("");
+  const [loadedTeamPresetId, setLoadedTeamPresetId] = useState("");
+  const [teamPresetConfirm, setTeamPresetConfirm] = useState<"overwrite" | "delete" | null>(null);
   const [favoriteEntries, setFavoriteEntries] = useState<FavoriteEntry[]>([]);
   const [favoritesReady, setFavoritesReady] = useState(false);
   const [actionToast, setActionToast] = useState("");
@@ -976,7 +1179,7 @@ export default function Home() {
   const [mindscape, setMindscape] = useState("M0");
   const [engine, setEngine] = useState("Select W-Engine");
   const [engineRefinement, setEngineRefinement] = useState("W1");
-  const [engineEffectEnabled, setEngineEffectEnabled] = useState(false);
+  const [engineEffectEnabled, setEngineEffectEnabled] = useState(true);
   const [engineGroup, setEngineGroup] = useState<"DPS" | "Support">("DPS");
   const [mainEngineSpecialty, setMainEngineSpecialty] = useState<AgentClass | "All">("All");
   const [engineSearch, setEngineSearch] = useState("");
@@ -1018,9 +1221,11 @@ export default function Home() {
   const [characterBuildName, setCharacterBuildName] = useState("Character Build");
   const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
   const [rotationBuildSelections, setRotationBuildSelections] = useState<Record<string, string>>({});
+  const [rotationEngineEffects, setRotationEngineEffects] = useState<Record<string, boolean>>({});
   const [chosenRotationAgent, setChosenRotationAgent] = useState("");
   const [rotationSavedSelections, setRotationSavedSelections] = useState<Record<string, string>>({});
   const [rotationBuffOptions, setRotationBuffOptions] = useState<RotationBuff[]>([]);
+  const [rotationBuffStat, setRotationBuffStat] = useState("ATK%");
   const [customRotationMovesByAgent, setCustomRotationMovesByAgent] = useState<Record<string, string[]>>({});
   const [customRotationMoveScalings, setCustomRotationMoveScalings] = useState<Record<string, Record<string, string>>>({});
   const [customRotationMovesReady, setCustomRotationMovesReady] = useState(false);
@@ -1087,8 +1292,7 @@ export default function Home() {
   const [critMode, setCritMode] = useState<"Expected" | "Non-critical" | "Critical">("Expected");
   const [enemyState, setEnemyState] = useState("Normal");
   const [yeEnlightenedMindActive, setYeEnlightenedMindActive] = useState(false);
-  const [etherVeilActive, setEtherVeilActive] = useState(false);
-  const [etherVeilProvider, setEtherVeilProvider] = useState("");
+  const [etherVeilProviders, setEtherVeilProviders] = useState<string[]>([]);
   const [customAgent, setCustomAgent] = useState("");
   const [customAgentSpecialty, setCustomAgentSpecialty] = useState<AgentClass>("Attack");
   const [customAgentElement, setCustomAgentElement] = useState("Physical");
@@ -1583,8 +1787,9 @@ export default function Home() {
   ];
   const partyEtherVeilProviders = [...new Set([currentAgent.name, ...team].filter((name) => name && name !== "Choose an Agent"))].filter(isEtherVeilProvider);
   const etherVeilToggleAvailable = partyEtherVeilProviders.length > 0;
-  const activeEtherVeilProvider = partyEtherVeilProviders.includes(etherVeilProvider) ? etherVeilProvider : partyEtherVeilProviders[0] ?? "";
-  const isEtherVeilPresetActive = (effect: TeamBuffPreset) => etherVeilActive && (!effect.requiresEtherVeilFrom || activeEtherVeilProvider === effect.requiresEtherVeilFrom);
+  const activeEtherVeilProviders = etherVeilProviders.filter((name) => partyEtherVeilProviders.includes(name));
+  const etherVeilActive = activeEtherVeilProviders.length > 0;
+  const isEtherVeilPresetActive = (effect: TeamBuffPreset) => etherVeilActive && (!effect.requiresEtherVeilFrom || activeEtherVeilProviders.includes(effect.requiresEtherVeilFrom));
   const currentAgentMoveData = agentMoveCatalog[currentAgent.id];
   const specialtyStat = currentAgent.specialty === "Armorer"
     ? "Laceration DMG"
@@ -1724,28 +1929,14 @@ export default function Home() {
   const isAdditionalAbilityPreset = (effect?: TeamBuffPreset) => Boolean(effect?.label.startsWith("Additional Ability:"));
   const teamBuffMindscapeLevel = (agentName: string) => {
     const slot = team.indexOf(agentName);
+    const assignedRotationBuild = savedCharacterBuilds.find((item) => item.agent === agentName && item.id === rotationBuildSelections[agentName])
+      ?? (slot >= 0 ? savedCharacterBuilds.find((item) => item.agent === agentName && item.id === teamBuildSelections[slot]) : undefined);
+    if (assignedRotationBuild) return Number(String(assignedRotationBuild.mindscape ?? "M0").replace("M", "")) || 0;
     const level = slot >= 0 ? teamMindscapes[slot] ?? "M0" : "M0";
     return Number(level.replace("M", "")) || 0;
   };
   const stunBuffProviders = [...new Set([...team.filter(Boolean), currentAgent.name].filter((name) => name && name !== "Choose an Agent"))];
   const stunBuffMindscapeLevel = (agentName: string) => agentName === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(agentName);
-  const enabledTeamBuffTotals = stunBuffProviders.reduce<Record<string, number>>((totals, agentName) => {
-    for (const preset of getTeamBuffPresets(agentName)) {
-      const mindscapeUnlocked = !preset.mindscape || stunBuffMindscapeLevel(agentName) >= preset.mindscape;
-      if (preset.stat === "Stun DMG Multiplier%" || isAdditionalAbilityPreset(preset) || !mindscapeUnlocked || preset.conditionMet === false || (preset.selfOnly && currentAgent.name !== agentName) || (preset.requiresEtherVeil && !isEtherVeilPresetActive(preset))) continue;
-      const setting = getTeamBuffSetting(agentName, preset);
-      if (setting.enabled && setting.stat) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
-    }
-    return totals;
-  }, {});
-  enabledTeamBuffTotals["Stun DMG Multiplier%"] = stunBuffProviders.reduce((total, agentName) => {
-    const effects = getTeamBuffPresets(agentName);
-    return total + effects.reduce((agentTotal, effect) => {
-      if (effect.stat !== "Stun DMG Multiplier%" || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape) || effect.conditionMet === false || (effect.requiresEtherVeil && !isEtherVeilPresetActive(effect)) || (isAdditionalAbilityPreset(effect) && (!isAdditionalAbilityMet(agentName) || (effect.selfOnly && currentAgent.name !== agentName)))) return agentTotal;
-      const setting = getTeamBuffSetting(agentName, effect);
-      return setting.enabled && setting.stat === "Stun DMG Multiplier%" ? agentTotal + (Number(setting.value) || 0) : agentTotal;
-    }, 0);
-  }, 0);
   const unstunnedStunDamageBonus = stunBuffProviders.reduce((total, agentName) => {
     const effects = getTeamBuffPresets(agentName);
     return total + effects.reduce((agentTotal, effect) => {
@@ -1754,44 +1945,93 @@ export default function Home() {
       return setting.enabled && setting.stat === "Stun DMG Multiplier%" ? agentTotal + (Number(setting.value) || 0) : agentTotal;
     }, 0);
   }, 0);
-  for (const agentName of stunBuffProviders) {
-    for (const effect of getTeamBuffPresets(agentName)) {
-      if (!isAdditionalAbilityPreset(effect) || effect.stat === "Stun DMG Multiplier%" || !isAdditionalAbilityMet(agentName) || effect.conditionMet === false || (effect.selfOnly && currentAgent.name !== agentName) || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape)) continue;
-      const setting = getTeamBuffSetting(agentName, effect);
-      if (setting.enabled && setting.stat) enabledTeamBuffTotals[setting.stat] = (enabledTeamBuffTotals[setting.stat] ?? 0) + (Number(setting.value) || 0);
-    }
-  }
+  const rotationAssignedBuildFor = (agentName: string) => savedCharacterBuilds.find((item) => item.agent === agentName && item.id === rotationBuildSelections[agentName]);
   const teamEngines = team.flatMap((agentName, slot) => {
     if (!agentName) return [];
-    const name = getTeamEngineChoice(slot, agentName);
+    let name = getTeamEngineChoice(slot, agentName);
+    const rotationBuild = agentName !== currentAgent.name ? rotationAssignedBuildFor(agentName) : undefined;
+    const usingRotationEngine = (!name || name === "None") && Boolean(rotationBuild?.engine);
+    if (usingRotationEngine && rotationBuild) name = rotationBuild.engine;
     if (!name || name === "None") return [];
     const build = savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot]);
-    const refinement = agentName === currentAgent.name && name === selectedWEngine?.name
-      ? engineRefinement
-      : teamEngineRefinements[slot] ?? build?.engineRefinement;
-    return [{ name, refinement: normalizeEngineRefinement(refinement), agent: agentName }];
+    const refinement = usingRotationEngine
+      ? rotationBuild?.engineRefinement
+      : agentName === currentAgent.name && name === selectedWEngine?.name
+        ? engineRefinement
+        : teamEngineRefinements[slot] ?? build?.engineRefinement;
+    const effectEnabled = agentName === currentAgent.name
+      ? engineEffectEnabled
+      : rotationEngineEffects[agentName] ?? true;
+    return [{ name, refinement: normalizeEngineRefinement(refinement), agent: agentName, effectEnabled }];
   });
   if (selectedWEngine && selectedWEngine.specialty === currentAgent.specialty && !teamEngines.some((equipped) => equipped.name === selectedWEngine.name && equipped.agent === currentAgent.name)) {
-    teamEngines.push({ name: selectedWEngine.name, refinement: normalizeEngineRefinement(engineRefinement), agent: currentAgent.name });
+    teamEngines.push({ name: selectedWEngine.name, refinement: normalizeEngineRefinement(engineRefinement), agent: currentAgent.name, effectEnabled: engineEffectEnabled });
   }
   const selectedEnginePassives = [...new Map(teamEngines.map((equipped) => [equipped.name, equipped])).values()].flatMap((equipped) => {
     const selected = allWEngines.find((item) => item.name === equipped.name);
     const wearer = allAgents.find((item) => item.name === equipped.agent);
     if (!selected || (wearer && wearer.specialty !== selected.specialty)) return [];
     const passiveDescription = wEnginePassiveDescriptions[equipped.name] ?? "";
-    const conditionControlled = equipped.name === selectedWEngine?.name && equipped.agent === currentAgent.name && hasConditionalEnginePassive(passiveDescription);
-    if (conditionControlled && !engineEffectEnabled) return [];
+    if (hasConditionalEnginePassive(passiveDescription) && !equipped.effectEnabled) return [];
     return (wEngineTeamPassives[equipped.name] ?? []).map((passive) => ({ ...passive, value: String(passive.refinementValues?.[refinementIndex(equipped.refinement)] ?? passive.value) }));
   });
-  for (const passive of selectedEnginePassives) enabledTeamBuffTotals[passive.stat] = (enabledTeamBuffTotals[passive.stat] ?? 0) + Number(passive.value);
-  if (selectedWEngine && !wEngineTeamPassives[selectedWEngine.name] && selectedWEngine.name !== "Cloudcleave Radiance" && selectedWEngine.specialty === currentAgent.specialty) {
-    for (const effect of parseEnginePassiveEffects(wEnginePassiveDescriptions[selectedWEngine.name] ?? "", engineRefinement)) {
-      if (!effect.conditional || engineEffectEnabled) enabledTeamBuffTotals[effect.stat] = (enabledTeamBuffTotals[effect.stat] ?? 0) + effect.value;
+  const teamBuffTotalsCache = new Map<string, Record<string, number>>();
+  const buildTeamBuffTotalsFor = (recipientName: string): Record<string, number> => {
+  const totals = stunBuffProviders.reduce<Record<string, number>>((totals, agentName) => {
+    for (const preset of getTeamBuffPresets(agentName)) {
+      const mindscapeUnlocked = !preset.mindscape || stunBuffMindscapeLevel(agentName) >= preset.mindscape;
+      if (preset.stat === "Stun DMG Multiplier%" || isAdditionalAbilityPreset(preset) || !mindscapeUnlocked || preset.conditionMet === false || (preset.selfOnly && recipientName !== agentName) || (preset.requiresEtherVeil && !isEtherVeilPresetActive(preset))) continue;
+      const setting = getTeamBuffSetting(agentName, preset);
+      if (setting.enabled && setting.stat) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
+    }
+    return totals;
+  }, {});
+  totals["Stun DMG Multiplier%"] = stunBuffProviders.reduce((total, agentName) => {
+    const effects = getTeamBuffPresets(agentName);
+    return total + effects.reduce((agentTotal, effect) => {
+      if (effect.stat !== "Stun DMG Multiplier%" || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape) || effect.conditionMet === false || (effect.requiresEtherVeil && !isEtherVeilPresetActive(effect)) || (isAdditionalAbilityPreset(effect) && (!isAdditionalAbilityMet(agentName) || (effect.selfOnly && recipientName !== agentName)))) return agentTotal;
+      const setting = getTeamBuffSetting(agentName, effect);
+      return setting.enabled && setting.stat === "Stun DMG Multiplier%" ? agentTotal + (Number(setting.value) || 0) : agentTotal;
+    }, 0);
+  }, 0);
+  for (const agentName of stunBuffProviders) {
+    for (const effect of getTeamBuffPresets(agentName)) {
+      if (!isAdditionalAbilityPreset(effect) || effect.stat === "Stun DMG Multiplier%" || !isAdditionalAbilityMet(agentName) || effect.conditionMet === false || (effect.selfOnly && recipientName !== agentName) || (effect.mindscape && stunBuffMindscapeLevel(agentName) < effect.mindscape)) continue;
+      const setting = getTeamBuffSetting(agentName, effect);
+      if (setting.enabled && setting.stat) totals[setting.stat] = (totals[setting.stat] ?? 0) + (Number(setting.value) || 0);
     }
   }
-  if (selectedWEngine?.customBuffs && selectedWEngine.specialty === currentAgent.specialty) {
-    for (const buff of selectedWEngine.customBuffs) enabledTeamBuffTotals[buff.stat] = (enabledTeamBuffTotals[buff.stat] ?? 0) + (Number(buff.value) || 0);
-  }
+  for (const passive of selectedEnginePassives) totals[passive.stat] = (totals[passive.stat] ?? 0) + Number(passive.value);
+    {
+      const recipientAgent = allAgents.find((item) => item.name === recipientName);
+      const recipientIsActive = recipientName === currentAgent.name;
+      const recipientSlot = team.indexOf(recipientName);
+      const recipientBuild = recipientIsActive ? undefined : rotationAssignedBuildFor(recipientName) ?? (recipientSlot >= 0 ? savedCharacterBuilds.find((item) => item.agent === recipientName && item.id === teamBuildSelections[recipientSlot]) : undefined);
+      const recipientEngineName = recipientIsActive ? selectedWEngine?.name : ((recipientSlot >= 0 && teamEngineSelections[recipientSlot]) || recipientBuild?.engine);
+      const recipientEngine = recipientEngineName ? allWEngines.find((item) => item.name === recipientEngineName) : undefined;
+      const recipientRefinement = recipientIsActive ? engineRefinement : normalizeEngineRefinement(recipientBuild?.engineRefinement ?? (recipientSlot >= 0 ? teamEngineRefinements[recipientSlot] : undefined));
+      const recipientEffectOn = recipientIsActive ? engineEffectEnabled : (rotationEngineEffects[recipientName] ?? true);
+      if (recipientEngine && recipientAgent && recipientEngine.specialty === recipientAgent.specialty) {
+        if (!wEngineTeamPassives[recipientEngine.name] && recipientEngine.name !== "Cloudcleave Radiance") {
+          for (const effect of parseEnginePassiveEffects(wEnginePassiveDescriptions[recipientEngine.name] ?? "", recipientRefinement)) {
+            if (!effect.conditional || recipientEffectOn) totals[effect.stat] = (totals[effect.stat] ?? 0) + effect.value;
+          }
+        }
+        if (recipientEngine.customBuffs) {
+          for (const buff of recipientEngine.customBuffs) totals[buff.stat] = (totals[buff.stat] ?? 0) + (Number(buff.value) || 0);
+        }
+      }
+    }
+    return totals;
+  };
+  const teamBuffTotalsFor = (recipientName: string) => {
+    const cached = teamBuffTotalsCache.get(recipientName);
+    if (cached) return cached;
+    const computed = buildTeamBuffTotalsFor(recipientName);
+    teamBuffTotalsCache.set(recipientName, computed);
+    return computed;
+  };
+  const enabledTeamBuffTotals = teamBuffTotalsFor(currentAgent.name);
   const statNames = [
     ...standardStatNames,
     ...(elementDamageStat ? [elementDamageStat] : []),
@@ -1814,7 +2054,8 @@ export default function Home() {
   const yeShunguangUnityDamageBonus = currentAgent.name === "Ye Shunguang" ? 25 + (Number(mindscape.replace("M", "")) >= 1 ? 10 : 0) : 0;
   const damageBonusPercent = Math.max(-100, Number(getFinalStatTotal(elementDamageStat ?? "")) || 0) + (Number(extraDamageBonus) || 0) + (enabledTeamBuffTotals["DMG%"] ?? 0) + attackTypeBonus + cloudcleaveVeilDamageBonus + yeShunguangUnityDamageBonus;
   const damageBonusMultiplier = Math.max(0, 1 + damageBonusPercent / 100);
-  const isStepInEtherVeil = (step: RotationStep) => step.inEtherVeil ?? etherVeilActive;
+  const stepEtherVeilProviders = (step: RotationStep): string[] => step.etherVeilProviders ? step.etherVeilProviders.filter((name) => partyEtherVeilProviders.includes(name)) : step.inEtherVeil === false ? [] : activeEtherVeilProviders;
+  const isStepInEtherVeil = (step: RotationStep) => step.etherVeilProviders ? stepEtherVeilProviders(step).length > 0 : step.inEtherVeil ?? etherVeilActive;
   const rotationDamageBonusMultiplier = (step: RotationStep) => {
     const veilBonus = selectedWEngine?.name === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0;
     const actionBuffBonus = getActionBuffTotals(step).damageBonus;
@@ -1849,13 +2090,13 @@ export default function Home() {
   const usesStunMultiplier = enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive);
   const targetStunDamageFactor = usesStunMultiplier ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (enabledTeamBuffTotals["Stun DMG Multiplier%"] ?? 0)) / 100 : 1 + unstunnedStunDamageBonus / 100;
   const targetDamageTakenMultiplier = targetStunDamageFactor * (1 + (enabledTeamBuffTotals["DMG Taken%"] ?? 0) / 100) * (damageElement !== "Ice" ? 1 + (enabledTeamBuffTotals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
-  const targetDamageMultiplierForRotationStep = (step: RotationStep, agentElement = currentAgent.element) => {
+  const targetDamageMultiplierForRotationStep = (step: RotationStep, agentElement = currentAgent.element, totals: Record<string, number> = enabledTeamBuffTotals, forceStun = false) => {
     const stepDamageElement = baseElementForAttribute(agentElement);
-    const stepIsStunned = step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive));
+    const stepIsStunned = step.inStun ?? (enemyState === "Stunned" || forceStun || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive));
     const stunFactor = stepIsStunned
-      ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (enabledTeamBuffTotals["Stun DMG Multiplier%"] ?? 0)) / 100
+      ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (totals["Stun DMG Multiplier%"] ?? 0)) / 100
       : 1 + unstunnedStunDamageBonus / 100;
-    return stunFactor * (1 + (enabledTeamBuffTotals["DMG Taken%"] ?? 0) / 100) * (stepDamageElement !== "Ice" ? 1 + (enabledTeamBuffTotals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
+    return stunFactor * (1 + (totals["DMG Taken%"] ?? 0) / 100) * (stepDamageElement !== "Ice" ? 1 + (totals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
   };
   const damageBreakdown = [
     { label: isSharpDamage ? "Final DEF (Sharp scaling)" : resolvedDamageBasis === "Sheer Force" ? "Base Sheer Force" : "Final ATK", value: baseDamageStat, display: baseDamageStat.toFixed(1) },
@@ -1932,6 +2173,57 @@ export default function Home() {
   const kitStacksAfter = (agentName: string, step: RotationStep) => agentName === "Cissia"
     ? cissiaVenomStacksAfter(step)
     : Math.max(0, kitStacksBefore(agentName, step) + (Number(step.kitStackGain) || 0) - (Number(step.kitStackSpend) || 0));
+    const buildFinalStat = (build: SavedCharacterBuild, buildAgent: Agent, name: string): number => {
+      const buildTeamTotals = teamBuffTotalsFor(buildAgent.name);
+      const conversion = buildAgent.specialtyStats;
+      if (name === "Sheer Force" && conversion?.sheerForceConversion !== undefined) {
+        return buildFinalStat(build, buildAgent, "HP") * conversion.sheerForceConversion + buildFinalStat(build, buildAgent, "ATK") * (conversion.sheerForceAtkConversion ?? 0);
+      }
+      const buildEngine = allWEngines.find((item) => item.name === build.engine);
+      const groups = resolveDriveSetGroups(build.discSetAssignmentMode, build.manualDiscSelections, build.discSetMode, build.discSetChoices);
+      const buildElement = baseElementForAttribute(buildAgent.element);
+      const buildElementStat = driveElementNames.includes(buildElement) ? `${buildElement} DMG` : undefined;
+      const agentValue = Number(build.stats[name] ?? (name === "Energy Regen" ? "1.2" : 0)) || 0;
+      const sub = { percent: 0, flat: 0 };
+      for (const slot of build.discSubstats) for (const item of slot) {
+        if (!item.stat) continue;
+        const value = (driveSubstatBaseValues[item.stat] ?? 0) * (item.rolls + 1);
+        if (item.stat === `${name}%`) sub.percent += value;
+        else if (item.stat === name) sub.flat += value;
+      }
+      const main = { percent: 0, flat: 0 };
+      for (const item of build.discMainStats) {
+        if (!item.stat || !item.value) continue;
+        const value = Number(item.value) || 0;
+        if (item.stat === `${name}%` || (item.stat === "Energy Regen" && name === "Energy Regen") || (item.stat === "Impact%" && name === "Impact") || (item.stat === "Elemental DMG%" && name === buildElementStat)) main.percent += value;
+        else if (item.stat === name) main.flat += value;
+      }
+      const setBonus = { percent: 0, flat: 0 };
+      for (const set of allDiscDrives) {
+        const count = groups.find((group) => group.name === set.name)?.pieces ?? 0;
+        const setBuffs = [...(count >= 2 ? set.twoPieceBuffs ?? [] : []), ...(count >= 4 ? set.fourPieceBuffs ?? [] : [])];
+        for (const buff of setBuffs) {
+          const value = Number(buff.value) || 0;
+          if (buff.stat === `${name}%` || (buff.stat === "Energy Regen" && name === "Energy Regen")) setBonus.percent += value;
+          else if (elementDamageStatAliases(name).includes(buff.stat)) setBonus.flat += value;
+        }
+      }
+      const engineMain = buildEngine?.mainStat === name ? Number(buildEngine.mainLv60) || 0 : 0;
+      const engineSub = buildEngine && buildEngine.subStat === name ? Number.parseFloat(buildEngine.subLv60) || 0 : 0;
+      const scalesWithBase = ["HP", "ATK", "DEF", "Impact", "Anomaly Mastery", "Energy Regen"].includes(name);
+      const preCombat = scalesWithBase
+        ? (agentValue + engineMain + sub.flat + main.flat + setBonus.flat) * (1 + (engineSub + sub.percent + main.percent + setBonus.percent) / 100)
+        : agentValue + engineMain + engineSub + sub.flat + sub.percent + main.flat + main.percent + setBonus.flat + setBonus.percent;
+      const flatBuff = elementDamageStatAliases(name).reduce((total, stat) => total + (Number(build.buffs?.[stat] ?? 0) || 0) + (buildTeamTotals[stat] ?? 0), 0);
+      const yeCritRate = name === "Crit Rate" && buildAgent.name === "Ye Shunguang" ? 30 : 0;
+      const buildWhiteWaterPhysicalDamage = name === "Physical DMG" && (groups.find((group) => group.name === "White Water Ballad")?.pieces ?? 0) >= 2 ? 10 : 0;
+      if (["HP", "ATK", "DEF"].includes(name)) {
+        const percentBuff = (Number(build.buffs?.[`${name}%`] ?? 0) || 0) + (buildTeamTotals[`${name}%`] ?? 0);
+        return (preCombat + flatBuff) * (1 + percentBuff / 100);
+      }
+      if (name === "Energy Regen") return preCombat * (1 + ((Number(build.buffs?.[name] ?? 0) || 0) + (buildTeamTotals[name] ?? 0)) / 100);
+      return preCombat + flatBuff + yeCritRate + buildWhiteWaterPhysicalDamage;
+    };
     const getActionBuffTotals = (step: RotationStep) => {
   const selectedBuffs = rotationBuffOptions.filter((buff) =>
     (step.buffIds ?? []).includes(buff.id)
@@ -1987,9 +2279,9 @@ const actionCritMultiplier =
       const providerSlot = team.indexOf(providerName);
       const providerBuild = providerSlot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[providerSlot] && item.agent === providerName) : undefined;
       const providerBaseAtk = provider.baseStats.atk;
-      const providerAtk = providerName === currentAgent.name ? Number(getFinalStatTotal("ATK")) || providerBaseAtk : Number(providerBuild?.stats.ATK) || providerBaseAtk;
-      const providerCritDamage = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit DMG")) || 0 : Number(providerBuild?.stats["Crit DMG"]) || provider.baseStats.critDamage;
-      const providerCritRate = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit Rate")) || 0 : Number(providerBuild?.stats["Crit Rate"]) || provider.baseStats.critRate;
+      const providerAtk = providerName === currentAgent.name ? Number(getFinalStatTotal("ATK")) || providerBaseAtk : (providerBuild ? buildFinalStat(providerBuild, provider, "ATK") : 0) || providerBaseAtk;
+      const providerCritDamage = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit DMG")) || 0 : (providerBuild ? buildFinalStat(providerBuild, provider, "Crit DMG") : 0) || provider.baseStats.critDamage;
+      const providerCritRate = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit Rate")) || 0 : (providerBuild ? buildFinalStat(providerBuild, provider, "Crit Rate") : 0) || provider.baseStats.critRate;
       const providerCrit = critMode === "Expected" ? 1 + Math.min(100, providerCritRate) / 100 * providerCritDamage / 100 : critMode === "Critical" ? 1 + providerCritDamage / 100 : 1;
       return providerAtk * multiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * providerCrit;
     }
@@ -1998,13 +2290,13 @@ const actionCritMultiplier =
       const triggerType = currentAgent.specialty;
       const sunnaSlot = team.indexOf("Sunna");
       const sunnaMindscape = sunnaSlot >= 0 ? Number((teamMindscapes[sunnaSlot] ?? "M0").replace("M", "")) || 0 : 0;
-      const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && activeEtherVeilProvider === "Sunna" ? (triggerType === "Attack" ? 200 : 300) : 0;
+      const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && stepEtherVeilProviders(step).includes("Sunna") ? (triggerType === "Attack" ? 200 : 300) : 0;
       const gazeMultiplier = ((triggerType === "Attack" ? 300 : 480) + m2Bonus) / 100;
       const gazeCrit = triggerType === "Anomaly" ? 1 + (Number(getFinalStatTotal("Crit DMG")) + 150) / 100 : critMultiplier;
       return (Number(getFinalStatTotal("ATK")) || 0) * gazeMultiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * gazeCrit;
     }
     if (step.anomalyProc) {
-      const anomalyCritMultiplier = anomalyCanCrit ? actionCritMultiplier : 1;
+      const anomalyCritMultiplier = (step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : actionCritRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : actionCritDamage) : actionCritMultiplier) : 1;
       const attack = actionAttack;
       const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
       if (step.anomalyType === "Polarity Disorder") {
@@ -2037,18 +2329,35 @@ const actionCritMultiplier =
     const agent = allAgents.find((item) => item.name === agentName);
     if (!agent) return 0;
     const slot = team.indexOf(agentName);
-    const selectedBuildId = rotationBuildSelections[agentName] || (slot >= 0 ? teamBuildSelections[slot] : "");
-    const build = savedCharacterBuilds.find(
-  (item) => item.id === selectedBuildId && item.agent === agentName
-);
+    const build = savedCharacterBuilds.find((item) => item.id === rotationBuildSelections[agentName] && item.agent === agentName)
+      ?? (slot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[slot] && item.agent === agentName) : undefined);
 
-if (!build) return 0;
+    if (!build) return 0;
+    const ownTeamTotals = teamBuffTotalsFor(agentName);
 
-const stat = (name: string) =>
-  Number(build.stats[name]) || 0;
+    const stat = (name: string) => buildFinalStat(build, agent, name);
+    const ownElement = baseElementForAttribute(agent.element);
+    const ownElementStat = driveElementNames.includes(ownElement) ? `${ownElement} DMG` : undefined;
+    const ownMindscape = slot >= 0 ? Number((teamMindscapes[slot] ?? "M0").replace("M", "")) || 0 : 0;
+    const ownYeDamageBonus = agentName === "Ye Shunguang" ? 25 + (ownMindscape >= 1 ? 10 : 0) : 0;
+    const ownYeDefenseIgnore = agentName === "Ye Shunguang" && ownMindscape >= 1 ? 20 : 0;
+    const ownDamageBonus = Math.max(-100, ownElementStat ? stat(ownElementStat) : 0) + (ownTeamTotals["DMG%"] ?? 0) + (Number(extraDamageBonus) || 0) + ownYeDamageBonus;
+    const ownPenRatio = Math.min(100, Math.max(0, stat("PEN Ratio"))) / 100;
+    const ownPenFlat = Math.max(0, stat("PEN"));
+    const ownDefenseReduction = Math.min(100, Math.max(0, (ownTeamTotals["Target DEF Reduction%"] ?? 0) + ownYeDefenseIgnore)) / 100;
+    const ownEffectiveDefense = Math.max(0, (Number(enemyDefense) || 0) * (1 - ownDefenseReduction) * (1 - ownPenRatio) - ownPenFlat);
+    const ownDefenseMultiplier = attackerLevelCoefficient / (attackerLevelCoefficient + ownEffectiveDefense);
+    const ownResReduction = (ownTeamTotals["Target RES Reduction%"] ?? 0) + (ownTeamTotals[`${ownElement} RES Reduction%`] ?? 0) + (build.engine === "Cloudcleave Radiance" ? 20 : 0);
+    const ownResistanceMultiplier = Math.max(0, 1 - ((Number(enemyResistance) || 0) - ownResReduction) / 100);
     const steps = (rotationStepsByAgent[agentName] ?? []).filter((step) => (catGazeMode === "all" || (catGazeMode === "only" ? step.ability === "Cat’s Gaze" : step.ability !== "Cat’s Gaze")) && (!excludeAftershock || !step.isAftershock) && (!aftershockProvider || (step.isAftershock && step.aftershockProvider === aftershockProvider)));
     const crit = critMode === "Expected" ? 1 + Math.min(100, stat("Crit Rate")) / 100 * stat("Crit DMG") / 100 : critMode === "Critical" ? 1 + stat("Crit DMG") / 100 : 1;
-    const common = (step: RotationStep) => rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
+    const critFor = (step: RotationStep) => {
+      const buffsForStep = getActionBuffTotals(step);
+      const rate = stat("Crit Rate") + buffsForStep.critRate;
+      const damage = stat("Crit DMG") + buffsForStep.critDamage;
+      return critMode === "Expected" ? 1 + Math.min(100, rate) / 100 * damage / 100 : critMode === "Critical" ? 1 + damage / 100 : 1;
+    };
+    const common = (step: RotationStep) => Math.max(0, 1 + (ownDamageBonus + getActionBuffTotals(step).damageBonus + (build.engine === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0)) / 100) * ownDefenseMultiplier * ownResistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element, ownTeamTotals, agentName === "Ye Shunguang" && yeEnlightenedMindActive) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
     return steps.reduce((sum, step) => {
       const multiplier = Math.max(0, Number(step.multiplier) || 0) / 100;
       const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
@@ -2063,7 +2372,7 @@ const stat = (name: string) =>
         const sunnaSlot = team.indexOf("Sunna");
         const sunnaMindscape = sunnaSlot >= 0 ? Number((teamMindscapes[sunnaSlot] ?? "M0").replace("M", "")) || 0 : 0;
         const triggerType = triggerAgent.specialty;
-        const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && activeEtherVeilProvider === "Sunna" ? (triggerType === "Attack" ? 200 : 300) : 0;
+        const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && stepEtherVeilProviders(step).includes("Sunna") ? (triggerType === "Attack" ? 200 : 300) : 0;
         const gazeMultiplier = ((triggerType === "Attack" ? 300 : 480) + m2Bonus) / 100;
         const gazeCrit = triggerType === "Anomaly" ? 1 + (stat("Crit DMG") + 150) / 100 : crit;
         return sum + atk * gazeMultiplier * hits * common(step) * gazeCrit;
@@ -2074,19 +2383,24 @@ const stat = (name: string) =>
         if (!provider) return sum;
         const providerSlot = team.indexOf(providerName);
         const providerBuild = providerSlot >= 0 ? savedCharacterBuilds.find((item) => item.id === teamBuildSelections[providerSlot] && item.agent === providerName) : undefined;
-        const providerAtk = Number(providerBuild?.stats.ATK) || provider.baseStats.atk;
-        const providerCritRate = Number(providerBuild?.stats["Crit Rate"]) || provider.baseStats.critRate;
-        const providerCritDamage = Number(providerBuild?.stats["Crit DMG"]) || provider.baseStats.critDamage;
+        const providerAtk = (providerBuild ? buildFinalStat(providerBuild, provider, "ATK") : 0) || provider.baseStats.atk;
+        const providerCritRate = (providerBuild ? buildFinalStat(providerBuild, provider, "Crit Rate") : 0) || provider.baseStats.critRate;
+        const providerCritDamage = (providerBuild ? buildFinalStat(providerBuild, provider, "Crit DMG") : 0) || provider.baseStats.critDamage;
         const providerCrit = critMode === "Expected" ? 1 + Math.min(100, providerCritRate) / 100 * providerCritDamage / 100 : critMode === "Critical" ? 1 + providerCritDamage / 100 : 1;
         return sum + providerAtk * multiplier * hits * common(step) * providerCrit;
       }
       if (step.anomalyProc) {
-        if (step.anomalyType === "Abloom") return sum + atk * multiplier * ap * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor;
-        if (step.anomalyType === "Polarity Disorder") return sum + (atk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stat("Anomaly Proficiency") * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor;
-        return sum + atk * multiplier * hits * anomalyProficiencyMultiplier * anomalyLevelFactor * common(step);
+        const anomalyBuffs = getActionBuffTotals(step);
+        const anomalyAtk = (atk + anomalyBuffs.flatAtk) * (1 + anomalyBuffs.atkPercent / 100);
+        const anomalyExtras = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100) * ((step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : stat("Crit Rate") + anomalyBuffs.critRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : stat("Crit DMG") + anomalyBuffs.critDamage) : critFor(step)) : 1);
+        if (step.anomalyType === "Abloom") return sum + anomalyAtk * multiplier * ap * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
+        if (step.anomalyType === "Polarity Disorder") return sum + (anomalyAtk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stat("Anomaly Proficiency") * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
+        return sum + anomalyAtk * multiplier * hits * (stat("Anomaly Proficiency") / 100) * anomalyLevelFactor * common(step) * anomalyExtras;
       }
-      const base = agent.specialty === "Rupture" ? (stat("Sheer Force") || atk) : atk;
-      return sum + base * multiplier * hits * common(step) * crit;
+      const stepBuffs = getActionBuffTotals(step);
+      const stepAtk = (atk + stepBuffs.flatAtk) * (1 + stepBuffs.atkPercent / 100);
+      const base = agent.specialty === "Rupture" ? (stat("Sheer Force") || stepAtk) : stepAtk;
+      return sum + base * multiplier * hits * common(step) * critFor(step);
     }, 0);
   };
   const calculateTeamRotationDamage = () =>
@@ -2172,7 +2486,7 @@ const stat = (name: string) =>
       setEngine((value) => value === previous.name ? name : value);
       setTeamEngineSelections((items) => items.map((value) => value === previous.name ? name : value));
     }
-    setEngine(name); setEngineRefinement("W1"); setEngineEffectEnabled(false);
+    setEngine(name); setEngineRefinement("W1"); setEngineEffectEnabled(true);
     setEngineGroup(engineBelongsToGroup(custom, "DPS") ? "DPS" : "Support");
     setMainEngineSpecialty(custom.specialty as AgentClass);
     const currentAgentSlot = team.indexOf(currentAgent.name);
@@ -2238,7 +2552,7 @@ const stat = (name: string) =>
     const selected = allWEngines.find((item) => item.name === name);
     setEngine(name);
     setEngineRefinement("W1");
-    setEngineEffectEnabled(false);
+    setEngineEffectEnabled(true);
     const currentAgentSlot = team.indexOf(currentAgent.name);
     if (currentAgentSlot >= 0) setTeamEngineSelections((previous) => previous.map((item, index) => index === currentAgentSlot ? name : item));
     if (selected) {
@@ -2457,12 +2771,59 @@ const stat = (name: string) =>
     };
     setSavedTeamPresets((previous) => [...previous, preset]);
     setSelectedTeamPresetId(preset.id);
+    setLoadedTeamPresetId(preset.id);
+    setTeamPresetName(name);
+  }
+
+  function overwriteTeamPreset() {
+    const presetId = loadedTeamPresetId;
+    const existing = savedTeamPresets.find((item) => item.id === presetId);
+    if (!existing || !team.some(Boolean)) return;
+    const newName = teamPresetName.trim() || existing.name;
+    const updated: SavedTeamPreset = {
+      ...existing,
+      name: newName,
+      team: [...team],
+      groups: [...teamGroups],
+      specialties: [...teamSpecialties],
+      mindscapes: [...teamMindscapes],
+      engineSelections: [...teamEngineSelections],
+      engineRefinements: [...teamEngineRefinements],
+      buildSelections: [...teamBuildSelections],
+    };
+    setSavedTeamPresets((previous) => previous.map((item) => item.id === presetId ? updated : item));
+    setTeamPresetName(newName);
+    setTeamPresetConfirm(null);
+  }
+
+  function deleteSelectedTeamPreset() {
+    if (!selectedTeamPresetId) return;
+    setSavedTeamPresets((previous) => previous.filter((preset) => preset.id !== selectedTeamPresetId));
+    if (selectedTeamPresetId === loadedTeamPresetId) setLoadedTeamPresetId("");
+    setSelectedTeamPresetId("");
+    setTeamPresetConfirm(null);
+  }
+
+  function clearCurrentTeam() {
+    setTeam(["", "", ""]);
+    setTeamGroups(["DPS", "Support", "Support"]);
+    setTeamSpecialties(["All", "All", "All"]);
+    setTeamMindscapes(["M0", "M0", "M0"]);
+    setTeamEngineSelections(["", "", ""]);
+    setTeamEngineRefinements(["W1", "W1", "W1"]);
+    setTeamBuildSelections(["", "", ""]);
+    setMainTeamAgentSearch(["", "", ""]);
+    setTeamAgentSearch(["", "", ""]);
+    setLoadedTeamPresetId("");
     setTeamPresetName("");
+    setTeamPresetConfirm(null);
   }
 
   function loadTeamPreset(presetId: string) {
     const preset = savedTeamPresets.find((item) => item.id === presetId);
     if (!preset) return;
+    setTeamPresetName(preset.name);
+    setLoadedTeamPresetId(preset.id);
     const slots = Array.from({ length: 3 }, (_, index) => preset.team[index] ?? "");
     const builds = Array.from({ length: 3 }, (_, index) => {
       const build = savedCharacterBuilds.find((item) => item.id === preset.buildSelections[index] && item.agent === slots[index]);
@@ -2512,7 +2873,7 @@ const stat = (name: string) =>
     if (team[slot] === currentAgent.name) {
       setEngine(selectedEngine === "None" ? "Select W-Engine" : selectedEngine || engine);
       if (selectedEngine && selectedEngine !== "None") setEngineRefinement("W1");
-      setEngineEffectEnabled(false);
+      setEngineEffectEnabled(true);
     }
   }
 
@@ -2645,15 +3006,16 @@ const stat = (name: string) =>
       const teammatePortraitSize = 52;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
-        const memberY = teamNames.length === 1 ? y + 89 : y + 58 + memberIndex * 78;
+        const memberY = teamNames.length === 1 ? y + 89 : teamNames.length === 2 ? y + 52 + memberIndex * 92 : y + 58 + memberIndex * 78;
         const portraitCenter = teammatePortraitSize / 2;
+        const portraitY = memberY + 10;
         const teammateTextX = x + teammatePortraitSize + 6;
         const teammateTextCenter = (teammateTextX + layoutX(285)) / 2;
         const initials = escapeSvg(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2));
         const agent = allAgents.find((entry) => entry.name === name);
         const portrait = imageFor(agent?.portrait ?? "");
         const clipId = `team-${rowIndex}-${memberIndex}`;
-        const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${portraitCenter}"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${teammatePortraitSize}" height="${teammatePortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${portraitCenter}" fill="#ffffff" stroke="#111111"/><text x="${x + portraitCenter}" y="${memberY + portraitCenter + 3}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${initials}</text>`;
+        const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><circle cx="${x + portraitCenter}" cy="${portraitY + portraitCenter}" r="${portraitCenter}"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${portraitY}" width="${teammatePortraitSize}" height="${teammatePortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<circle cx="${x + portraitCenter}" cy="${portraitY + portraitCenter}" r="${portraitCenter}" fill="#ffffff" stroke="#111111"/><text x="${x + portraitCenter}" y="${portraitY + portraitCenter + 3}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">${initials}</text>`;
         const originalMemberIndex = item.team.indexOf(name);
         const mindscape = item.teamMindscapes?.[originalMemberIndex] ?? (name === item.agent ? item.mindscape ?? "M0" : "M0");
         const loadout = item.teamLoadouts?.find((entry) => entry.agent === name);
@@ -2662,7 +3024,7 @@ const stat = (name: string) =>
         const nameParts = name.split(/\s+/);
         const visibleName = nameParts[0].length > 8 ? `${nameParts[0].slice(0, 7)}…` : nameParts[0];
         const visibleNameTail = nameParts.slice(1).join(" ");
-        const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${memberY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
+        const supportBadge = agent?.group === "Support" ? `<svg x="${x + teammatePortraitSize - 9}" y="${portraitY - 3}" width="14" height="14" viewBox="0 0 13 13"><circle cx="6.5" cy="6.5" r="6" fill="#ffffff" stroke="#111111"/><path d="M6.5 2.1 7.7 5.3 10.9 6.5 7.7 7.7 6.5 10.9 5.3 7.7 2.1 6.5 5.3 5.3Z" fill="#36bd69"/></svg>` : "";
         const teammateEngine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
         const teammateEngineImage = imageFor(teammateEngine?.imageUrl ?? "");
         const teammateGearIconSize = 34;
@@ -2672,20 +3034,20 @@ const stat = (name: string) =>
         const teammateGearWidth = teammateGearCount ? (teammateGearCount - 1) * teammateGearStep + teammateGearIconSize : 0;
         const teammateGearStartX = (teammateTextX + layoutX(285) - teammateGearWidth) / 2;
         const teammateEngineX = teammateGearStartX;
-        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 88}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
+        const teammateEngineMarkup = teammateEngine ? `${teammateEngineImage ? `<image href="${escapeSvg(teammateEngineImage)}" x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${teammateEngineX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${teammateEngineX + teammateGearIconSize / 2}" y="${memberY + 95}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${normalizeEngineRefinement(loadout?.refinement)}</text>` : "";
         const teammateDiscMarkup = (loadout?.driveSetGroups ?? []).slice(0, 3).map((group, discIndex) => {
           const discEntry = allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name);
           const discImage = imageFor(discEntry?.imageUrl ?? "");
           const discX = teammateGearStartX + (teammateEngine ? teammateGearStep : 0) + discIndex * teammateGearStep;
           const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
-          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 88}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">${group.pieces}pc</text>`;
+          return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 95}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}pc</text>`;
         }).join("");
-        const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${memberY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
+        const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${portraitY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
         const teammateBuild = loadout?.buildId ? savedCharacterBuilds.find((build) => build.id === loadout.buildId && build.agent === name) : undefined;
         const teammateBuildLabel = teammateBuild?.name ?? "Current Build";
       const teammateNameAndBuild = `${name} · ${teammateBuildLabel}`;
       const teammateNameAndBuildText = teammateNameAndBuild.length > 46 ? `${teammateNameAndBuild.slice(0, 45)}…` : teammateNameAndBuild;
-      return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextCenter}" y="${memberY + 18}" text-anchor="middle" font-size="9" font-weight="900" fill="#000000" style="stroke:none;paint-order:normal">${escapeSvg(teammateNameAndBuildText)}</text><text x="${teammateTextCenter}" y="${memberY + 34}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#000000" style="stroke:none;paint-order:normal">Investment ${mindscape}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
+      return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextCenter}" y="${memberY + 18}" text-anchor="middle" font-size="9" font-weight="900" fill="#000000">${escapeSvg(teammateNameAndBuildText)}</text><text x="${teammateTextCenter}" y="${memberY + 34}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#000000">Investment ${mindscape}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
       }).join("");
       const agentIdentity = rowHasAgentIdentity ? (() => {
         const portraitX = layoutX(48);
@@ -2725,8 +3087,8 @@ const stat = (name: string) =>
       const engineIconX = engineColumnCenter - engineIconSize / 2;
       const engineEntry = allWEngines.find((entry) => entry.name === item.engine);
       const engineImage = imageFor(engineEntry?.imageUrl ?? "");
-      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 68}" width="${engineIconSize}" height="${engineIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 68}" width="${engineIconSize}" height="${engineIconSize}" rx="7" fill="#29352d" stroke="#526258"/>`;
-      const engineNameLines = (item.engine || "None").match(/.{1,10}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean) ?? [item.engine || "None"];
+      const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 64}" width="${engineIconSize}" height="${engineIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 64}" width="${engineIconSize}" height="${engineIconSize}" rx="7" fill="#29352d" stroke="#526258"/>`;
+      const engineNameLines = (() => { const lines: string[] = []; for (const word of (item.engine || "None").split(/\s+/).filter(Boolean)) { const last = lines.length - 1; if (last >= 0 && lines[last].length + 1 + word.length <= 10) lines[last] += ` ${word}`; else lines.push(word); } return lines.length ? lines : ["None"]; })();
       const driveSetGroups = item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }));
       const driveColumnCenter = (layoutX(600) + layoutX(770)) / 2;
       const driveIconStep = layoutX(662) - layoutX(610);
@@ -2736,7 +3098,7 @@ const stat = (name: string) =>
         const driveImage = imageFor(allDiscDrives.find((entry) => entry.name === setName || entry.id === setName)?.imageUrl ?? "");
         const x = driveIconStart + setIndex * driveIconStep;
         const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x - 4}" y="${y + 88}" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x - 4}" y="${y + 88}" width="52" height="52" rx="6" fill="#29352d" stroke="#526258"/>`;
-        const setNameLines = setName.match(/.{1,10}(?:\s|$)/g)?.map((line) => line.trim()).filter(Boolean).slice(0, 2) ?? [setName.slice(0, 10)];
+        const setNameLines = (() => { const lines: string[] = []; for (const word of setName.split(/\s+/).filter(Boolean)) { const last = lines.length - 1; if (last >= 0 && lines[last].length + 1 + word.length <= 10) lines[last] += ` ${word}`; else lines.push(word); } return lines.length ? lines.slice(0, 2) : [setName.slice(0, 10)]; })();
         if (setName.length > 20 && setNameLines.length === 2) setNameLines[1] = `${setNameLines[1].slice(0, 8)}…`;
         const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + 22}" y="${y + 154 + lineIndex * 9}" text-anchor="middle" font-size="8" fill="#000000">${escapeSvg(line)}</text>`).join("");
         return `${icon}<text x="${x + 22}" y="${y + 144}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}-PC</text>${setNameMarkup}`;
@@ -2759,9 +3121,9 @@ const stat = (name: string) =>
       }).join("");
       const notesStartY = y + 123 - Math.max(0, noteLines.length - 1) * 8.5;
       const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${notesStartY + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
-      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineColumnCenter}" y="${y + 168 + lineIndex * 27}" text-anchor="middle" font-size="25" font-weight="800" fill="#000000">${escapeSvg(line)}</text>`).join("");
+      const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineColumnCenter}" y="${y + 182 + lineIndex * 27}" text-anchor="middle" font-size="25" font-weight="800" fill="#000000">${escapeSvg(line)}</text>`).join("");
       const rowHeaderRules = `<g stroke="#526258" stroke-width="1">${rowHasAgentIdentity ? `<line x1="${layoutX(111)}" y1="${y + 55}" x2="${layoutX(190)}" y2="${y + 55}"/><line x1="${layoutX(206)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>` : `<line x1="${layoutX(48)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>`}<line x1="${layoutX(292)}" y1="${y + 55}" x2="${layoutX(438)}" y2="${y + 55}"/><line x1="${layoutX(452)}" y1="${y + 55}" x2="${layoutX(593)}" y2="${y + 55}"/><line x1="${layoutX(607)}" y1="${y + 55}" x2="${layoutX(763)}" y2="${y + 55}"/><line x1="${layoutX(777)}" y1="${y + 55}" x2="${layoutX(918)}" y2="${y + 55}"/><line x1="${layoutX(932)}" y1="${y + 55}" x2="${layoutX(1078)}" y2="${y + 55}"/><line x1="${layoutX(1092)}" y1="${y + 55}" x2="${hasNotes ? 1258 : 1463}" y2="${y + 55}"/>${hasNotes ? `<line x1="1272" y1="${y + 55}" x2="1463" y2="${y + 55}"/>` : ""}</g>`;
-      return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineColumnCenter}" y="${y + 127}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
+      return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineColumnCenter}" y="${y + 149}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
     }).join("");
     const title = "BUILD DAMAGE COMPARISON";
     const testedAgentName = testedBuild?.agent ?? "No agent selected";
@@ -3087,7 +3449,7 @@ const teamRotationContributions = [
       setMindscape("M0");
       setEngine("Select W-Engine");
       setEngineRefinement("W1");
-      setEngineEffectEnabled(false);
+      setEngineEffectEnabled(true);
       setDiscSetAssignmentMode("Preset");
       setManualDiscSelections(["", "", "", "", "", ""]);
       setDiscSetMode("4+2");
@@ -3122,7 +3484,7 @@ const teamRotationContributions = [
     const signatureEngine = allWEngines.find((item) => item.exclusiveAgent === agent.name);
     setEngine(signatureEngine?.name ?? "Select W-Engine");
     setEngineRefinement("W1");
-    setEngineEffectEnabled(Boolean(signatureEngine));
+    setEngineEffectEnabled(true);
     setEngineSearch("");
     setDiscSetAssignmentMode("Preset");
     setManualDiscSelections(["", "", "", "", "", ""]);
@@ -3193,9 +3555,34 @@ const teamRotationContributions = [
     if (!selectedAgent) return;
     const name = rotationName.trim() || `${currentAgent.name} Rotation`;
     const existing = savedRotations.find((item) => item.agent === currentAgent.name && item.name === name);
-    const saved: SavedRotation = { id: existing?.id ?? `${Date.now()}`, name, agent: currentAgent.name, steps: (rotationStepsByAgent[currentAgent.name] ?? []).map((step) => ({ ...step })), buildId: savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name) ? currentSavedBuildId : undefined, mindscape, durationSeconds: rotationDurationByAgent[currentAgent.name] ?? "" };
+    const saved: SavedRotation = { id: existing?.id ?? `${Date.now()}`, name, agent: currentAgent.name, steps: (rotationStepsByAgent[currentAgent.name] ?? []).map((step) => ({ ...step })), buildId: savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name) ? currentSavedBuildId : savedCharacterBuilds.some((item) => item.id === rotationBuildSelections[currentAgent.name] && item.agent === currentAgent.name) ? rotationBuildSelections[currentAgent.name] : undefined, mindscape, durationSeconds: rotationDurationByAgent[currentAgent.name] ?? "" };
     setSavedRotations((previous) => [...previous.filter((item) => item.id !== saved.id), saved]);
     setSelectedRotationId(saved.id);
+  }
+
+  const rotationDefaultedAgents = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!savedRotationsReady || !selectedAgent || rotationDefaultedAgents.current.has(currentAgent.name)) return;
+    const agentRotations = savedRotations.filter((item) => item.agent === currentAgent.name);
+    if (!agentRotations.length) return;
+    rotationDefaultedAgents.current.add(currentAgent.name);
+    if (agentRotations.some((item) => item.id === selectedRotationId)) return;
+    // Preselect the first saved rotation; only load its steps when nothing is in the editor, so unsaved work is never replaced.
+    if ((rotationStepsByAgent[currentAgent.name] ?? []).length === 0) loadSavedRotation(agentRotations[0].id);
+    else setSelectedRotationId(agentRotations[0].id);
+  }, [savedRotationsReady, savedRotations, currentAgent.name, selectedAgent]);
+
+  function overwriteSelectedRotation() {
+    const existing = savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name);
+    if (!existing) return;
+    const buildId = savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name)
+      ? currentSavedBuildId
+      : savedCharacterBuilds.some((item) => item.id === rotationBuildSelections[currentAgent.name] && item.agent === currentAgent.name)
+        ? rotationBuildSelections[currentAgent.name]
+        : existing.buildId;
+    const updated: SavedRotation = { ...existing, steps: (rotationStepsByAgent[currentAgent.name] ?? []).map((step) => ({ ...step })), buildId, mindscape, durationSeconds: rotationDurationByAgent[currentAgent.name] ?? "" };
+    setSavedRotations((previous) => previous.map((item) => item.id === existing.id ? updated : item));
+    setRotationName(existing.name);
   }
 
   function loadSavedRotation(id: string) {
@@ -3207,7 +3594,10 @@ const teamRotationContributions = [
     const saved = savedRotations.find((item) => item.id === id);
     if (!saved) return;
     if (saved.agent !== currentAgent.name) selectAgent(saved.agent);
-    if (saved.buildId && savedCharacterBuilds.some((item) => item.id === saved.buildId)) loadSavedCharacterBuild(saved.buildId);
+    if (saved.buildId && savedCharacterBuilds.some((item) => item.id === saved.buildId)) {
+      setRotationBuildSelections((previous) => ({ ...previous, [saved.agent]: saved.buildId! }));
+      loadSavedCharacterBuild(saved.buildId);
+    }
     else if (saved.mindscape) updateAgentMindscape(saved.mindscape);
     setRotationDurationByAgent((previous) => ({ ...previous, [saved.agent]: saved.durationSeconds ?? "" }));
     setRotationName(saved.name);
@@ -3413,7 +3803,7 @@ const teamRotationContributions = [
         const buildNumber = savedCharacterBuilds.filter((item) => item.agent === agent.name).length + 1;
         importedBuilds.push({
           id, name: `Build #${buildNumber} | Mindscape: M${mindscapeLevel} · W-engine: ${weapon?.name ?? "None"} - W${rank}`, sourceLabel: importedBuildLabel, agent: agent.name, engine: weapon?.name ?? "None", engineRefinement: `W${rank}`,
-          engineEffectEnabled: false, driveSets: setNames, stats, damage: 0, mindscape: `M${mindscapeLevel}`,
+          engineEffectEnabled: true, driveSets: setNames, stats, damage: 0, mindscape: `M${mindscapeLevel}`,
           discSetAssignmentMode: "Manual", manualDiscSelections: manualSets, discSetMode: "4+2", discSetChoices: ["", "", ""],
           discMainStats: mainStats, discSubstats: substats, manualStatDrafts: {}, buffs: {},
         });
@@ -3528,7 +3918,7 @@ const teamRotationContributions = [
     setCharacterBuildName(saved.name);
     setEngine(saved.engine === "None" ? "Select W-Engine" : saved.engine);
     setEngineRefinement(normalizeEngineRefinement(saved.engineRefinement));
-    setEngineEffectEnabled(saved.engineEffectEnabled ?? false);
+    setEngineEffectEnabled(true);
     const savedEngine = allWEngines.find((item) => item.name === saved.engine);
     if (savedEngine) {
       setEngineGroup(engineBelongsToGroup(savedEngine, "DPS") ? "DPS" : "Support");
@@ -3578,7 +3968,7 @@ const teamRotationContributions = [
     if (!currentMatches) {
       const firstEngine = allWEngines.find((item) => engineBelongsToGroup(item, group));
       setEngine(firstEngine?.name ?? "Select W-Engine");
-      setEngineRefinement("W1"); setEngineEffectEnabled(false);
+      setEngineRefinement("W1"); setEngineEffectEnabled(true);
     }
   }
 
@@ -3592,7 +3982,7 @@ const teamRotationContributions = [
       engineBelongsToGroup(item, engineGroup) && (specialty === "All" || item.specialty === specialty));
     if (firstEngine && !currentEngineMatches) {
       setEngine(firstEngine.name);
-      setEngineRefinement("W1"); setEngineEffectEnabled(false);
+      setEngineRefinement("W1"); setEngineEffectEnabled(true);
     }
   }
 
@@ -3671,7 +4061,7 @@ const teamRotationContributions = [
     setSelectedClass("All");
     setEngine("Select W-Engine");
     setEngineRefinement("W1");
-    setEngineEffectEnabled(false);
+    setEngineEffectEnabled(true);
     setDiscSetAssignmentMode("Preset");
     setManualDiscSelections(["", "", "", "", "", ""]);
     setDiscSetMode("4+2");
@@ -3916,19 +4306,17 @@ const teamRotationContributions = [
 
                     <div className="agent-controls">
                       <label>SELECT AGENT</label>
-                      <input aria-label="Search agents for character selector" placeholder="Search agents..." value={mainAgentSearch} onFocus={() => setMainAgentDropdownOpen(true)} onChange={(event) => { setMainAgentSearch(event.target.value); setMainAgentDropdownOpen(true); }} />
                       <div className="quick-group-tabs" role="group" aria-label="Filter agents by role">
                         {(["DPS", "Support"] as const).map((group) => (
                           <button type="button" key={group} className={mainAgentGroup === group ? "selected" : ""} onClick={() => changeMainAgentGroup(group)}>{group}</button>
                         ))}
                       </div>
-                      <select aria-label="Filter agents by specialty" value={mainAgentSpecialty} onChange={(event) => changeMainAgentSpecialty(event.target.value as AgentClass | "All")}>
+                      <Select aria-label="Filter agents by specialty" value={mainAgentSpecialty} onChange={(event) => changeMainAgentSpecialty(event.target.value as AgentClass | "All")}>
                         <option value="All">All specialties</option>
                         {(mainAgentGroup === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                      </select>
-                      <select
+                      </Select>
+                      <Select
                         value={selectedAgent}
-                        size={mainAgentDropdownOpen || mainAgentSearch.trim() ? Math.min(7, mainAgentOptions.length + (selectedAgent ? 2 : 1)) : undefined}
                        onChange={(event) => {
   const nextAgentName = event.target.value;
 
@@ -3962,7 +4350,7 @@ const teamRotationContributions = [
                             {agent.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
 
                       <div className="agent-meta">
                         <div>
@@ -3976,14 +4364,14 @@ const teamRotationContributions = [
                       </div>
 
                       <label>MINDSCAPE CINEMA</label>
-                      <select
+                      <Select
                         value={mindscape}
                         onChange={(event) => updateAgentMindscape(event.target.value)}
                       >
                         {currentAgent.mindscapes.map((m) => (
                           <option key={m}>{m}</option>
                         ))}
-                      </select>
+                      </Select>
                       <p className="muted-note">Skill level cap: {skillLevelCap(mindscape)} (M3 raises it to 14; M5 raises it to 16).</p>
 
                       <button
@@ -4012,19 +4400,17 @@ const teamRotationContributions = [
                           <button type="button" key={group} className={engineGroup === group ? "selected" : ""} onClick={() => changeMainEngineGroup(group)}>{group}</button>
                         ))}
                       </div>
-                      <select aria-label="Filter W-Engines by specialty" value={mainEngineSpecialty} onChange={(event) => changeMainEngineSpecialty(event.target.value as AgentClass | "All")}>
+                      <Select aria-label="Filter W-Engines by specialty" value={mainEngineSpecialty} onChange={(event) => changeMainEngineSpecialty(event.target.value as AgentClass | "All")}>
                         <option value="All">All specialties</option>
                         {(engineGroup === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                      </select>
-                      <input aria-label="Search W-Engines in dropdown" placeholder="Search W-Engines..." value={engineSearch} onChange={(event) => setEngineSearch(event.target.value)} />
-                      <select
+                      </Select>
+                      <Select
                         value={engine}
-                        size={engineSearch.trim() ? Math.min(7, engineDropdownOptions.length + 1) : undefined}
                         onChange={(event) => {
                           const nextEngine = event.target.value;
                           setEngineSearch("");
                           setEngine(nextEngine);
-                          setEngineRefinement("W1"); setEngineEffectEnabled(false);
+                          setEngineRefinement("W1"); setEngineEffectEnabled(true);
                           const match = allWEngines.find((item) => item.name === nextEngine);
                           if (match) {
                             setEngineGroup(engineBelongsToGroup(match, "DPS") ? "DPS" : "Support");
@@ -4038,13 +4424,13 @@ const teamRotationContributions = [
                             {item.name} ({item.rank}){item.exclusiveAgent ? ` · Signature for ${item.exclusiveAgent}` : ""}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <label>W-ENGINE LEVEL · DATA AVAILABLE AT LEVEL 60</label>
-                      <select value="60" disabled>
+                      <Select value="60" disabled>
                         <option value="60">60</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
 
@@ -4057,7 +4443,7 @@ const teamRotationContributions = [
                       {wEnginePassiveDescriptions[selectedWEngine.name] && <p className="engine-passive-description"><b>SIGNATURE PASSIVE</b> {wEnginePassiveDescriptions[selectedWEngine.name]}</p>}
                       {selectedWEngine.sourceUrl && <a href={selectedWEngine.sourceUrl} target="_blank" rel="noreferrer">View engine details on Gachabase ↗</a>}
                       <div className="engine-effect-controls">
-                        <label>REFINEMENT<select aria-label="W-Engine refinement" value={normalizeEngineRefinement(engineRefinement)} onChange={(event) => updateMainEngineRefinement(event.target.value)}>{[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}</select></label>
+                        <label>REFINEMENT<Select aria-label="W-Engine refinement" value={normalizeEngineRefinement(engineRefinement)} onChange={(event) => updateMainEngineRefinement(event.target.value)}>{[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}</Select></label>
                         {wEnginePassiveDescriptions[selectedWEngine.name] && hasConditionalEnginePassive(wEnginePassiveDescriptions[selectedWEngine.name]) && <button type="button" className={`engine-condition-button ${engineEffectEnabled ? "condition-active" : ""}`} aria-pressed={engineEffectEnabled} disabled={selectedWEngine.specialty !== currentAgent.specialty} onClick={() => setEngineEffectEnabled((active) => !active)}>{engineEffectEnabled ? "CONDITION ACTIVE ✓" : "CONDITION INACTIVE · CLICK TO ACTIVATE"}</button>}
                         {wEngineTeamPassives[selectedWEngine.name] && <div className="engine-auto-passive">{!hasConditionalEnginePassive(wEnginePassiveDescriptions[selectedWEngine.name] ?? "") && <strong>{`PASSIVE AUTO APPLIED · ${normalizeEngineRefinement(engineRefinement)}`}</strong>}<small>{wEngineTeamPassives[selectedWEngine.name].map((passive) => `${passive.stat} +${passive.refinementValues?.[refinementIndex(engineRefinement)] ?? passive.value}% at modeled max stacks`).join(" · ")}</small><small>Applied to the team estimate when the wearer matches the engine specialty.</small></div>}
                         {!wEngineTeamPassives[selectedWEngine.name] && <small className="engine-passive-model-note">Recognized passive bonuses are applied automatically at {normalizeEngineRefinement(engineRefinement)}. Conditional bonuses follow the active button.</small>}
@@ -4065,11 +4451,10 @@ const teamRotationContributions = [
                     </div>
                   )}
 
-                  <input aria-label="Search Drive Disc sets in dropdowns" placeholder="Search Drive Disc sets..." value={discSearch} onChange={(event) => setDiscSearch(event.target.value)} />
                   <div className="disc-slot-section">
 <div className="disc-set-composition">
                       <label htmlFor="disc-assignment-mode">SET ASSIGNMENT</label>
-                      <select
+                      <Select
                         id="disc-assignment-mode"
                         value={discSetAssignmentMode}
                         onChange={(event) => {
@@ -4081,32 +4466,31 @@ const teamRotationContributions = [
                       >
                         <option value="Preset">Set Presets (Current System)</option>
                         <option value="Manual">Manual (Original)</option>
-                      </select>
+                      </Select>
                     </div>
                                         
                     <div className="disc-set-composition">
                       {discSetAssignmentMode === "Preset" ? (
                         <>
                       <label htmlFor="disc-set-mode">PRESET PIECE CONFIGURATION</label>
-                      <select id="disc-set-mode" value={discSetMode} onChange={(event) => { setDiscSetMode(event.target.value as "4+2" | "2+2+2"); setActiveDiscSetGroup(0); }}>
+                      <Select id="disc-set-mode" value={discSetMode} onChange={(event) => { setDiscSetMode(event.target.value as "4+2" | "2+2+2"); setActiveDiscSetGroup(0); }}>
                         <option value="4+2">4-piece + 2-piece</option>
                         <option value="2+2+2">2-piece + 2-piece + 2-piece</option>
-                      </select>
+                      </Select>
                       <div className="disc-set-choice-grid">
                         {Array.from({ length: discSetGroupCount }, (_, group) => {
                           const pieceCount = discSetMode === "4+2" && group === 0 ? 4 : 2;
                           return (
                             <div key={group}>
                               <label htmlFor={`disc-set-choice-${group}`}>{pieceCount}-PIECE SET {group + 1}</label>
-                              <select
+                              <Select
                                 id={`disc-set-choice-${group}`}
                                 value={discSetChoices[group]}
-                                size={discSearch.trim() ? Math.min(7, discDropdownOptions.length + 1) : undefined}
                                 onChange={(event) => { setDiscSearch(""); setDiscSetChoices((previous) => previous.map((name, index) => index === group ? event.target.value : name)); }}
                               >
                                 <option value="">Choose a Drive Disc set</option>
                                 {discDropdownOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-                              </select>
+                              </Select>
                             </div>
                           );
                         })}
@@ -4178,15 +4562,14 @@ const teamRotationContributions = [
                         <div className="disc-slot" key={index}>
                           <label>SLOT {index + 1}</label>
                           {discSetAssignmentMode === "Manual" ? (
-                            <select
+                            <Select
                               aria-label={`Set for Drive Disc slot ${index + 1}`}
                               value={manualDiscSelections[index]}
-                              size={discSearch.trim() ? Math.min(7, discDropdownOptions.length + 1) : undefined}
                               onChange={(event) => { setDiscSearch(""); setManualDiscSelections((previous) => previous.map((name, slot) => slot === index ? event.target.value : name)); }}
                             >
                               <option value="">No set</option>
                               {discDropdownOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-                            </select>
+                            </Select>
                           ) : (
                             <small className="disc-slot-set-name">{setName || "NO SET ASSIGNED"}</small>
                           )}
@@ -4195,7 +4578,7 @@ const teamRotationContributions = [
                             {index < 3 ? (
                               <strong className="fixed-disc-main-stat">{discMainStats[index].stat}</strong>
                             ) : (
-                              <select
+                              <Select
                                 id={`disc-main-${index}`}
                                 aria-label={`Drive Disc slot ${index + 1} main stat`}
                                 value={discMainStats[index].stat}
@@ -4214,7 +4597,7 @@ const teamRotationContributions = [
                               >
                                 <option value="">Select main stat</option>
                                 {driveMainStatOptions[index].map((stat) => <option key={stat} value={stat}>{stat}</option>)}
-                              </select>
+                              </Select>
                             )}
                             <input
                               type="number"
@@ -4239,7 +4622,7 @@ const teamRotationContributions = [
                               const totalDiscRolls = discSubstats[index].reduce((total, item) => total + item.rolls, 0);
                               return (
                               <div className="disc-substat-row" key={subIndex}>
-                                <select
+                                <Select
                                   aria-label={`Drive Disc slot ${index + 1}, substat ${subIndex + 1} type`}
                                   value={substat.stat}
                                   onChange={(event) => updateDiscSubstatType(index, subIndex, event.target.value)}
@@ -4248,7 +4631,7 @@ const teamRotationContributions = [
                                     !option || (option !== discMainStats[index].stat &&
                                       !discSubstats[index].some((other, otherIndex) => otherIndex !== subIndex && other.stat === option))
                                   ).map((option) => <option key={option || "empty"} value={option}>{option || `Substat ${subIndex + 1}`}</option>)}
-                                </select>
+                                </Select>
                                 <input
                                   type="text"
                                   readOnly
@@ -4276,10 +4659,10 @@ const teamRotationContributions = [
                       <input id="character-build-name" value={characterBuildName} onChange={(event) => setCharacterBuildName(event.target.value)} placeholder={`${currentAgent.name} Build`} />
                       <button type="button" className="green-button" disabled={!selectedAgent} onClick={saveCurrentCharacterBuild}>SAVE CURRENT BUILD</button>
                       <button type="button" className="outline-button" disabled={!savedCharacterBuilds.some((item) => item.id === currentSavedBuildId && item.agent === currentAgent.name)} onClick={overwriteSelectedCharacterBuild}>OVERWRITE SELECTED</button>
-                      <select aria-label="Choose a saved build for the selected character" value={currentSavedBuildId} onChange={(event) => loadSavedCharacterBuild(event.target.value)}>
+                      <Select aria-label="Choose a saved build for the selected character" value={currentSavedBuildId} onChange={(event) => loadSavedCharacterBuild(event.target.value)}>
                         <option value="">Choose saved {currentAgent.name} build</option>
                         {savedCharacterBuilds.filter((item) => item.agent === currentAgent.name).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                      </select>
+                      </Select>
                       <button type="button" className="danger-button" disabled={!currentSavedBuildId} onClick={() => { setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== currentSavedBuildId)); setTeamBuildSelections((previous) => previous.map((id) => id === currentSavedBuildId ? "" : id)); setCurrentSavedBuildId(""); }}>DELETE SELECTED BUILD</button>
                     </div>
                     <p className="muted-note">Saved builds include this character’s W-Engine, Drive Disc main stats, substats, sets, and manual stat buffs. Select a saved build to load it.</p>
@@ -4383,10 +4766,10 @@ const teamRotationContributions = [
                             <button type="button" key={group} className={teamGroups[index] === group ? "selected" : ""} onClick={() => changeTeamGroup(group, index)}>{group}</button>
                           ))}
                         </div>
-                        <select aria-label={`Filter team slot ${index + 1} by specialty`} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
+                        <Select aria-label={`Filter team slot ${index + 1} by specialty`} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
                           <option value="All">All specialties</option>
                           {(teamGroups[index] === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                        </select>
+                        </Select>
                         <div className="slot-portrait" style={{ width: "100%", overflow: "hidden" }}>
                           {member ? (
                             (() => {
@@ -4397,10 +4780,8 @@ const teamRotationContributions = [
                             })()
                           ) : "+"}
                         </div>
-                        <input aria-label={`Search agents for main team slot ${index + 1}`} placeholder="Search agents..." value={mainTeamAgentSearch[index]} onChange={(event) => setMainTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? event.target.value : search))} />
-                        <select
+                        <Select
                           value={member}
-                          size={mainTeamAgentSearch[index].trim() ? Math.min(7, allAgents.filter((agent) => agent.group === teamGroups[index] && (teamSpecialties[index] === "All" || agent.specialty === teamSpecialties[index]) && agent.name !== member && agent.name.toLowerCase().includes(mainTeamAgentSearch[index].trim().toLowerCase())).length + (member ? 2 : 1)) : undefined}
                           onChange={(event) => {
                             if (event.target.value === `__reselect_team_${index}__`) {
                               setMainTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? "" : search));
@@ -4417,21 +4798,21 @@ const teamRotationContributions = [
                               {agent.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         <label htmlFor={`main-team-mindscape-${index}`}>MINDSCAPE</label>
-                        <select id={`main-team-mindscape-${index}`} aria-label={`Mindscape for main team slot ${index + 1}`} value={teamMindscapes[index]} disabled={!member} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
+                        <Select id={`main-team-mindscape-${index}`} aria-label={`Mindscape for main team slot ${index + 1}`} value={teamMindscapes[index]} disabled={!member} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
                           {(allAgents.find((agent) => agent.name === member)?.mindscapes ?? ["M0", "M1", "M2", "M3", "M4", "M5", "M6"]).map((level) => <option key={level} value={level}>{level}</option>)}
-                        </select>
+                        </Select>
                         <label htmlFor={`main-team-engine-${index}`}>W-ENGINE</label>
-                        <select id={`main-team-engine-${index}`} aria-label={`W-Engine for main team slot ${index + 1}`} value={member ? getTeamEngineChoice(index, member) : ""} disabled={!member} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
+                        <Select id={`main-team-engine-${index}`} aria-label={`W-Engine for main team slot ${index + 1}`} value={member ? getTeamEngineChoice(index, member) : ""} disabled={!member} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
                           <option value="None">None equipped</option>
                           {compatibleTeamEngines(member).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-                        </select>
+                        </Select>
                         <label htmlFor={`main-team-refinement-${index}`}>W-ENGINE REFINEMENT</label>
-                        <select id={`main-team-refinement-${index}`} aria-label={`W-Engine refinement for main team slot ${index + 1}`} value={teamEngineRefinements[index]} disabled={!member} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
+                        <Select id={`main-team-refinement-${index}`} aria-label={`W-Engine refinement for main team slot ${index + 1}`} value={teamEngineRefinements[index]} disabled={!member} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
                           {[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}
-                        </select>
-                        {member && <div className="team-slot-build"><label htmlFor={`main-team-build-${index}`}>CHARACTER BUILD</label><select id={`main-team-build-${index}`} aria-label={`Saved build for team slot ${index + 1}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === member).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</select>{teamBuildSelections[index] && <button type="button" className="small-button danger-button" onClick={() => { const removeId = teamBuildSelections[index]; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button>}</div>}
+                        </Select>
+                        {member && <div className="team-slot-build"><label htmlFor={`main-team-build-${index}`}>CHARACTER BUILD</label><Select id={`main-team-build-${index}`} aria-label={`Saved build for team slot ${index + 1}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === member).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</Select>{teamBuildSelections[index] && <button type="button" className="small-button danger-button" onClick={() => { const removeId = teamBuildSelections[index]; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button>}</div>}
                         {member && (() => { const loadout = getTeamLoadoutSummary(index, member); return <div className="team-loadout-summary"><strong>BUILD LOADOUT</strong><span>W-Engine: {loadout.engine}</span><span>Drive Discs: {loadout.discs}</span></div>; })()}
                       </div>
                     ))}
@@ -4449,6 +4830,7 @@ const teamRotationContributions = [
                     </div>
                   </div>
 
+                  <div className="config-group-title">TARGET</div>
                   <div className="form-grid">
                     <div>
                       <label>ENEMY LEVEL (REFERENCE)</label>
@@ -4460,7 +4842,7 @@ const teamRotationContributions = [
                     </div>
                     <div>
                       <label>ENEMY ELEMENT</label>
-                      <select
+                      <Select
                         value={enemyElement}
                         onChange={(event) => setEnemyElement(event.target.value)}
                       >
@@ -4469,7 +4851,11 @@ const teamRotationContributions = [
                             <option key={element}>{element}</option>
                           )
                         )}
-                      </select>
+                      </Select>
+                    </div>
+                    <div>
+                      <label>ENEMY DEFENSE</label>
+                      <NumberStepper type="number" min="0" step="0.1" value={enemyDefense} onChange={(event) => setEnemyDefense(event.target.value)} />
                     </div>
                     <div>
                       <label>ELEMENT RESISTANCE %</label>
@@ -4485,33 +4871,30 @@ const teamRotationContributions = [
                       <input type="checkbox" checked={enemyState === "Stunned"} onChange={(event) => setEnemyState(event.target.checked ? "Stunned" : "Normal")} />
                       <span><strong>ENEMY IS STUNNED</strong><small>Applies the stun damage-taken multiplier to damage estimates.</small></span>
                     </label>
-                    {currentAgent.name === "Ye Shunguang" && <label className="ether-veil-toggle enemy-stun-toggle">
-                      <input type="checkbox" checked={yeEnlightenedMindActive} onChange={(event) => setYeEnlightenedMindActive(event.target.checked)} />
-                      <span><strong>YE: ENLIGHTENED MIND ACTIVE</strong><small>Uses the stun damage multiplier for Ye’s damage even while the enemy is not stunned.</small></span>
-                    </label>}
-                    <div>
-                      <label>ENEMY DEFENSE</label>
-                      <NumberStepper type="number" min="0" step="0.1" value={enemyDefense} onChange={(event) => setEnemyDefense(event.target.value)} />
-                    </div>
                     <div>
                       <label>STUN DAMAGE-TAKEN MULTIPLIER %</label>
                       <NumberStepper type="number" min="0" step="1" value={stunDamageMultiplier} onChange={(event) => setStunDamageMultiplier(event.target.value)} />
                     </div>
+                    {currentAgent.name === "Ye Shunguang" && <label className="ether-veil-toggle enemy-stun-toggle enemy-toggle-full">
+                      <input type="checkbox" checked={yeEnlightenedMindActive} onChange={(event) => setYeEnlightenedMindActive(event.target.checked)} />
+                      <span><strong>YE: ENLIGHTENED MIND ACTIVE</strong><small>Uses the stun damage multiplier for Ye’s damage even while the enemy is not stunned.</small></span>
+                    </label>}
                   </div>
-                  {etherVeilToggleAvailable && <div className="ether-veil-controls"><label className="ether-veil-toggle"><input type="checkbox" checked={etherVeilActive} onChange={(event) => setEtherVeilActive(event.target.checked)} /><span><strong>ETHER VEIL ACTIVE</strong><small>Applies Veil bonuses; choose the source below. Rotation steps can override this with In Ether Veil.</small></span></label><label className="ether-veil-provider">VEIL SOURCE<select value={activeEtherVeilProvider} onChange={(event) => setEtherVeilProvider(event.target.value)}>{partyEtherVeilProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label></div>}
+
+                  <div className="config-group-title">ATTACK</div>
                   <div className="form-grid damage-input-grid">
                     <div>
                       <label>ATTACK TYPE</label>
-                      <select value={attackType} onChange={(event) => setAttackType(event.target.value)}>{["Basic Attack", "Dodge Counter", "Dash Attack", "Quick Assist", "Assist Follow-Up", "Special Attack", "EX Special Attack", "Chain Attack", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select>
+                      <Select value={attackType} onChange={(event) => setAttackType(event.target.value)}>{["Basic Attack", "Dodge Counter", "Dash Attack", "Quick Assist", "Assist Follow-Up", "Special Attack", "EX Special Attack", "Chain Attack", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select>
                     </div>
                     <div>
                       <label>DAMAGE BASIS</label>
-                      <select value={damageBasis} onChange={(event) => setDamageBasis(event.target.value as "ATK" | "Sheer Force" | "Anomaly" | "Sharp")}>
+                      <Select value={damageBasis} onChange={(event) => setDamageBasis(event.target.value as "ATK" | "Sheer Force" | "Anomaly" | "Sharp")}>
                         <option value="ATK">ATK scaling</option>
                         {currentAgent.specialty === "Rupture" && <option value="Sheer Force">Sheer Force conversion</option>}
                         {currentAgent.specialty === "Armorer" && <option value="Sharp">Sharp DMG (DEF scaling)</option>}
                         <option value="Anomaly">Attribute Anomaly proc</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <label>{isAnomalyDamage ? "ANOMALY MULTIPLIER % OF ATK" : isSharpDamage ? "SHARP SKILL MULTIPLIER % OF DEF" : "SKILL MULTIPLIER %"}</label>
@@ -4525,10 +4908,6 @@ const teamRotationContributions = [
                       <div>
                         <label>ANOMALY DMG BONUS %</label>
                         <NumberStepper type="number" step="0.1" value={anomalyDamageBonus} onChange={(event) => setAnomalyDamageBonus(event.target.value)} />
-                      </div>
-                      <div className="anomaly-crit-toggle">
-                        <label htmlFor="anomaly-can-crit">THIS ANOMALY CAN CRIT</label>
-                        <input id="anomaly-can-crit" type="checkbox" checked={anomalyCanCrit} onChange={(event) => setAnomalyCanCrit(event.target.checked)} />
                       </div>
                     </>}
                     {isSharpDamage && <>
@@ -4549,13 +4928,24 @@ const teamRotationContributions = [
                       <label>EXTRA DAMAGE BONUS %</label>
                       <NumberStepper type="number" step="0.1" value={extraDamageBonus} onChange={(event) => setExtraDamageBonus(event.target.value)} />
                     </div>
+                    {isAnomalyDamage && <>
+                      <div className="anomaly-crit-toggle">
+                        <label htmlFor="anomaly-can-crit">THIS ANOMALY CAN CRIT</label>
+                        <input id="anomaly-can-crit" type="checkbox" checked={anomalyCanCrit} onChange={(event) => setAnomalyCanCrit(event.target.checked)} />
+                      </div>
+                    </>}
                     <div>
                       <label>CRIT MODE</label>
-                      <select disabled={isAnomalyDamage && !anomalyCanCrit} value={critMode} onChange={(event) => setCritMode(event.target.value as "Expected" | "Non-critical" | "Critical")}>
+                      <Select disabled={isAnomalyDamage && !anomalyCanCrit} value={critMode} onChange={(event) => setCritMode(event.target.value as "Expected" | "Non-critical" | "Critical")}>
                         <option>Expected</option><option>Non-critical</option><option>Critical</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
+
+                  {etherVeilToggleAvailable && <>
+                    <div className="config-group-title">FIELD CONDITIONS</div>
+                    <div className="ether-veil-controls"><EtherVeilPicker providers={partyEtherVeilProviders} selected={activeEtherVeilProviders} onChange={setEtherVeilProviders} /><p className="ether-veil-hint">Ether Veils stack. Rotation steps can still override this with In Ether Veil.</p></div>
+                  </>}
                 </section>
 
                 <section className="panel damage-panel">
@@ -4661,7 +5051,7 @@ const teamRotationContributions = [
                   </>}
                 </div>
               </div>
-              <div className="imported-account-filter"><label htmlFor="import-account-filter">SORT BY ACCOUNT</label><select id="import-account-filter" value={importAccountFilter} onChange={(event) => { setImportAccountFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ALL_ACCOUNTS">All accounts</option>{importedAccountOptions.map((account) => <option key={account} value={account}>{account}</option>)}</select><label className="imported-build-search-label" htmlFor="imported-build-search">SEARCH BUILDS</label><input id="imported-build-search" type="search" value={importedBuildSearch} onChange={(event) => { setImportedBuildSearch(event.target.value); setSelectedImportedBuildIds([]); }} placeholder="Agent, build, W-Engine, Drive Disc…" /></div>
+              <div className="imported-account-filter"><label htmlFor="import-account-filter">SORT BY ACCOUNT</label><Select id="import-account-filter" value={importAccountFilter} onChange={(event) => { setImportAccountFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ALL_ACCOUNTS">All accounts</option>{importedAccountOptions.map((account) => <option key={account} value={account}>{account}</option>)}</Select><label className="imported-build-search-label" htmlFor="imported-build-search">SEARCH BUILDS</label><input id="imported-build-search" type="search" value={importedBuildSearch} onChange={(event) => { setImportedBuildSearch(event.target.value); setSelectedImportedBuildIds([]); }} placeholder="Agent, build, W-Engine, Drive Disc…" /></div>
               <div className="imported-account-divider" />
               {importedBuilds.length ? visibleImportedBuilds.length ? <div className="showcase-build-grid">{visibleImportedBuilds.map((build) => {
                 const agent = allAgents.find((item) => item.name === build.agent);
@@ -4670,7 +5060,7 @@ const teamRotationContributions = [
                   <div className="showcase-build-heading">{agent?.portrait && <img src={agent.portrait} alt={`${agent.name} portrait`} />}<div><strong>{build.agent}</strong><small>{build.name}</small>{build.sourceLabel && <small>{build.sourceLabel.replace(/\s+Enka:/, " | Enka:")}</small>}</div></div>
                   <p><b>Mindscape</b> {build.mindscape} · <b>W-Engine</b> {build.engine}{build.engine !== "None" ? ` · ${build.engineRefinement ?? "W1"}` : ""}</p>
                   <p><b>Drive Discs</b> {build.driveSets.length ? build.driveSets.join(" · ") : "None imported"}</p>
-                  <div className="showcase-team-slot-row"><label htmlFor={`import-team-slot-${build.id}`}>ADD CHARACTER TO TEAM SLOT<select id={`import-team-slot-${build.id}`} value={importTeamSlotsByBuild[build.id] ?? "0"} onChange={(event) => setImportTeamSlotsByBuild((previous) => ({ ...previous, [build.id]: event.target.value }))}>{[0, 1, 2].map((slot) => <option key={slot} value={slot}>Slot {slot + 1}{team[slot] ? ` · ${team[slot]}` : " · Empty"}</option>)}</select></label><button type="button" className="outline-button" onClick={() => addImportedBuildToTeam(build, Number(importTeamSlotsByBuild[build.id] ?? "0"))}>ADD TO TEAM</button></div>
+                  <div className="showcase-team-slot-row"><label htmlFor={`import-team-slot-${build.id}`}>ADD CHARACTER TO TEAM SLOT<Select id={`import-team-slot-${build.id}`} value={importTeamSlotsByBuild[build.id] ?? "0"} onChange={(event) => setImportTeamSlotsByBuild((previous) => ({ ...previous, [build.id]: event.target.value }))}>{[0, 1, 2].map((slot) => <option key={slot} value={slot}>Slot {slot + 1}{team[slot] ? ` · ${team[slot]}` : " · Empty"}</option>)}</Select></label><button type="button" className="outline-button" onClick={() => addImportedBuildToTeam(build, Number(importTeamSlotsByBuild[build.id] ?? "0"))}>ADD TO TEAM</button></div>
                   <div className="showcase-build-card-actions"><button type="button" className="outline-button" onClick={() => saveImportedBuildAsCharacterBuild(build)}>SAVE BUILD</button><button type="button" className="green-button" onClick={() => { loadSavedCharacterBuild(build.id); setActivePage("Damage Calculator"); }}>LOAD IN CALCULATOR</button></div>
                 </article>;
               })}</div> : <div className="empty-database"><h3>{normalizedImportedBuildSearch ? "No matching builds" : "No builds for this account"}</h3><p>{normalizedImportedBuildSearch ? "Try a different search term or account." : "Choose another account to view its imported agents."}</p></div> : <div className="empty-database"><span>⇧</span><h3>No imported builds yet</h3><p>Enter your in-game UID above. Your Agent Display must be public for Enka to read the showcase.</p></div>}
@@ -4706,11 +5096,22 @@ const teamRotationContributions = [
             <section className="panel team-presets-panel">
               <div className="panel-heading"><div><div className="section-kicker">TEAM PRESETS</div><h3>Save & Load Teams</h3></div></div>
               <div className="team-presets-controls">
-                <div className="team-presets-save-group"><label>TEAM NAME<input value={teamPresetName} onChange={(event) => setTeamPresetName(event.target.value)} placeholder={`Team ${savedTeamPresets.length + 1}`} /></label><button type="button" className="green-button" disabled={!team.some(Boolean)} onClick={saveCurrentTeamPreset}>SAVE TEAM</button></div>
+                <div className="team-presets-save-group"><label>TEAM NAME<input value={teamPresetName} onChange={(event) => setTeamPresetName(event.target.value)} placeholder={`Team ${savedTeamPresets.length + 1}`} /></label>{team.some(Boolean) && <button type="button" className="outline-button" title="Empty all three team slots and start a new team" onClick={clearCurrentTeam}>CLEAR TEAM</button>}{savedTeamPresets.some((item) => item.id === loadedTeamPresetId) && <button type="button" className="outline-button" disabled={!team.some(Boolean)} title="Replace the loaded team with your current setup. Edit the name first to rename it." onClick={() => setTeamPresetConfirm("overwrite")}>OVERWRITE TEAM</button>}<button type="button" className="green-button" disabled={!team.some(Boolean)} onClick={saveCurrentTeamPreset}>SAVE TEAM</button></div>
                 <div className="team-presets-divider" aria-hidden="true" />
-                <div className="team-presets-load-group"><label>SAVED TEAMS<select value={selectedTeamPresetId} onChange={(event) => setSelectedTeamPresetId(event.target.value)}><option value="">Choose a saved team</option>{savedTeamPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} · {preset.team.filter(Boolean).join(", ") || "Empty team"}</option>)}</select></label><button type="button" className="outline-button" disabled={!selectedTeamPresetId} onClick={() => loadTeamPreset(selectedTeamPresetId)}>LOAD TEAM</button><button type="button" className="outline-button danger-button" disabled={!selectedTeamPresetId} onClick={() => { setSavedTeamPresets((previous) => previous.filter((preset) => preset.id !== selectedTeamPresetId)); setSelectedTeamPresetId(""); }}>DELETE TEAM</button></div>
+                <div className="team-presets-load-group"><div className="team-presets-field"><span className="team-presets-field-label">SAVED TEAMS</span><SearchableSelect ariaLabel="Search saved teams" placeholder="Search or choose a saved team" value={selectedTeamPresetId} onChange={(next) => { setSelectedTeamPresetId(next); setTeamPresetConfirm(null); }} options={[{ value: "", label: "Choose a saved team" }, ...savedTeamPresets.map((preset) => ({ value: preset.id, label: `${preset.name} · ${preset.team.filter(Boolean).join(", ") || "Empty team"}` }))]} /></div><button type="button" className="outline-button" disabled={!selectedTeamPresetId} onClick={() => loadTeamPreset(selectedTeamPresetId)}>LOAD TEAM</button><button type="button" className="outline-button danger-button" disabled={!selectedTeamPresetId} onClick={() => setTeamPresetConfirm("delete")}>DELETE TEAM</button></div>
               </div>
-              <p className="muted-note">Team presets save agent slots, mindscapes, W-Engines, refinements, and selected character builds in this browser.</p>
+              {teamPresetConfirm && (() => {
+                const target = savedTeamPresets.find((item) => item.id === (teamPresetConfirm === "overwrite" ? loadedTeamPresetId : selectedTeamPresetId));
+                if (!target) return null;
+                const renameTo = teamPresetName.trim();
+                const isDelete = teamPresetConfirm === "delete";
+                return <div className={`team-presets-confirm ${isDelete ? "is-delete" : "is-overwrite"}`} role="alertdialog" aria-live="assertive">
+                  <span>{isDelete ? `Delete “${target.name}”? This can’t be undone.` : `Overwrite “${target.name}” with your current team${renameTo && renameTo !== target.name ? ` and rename it to “${renameTo}”` : ""}? This can’t be undone.`}</span>
+                  <button type="button" className={isDelete ? "outline-button danger-button" : "green-button"} onClick={isDelete ? deleteSelectedTeamPreset : overwriteTeamPreset}>{isDelete ? "YES, DELETE" : "YES, OVERWRITE"}</button>
+                  <button type="button" className="outline-button" onClick={() => setTeamPresetConfirm(null)}>CANCEL</button>
+                </div>;
+              })()}
+              <p className="muted-note">Team presets save agent slots, mindscapes, W-Engines, refinements, and selected character builds in this browser. Loading a team fills in its name; Overwrite appears while a saved team is loaded and replaces it with your current setup (edit the name first to rename it).</p>
             </section>
             <div className="team-builder-grid">
               {team.map((member, index) => {
@@ -4732,13 +5133,12 @@ const teamRotationContributions = [
                       {(["DPS", "Support"] as const).map((group) => <button type="button" key={group} className={teamGroups[index] === group ? "selected" : ""} onClick={() => changeTeamGroup(group, index)}>{group}</button>)}
                     </div>
                     <label htmlFor={"team-builder-specialty-" + index}>SPECIALTY</label>
-                    <select id={"team-builder-specialty-" + index} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
+                    <Select id={"team-builder-specialty-" + index} value={teamSpecialties[index]} onChange={(event) => changeTeamSpecialty(event.target.value as AgentClass | "All", index)}>
                       <option value="All">All specialties</option>
                       {(teamGroups[index] === "DPS" ? dpsClasses : supportClasses).map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                    </select>
+                    </Select>
                     <label htmlFor={"team-builder-agent-" + index}>AGENT</label>
-                    <input aria-label={"Search agents for team slot " + (index + 1)} placeholder="Search agents..." value={teamAgentSearch[index]} onChange={(event) => setTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? event.target.value : search))} />
-                    <select id={"team-builder-agent-" + index} value={member} size={teamAgentSearch[index].trim() ? Math.min(7, eligibleAgents.length + (member ? 2 : 1)) : undefined} onChange={(event) => {
+                    <Select id={"team-builder-agent-" + index} value={member} onChange={(event) => {
                       if (event.target.value === `__reselect_team_${index}__`) {
                         setTeamAgentSearch((previous) => previous.map((search, slot) => slot === index ? "" : search));
                         return;
@@ -4749,22 +5149,22 @@ const teamRotationContributions = [
                       {member && <option value={member} hidden>{member}</option>}
                       {member && <option value={`__reselect_team_${index}__`}>Re-select {member}</option>}
                       {eligibleAgents.map((agent) => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
-                    </select>
+                    </Select>
                     <label htmlFor={"team-builder-mindscape-" + index}>MINDSCAPE</label>
-                    <select id={"team-builder-mindscape-" + index} value={teamMindscapes[index]} disabled={!teamAgent} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
+                    <Select id={"team-builder-mindscape-" + index} value={teamMindscapes[index]} disabled={!teamAgent} onChange={(event) => updateTeamMindscape(index, event.target.value)}>
                       {(teamAgent?.mindscapes ?? ["M0", "M1", "M2", "M3", "M4", "M5", "M6"]).map((level) => <option key={level} value={level}>{level}</option>)}
-                    </select>
+                    </Select>
                     <label htmlFor={"team-builder-engine-" + index}>W-ENGINE</label>
-                    <select id={"team-builder-engine-" + index} value={teamAgent ? getTeamEngineChoice(index, teamAgent.name) : ""} disabled={!teamAgent} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
+                    <Select id={"team-builder-engine-" + index} value={teamAgent ? getTeamEngineChoice(index, teamAgent.name) : ""} disabled={!teamAgent} onChange={(event) => updateTeamEngineSelection(index, event.target.value)}>
                       <option value="None">None equipped</option>
                       {teamAgent && compatibleTeamEngines(teamAgent.name).map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-                    </select>
+                    </Select>
                     <label htmlFor={"team-builder-refinement-" + index}>W-ENGINE REFINEMENT</label>
-                    <select id={"team-builder-refinement-" + index} value={teamEngineRefinements[index]} disabled={!teamAgent} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
+                    <Select id={"team-builder-refinement-" + index} value={teamEngineRefinements[index]} disabled={!teamAgent} onChange={(event) => updateTeamEngineRefinement(index, event.target.value)}>
                       {[1, 2, 3, 4, 5].map((rank) => <option key={rank} value={`W${rank}`}>W{rank}</option>)}
-                    </select>
+                    </Select>
                     {teamAgent ? <div className="team-builder-details"><span>{teamAgent.element || "Element unavailable"}</span><span>{teamAgent.specialty || "Specialty unavailable"}</span><span>{teamAgent.faction || "Faction unavailable"}</span></div> : <p className="muted-note">Pick an agent for this slot.</p>}
-                    {teamAgent && <div className="team-build-picker"><label htmlFor={`team-build-${index}`}>SAVED BUILD</label><select id={`team-build-${index}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === teamAgent.name).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</select>{teamBuildSelections[index] && (() => { const selectedBuild = savedCharacterBuilds.find((savedBuild) => savedBuild.id === teamBuildSelections[index]); return selectedBuild ? <div className="saved-build-details"><span>Saved estimate: {Math.round(selectedBuild.damage).toLocaleString()}</span><button type="button" className="small-button danger-button" onClick={() => { const removeId = selectedBuild.id; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button></div> : null; })()}</div>}
+                    {teamAgent && <div className="team-build-picker"><label htmlFor={`team-build-${index}`}>SAVED BUILD</label><Select id={`team-build-${index}`} value={teamBuildSelections[index]} onChange={(event) => updateTeamBuildSelection(index, event.target.value)}><option value="">Choose saved build</option>{savedCharacterBuilds.filter((savedBuild) => savedBuild.agent === teamAgent.name).map((savedBuild) => <option key={savedBuild.id} value={savedBuild.id}>{savedBuild.name}</option>)}</Select>{teamBuildSelections[index] && (() => { const selectedBuild = savedCharacterBuilds.find((savedBuild) => savedBuild.id === teamBuildSelections[index]); return selectedBuild ? <div className="saved-build-details"><span>Saved estimate: {Math.round(selectedBuild.damage).toLocaleString()}</span><button type="button" className="small-button danger-button" onClick={() => { const removeId = selectedBuild.id; setSavedCharacterBuilds((previous) => previous.filter((item) => item.id !== removeId)); setTeamBuildSelections((previous) => previous.map((id) => id === removeId ? "" : id)); setCurrentSavedBuildId((id) => id === removeId ? "" : id); }}>DELETE BUILD</button></div> : null; })()}</div>}
                     {teamAgent && (() => { const loadout = getTeamLoadoutSummary(index, teamAgent.name); return <div className="team-loadout-summary"><strong>BUILD LOADOUT</strong><span>W-Engine: {loadout.engine}</span><span>Drive Discs: {loadout.discs}</span></div>; })()}
                     {teamAgent && <button type="button" className="outline-button team-clear-button" onClick={() => addToTeam("", index)}>Clear slot</button>}
                   </section>
@@ -4798,7 +5198,7 @@ const teamRotationContributions = [
             <section className="panel team-buffs-panel">
               <div className="panel-heading"><div><div className="section-kicker">TEAM EFFECTS</div><h3>Character Buffs</h3></div></div>
               <p className="muted-note">Additional Ability status and its live buff appear here. Buffs activate when the team requirement is met; custom IF / THEN values recalculate from pre-combat stats. Stun DMG passives also use the selected Mindscape, and stack-based bonuses assume max stacks.</p>
-              {etherVeilToggleAvailable && <div className="ether-veil-controls"><label className="ether-veil-toggle"><input type="checkbox" checked={etherVeilActive} onChange={(event) => setEtherVeilActive(event.target.checked)} /><span><strong>ETHER VEIL ACTIVE</strong><small>Shared with the calculator; choose which party member provides the active Veil.</small></span></label><label className="ether-veil-provider">VEIL SOURCE<select value={activeEtherVeilProvider} onChange={(event) => setEtherVeilProvider(event.target.value)}>{partyEtherVeilProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>{allAgents.find((agent) => agent.name === activeEtherVeilProvider)?.etherVeilDescription && <p className="ether-veil-description"><strong>{activeEtherVeilProvider}’s Ether Veil:</strong> {allAgents.find((agent) => agent.name === activeEtherVeilProvider)?.etherVeilDescription}</p>}</div>}
+              {etherVeilToggleAvailable && <div className="ether-veil-controls"><EtherVeilPicker providers={partyEtherVeilProviders} selected={activeEtherVeilProviders} onChange={setEtherVeilProviders} /><p className="ether-veil-hint">Shared with the calculator. Ether Veils stack, so tick every Veil that is active.</p>{activeEtherVeilProviders.map((provider) => { const description = allAgents.find((agent) => agent.name === provider)?.etherVeilDescription; return description ? <p className="ether-veil-description" key={provider}><strong>{provider}’s Ether Veil:</strong> {description}</p> : null; })}</div>}
               <div className="team-buff-list">
                 {[...new Set([...team.filter(Boolean), currentAgent.name].filter((member) => member && member !== "Choose an Agent"))].map((member) => {
                   const memberMindscape = member === currentAgent.name ? Number(mindscape.replace("M", "")) || 0 : teamBuffMindscapeLevel(member);
@@ -4819,7 +5219,7 @@ const teamRotationContributions = [
                       return <div className="team-buff-row" key={effectKey}>
                         <label className="team-buff-toggle"><input type="checkbox" checked={abilityEffectLocked ? false : setting.enabled} disabled={abilityEffectLocked} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, enabled: event.target.checked } }))} /><strong>{effect.label}</strong><span>{effect.requiresEtherVeil && !isEtherVeilPresetActive(effect) ? "Veil inactive" : effect.conditionMet === false ? "IF condition not met" : isAdditional ? !memberAbilityMet ? "Needs team requirement" : effect.selfOnly && currentAgent.name !== member ? "Character only" : "Ability active" : "Active"}</span></label>
                         {effect.source && <a className="team-buff-source" href={effect.source} target="_blank" rel="noreferrer">Source ↗</a>}
-                        <label>BUFF STAT<select value={setting.stat} disabled={effect.dynamicValue} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, stat: event.target.value } }))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                        <label>BUFF STAT<Select value={setting.stat} disabled={effect.dynamicValue} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, stat: event.target.value } }))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
                         <label>VALUE<NumberStepper type="number" step="0.1" value={setting.value} disabled={effect.dynamicValue} onChange={(event) => setTeamBuffSettings((previous) => ({ ...previous, [effectKey]: { ...setting, value: event.target.value } }))} /></label>
                       </div>;
                     })}
@@ -4851,20 +5251,20 @@ const teamRotationContributions = [
 
             <div className="agent-database-filters">
               <label>SEARCH<input value={agentDatabaseSearch} onChange={(event) => setAgentDatabaseSearch(event.target.value)} placeholder="Name, element, faction…" /></label>
-              <label>FILTER BY GROUP<select value={agentDatabaseGroup} onChange={(event) => setAgentDatabaseGroup(event.target.value as "All" | "DPS" | "Support")}><option value="All">All groups</option><option value="DPS">DPS</option><option value="Support">Support</option></select></label>
-              <label>FILTER BY SPECIALTY<select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value as AgentClass | "All")}><option value="All">All specialties</option>{classOptions.map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</select></label>
-              <label>FILTER BY FACTION<select value={agentFactionFilter} onChange={(event) => setAgentFactionFilter(event.target.value)}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}</select></label>
-              <label>FILTER BY ELEMENT<select value={agentElementFilter} onChange={(event) => setAgentElementFilter(event.target.value)}><option value="All">All elements</option>{Array.from(new Set(allAgents.map((agent) => agent.element))).sort().map((element) => <option key={element} value={element}>{element}</option>)}</select></label>
-              <label>FILTER BY FEATURE<select value={agentFeatureFilter} onChange={(event) => setAgentFeatureFilter(event.target.value as typeof agentFeatureFilter)}><option value="All">All features</option><option value="Ether Veil">Ether Veil</option><option value="Aftershock">Aftershock</option><option value="Custom">Custom agents</option></select></label>
+              <label>FILTER BY GROUP<Select value={agentDatabaseGroup} onChange={(event) => setAgentDatabaseGroup(event.target.value as "All" | "DPS" | "Support")}><option value="All">All groups</option><option value="DPS">DPS</option><option value="Support">Support</option></Select></label>
+              <label>FILTER BY SPECIALTY<Select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value as AgentClass | "All")}><option value="All">All specialties</option>{classOptions.map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</Select></label>
+              <label>FILTER BY FACTION<Select value={agentFactionFilter} onChange={(event) => setAgentFactionFilter(event.target.value)}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}</Select></label>
+              <label>FILTER BY ELEMENT<Select value={agentElementFilter} onChange={(event) => setAgentElementFilter(event.target.value)}><option value="All">All elements</option>{Array.from(new Set(allAgents.map((agent) => agent.element))).sort().map((element) => <option key={element} value={element}>{element}</option>)}</Select></label>
+              <label>FILTER BY FEATURE<Select value={agentFeatureFilter} onChange={(event) => setAgentFeatureFilter(event.target.value as typeof agentFeatureFilter)}><option value="All">All features</option><option value="Ether Veil">Ether Veil</option><option value="Aftershock">Aftershock</option><option value="Custom">Custom agents</option></Select></label>
               <button type="button" className="outline-button engine-reset" onClick={() => { setAgentDatabaseSearch(""); setAgentDatabaseGroup("All"); setSelectedClass("All"); setAgentFactionFilter("All"); setAgentElementFilter("All"); setAgentFeatureFilter("All"); setAgentRankFilter("All"); }}>CLEAR FILTERS</button>
             </div>
 
-            <div className="database-filter-actions"><label className="agent-rank-filter">FILTER BY RANK<select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
+            <div className="database-filter-actions"><label className="agent-rank-filter">FILTER BY RANK<Select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
               <option value="All">All ranks</option>
               <option value="S">S-Rank</option>
               <option value="A">A-Rank</option>
               <option value="Unranked">Unranked</option>
-            </select></label><button type="button" className="outline-button engine-reset" onClick={() => setAgentReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{agentReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button></div>
+            </Select></label><button type="button" className="outline-button engine-reset" onClick={() => setAgentReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{agentReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button></div>
 
             {showCustomAgent && (
               <div className="custom-agent-box">
@@ -4900,16 +5300,16 @@ const teamRotationContributions = [
                 </div>
                 <div className="custom-agent-class">
                   <label>BASE ELEMENT</label>
-                  <select value={customAgentElement} onChange={(event) => setCustomAgentElement(event.target.value)}>
+                  <Select value={customAgentElement} onChange={(event) => setCustomAgentElement(event.target.value)}>
                     {Array.from(new Set([...driveElementNames, customAgentElement])).map((element) => <option key={element} value={element}>{element}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="custom-agent-class">
                   <label>FACTION</label>
-                  <select value={customAgentFaction} onChange={(event) => setCustomAgentFaction(event.target.value)}>
+                  <Select value={customAgentFaction} onChange={(event) => setCustomAgentFaction(event.target.value)}>
                     {factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}
                     <option value="__custom__">Create a custom faction…</option>
-                  </select>
+                  </Select>
                 </div>
                 {customAgentFaction === "__custom__" && <label className="custom-agent-special-element">CUSTOM FACTION NAME<input value={customAgentFactionName} onChange={(event) => setCustomAgentFactionName(event.target.value)} placeholder="Enter faction name" /></label>}
                 <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentIsVoidHunter} onChange={(event) => setCustomAgentIsVoidHunter(event.target.checked)} /><span>IS THIS CHARACTER A VOID HUNTER?</span></label>
@@ -4921,7 +5321,7 @@ const teamRotationContributions = [
                     {customAgentEtherVeilBuffs.map((buff, index) => <div className="custom-veil-buff" key={buff.id}>
                       <strong>BUFF {index + 1}</strong>
                       <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. Squad ATK bonus" /></label>
-                      <label>BUFF STAT<select value={buff.stat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                      <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
                       {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
                       <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => {
                         if (item.id !== buff.id) return item;
@@ -4930,8 +5330,8 @@ const teamRotationContributions = [
                       }))} /><span>ADD AN IF / THEN CONDITION</span></label>
                       {buff.ifThen && <div className="custom-ability-if-then">
                         <strong>IF</strong>
-                        <label>STAT<select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
-                        <label>IS<select value={buff.ifThen.operator} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></select></label>
+                        <label>STAT<Select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                        <label>IS<Select value={buff.ifThen.operator} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></Select></label>
                         <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
                         <strong>THEN</strong>
                         <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
@@ -4949,21 +5349,21 @@ const teamRotationContributions = [
                 {customAgentHasAdditionalAbility && <div className="custom-additional-ability-fields">
                   <div className="custom-ability-triggers">
                     {customAgentAbilityTriggers.map((trigger, index) => <div className="custom-ability-trigger-row" key={index}>
-                      <label>ACTIVATION REQUIREMENT<select value={trigger.condition} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { condition: event.target.value as CustomAbilityTrigger["condition"], specialty: event.target.value === "specialty" ? item.specialty ?? "Attack" : undefined } : item))}>
+                      <label>ACTIVATION REQUIREMENT<Select value={trigger.condition} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { condition: event.target.value as CustomAbilityTrigger["condition"], specialty: event.target.value === "specialty" ? item.specialty ?? "Attack" : undefined } : item))}>
                         <option value="anyTeammate">Another agent is on the team</option><option value="sameElement">Another agent shares this element</option><option value="sameFaction">Another agent shares this faction</option><option value="specialty">Another agent has a selected specialty</option><option value="always">Always active</option>
-                      </select></label>
-                      {trigger.condition === "specialty" && <label>TEAMMATE SPECIALTY<select value={trigger.specialty ?? "Attack"} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, specialty: event.target.value as AgentClass } : item))}>{["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</select></label>}
+                      </Select></label>
+                      {trigger.condition === "specialty" && <label>TEAMMATE SPECIALTY<Select value={trigger.specialty ?? "Attack"} onChange={(event) => setCustomAgentAbilityTriggers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, specialty: event.target.value as AgentClass } : item))}>{["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</Select></label>}
                       {customAgentAbilityTriggers.length > 1 && <button type="button" className="custom-ability-remove" onClick={() => setCustomAgentAbilityTriggers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))}>REMOVE</button>}
                     </div>)}
                     <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentAbilityTriggers((previous) => [...previous, { condition: "anyTeammate" }])}>+ ADD REQUIREMENT</button>
                   </div>
                   <label>ABILITY EFFECT NAME<input value={customAgentAbilityEffectName} onChange={(event) => setCustomAgentAbilityEffectName(event.target.value)} placeholder="e.g. Squad ATK bonus" /></label>
-                  <label>APPLIES TO<select value={customAgentAbilitySelfOnly ? "self" : "squad"} onChange={(event) => setCustomAgentAbilitySelfOnly(event.target.value === "self")}><option value="self">This character only</option><option value="squad">Whole squad</option></select></label>
+                  <label>APPLIES TO<Select value={customAgentAbilitySelfOnly ? "self" : "squad"} onChange={(event) => setCustomAgentAbilitySelfOnly(event.target.value === "self")}><option value="self">This character only</option><option value="squad">Whole squad</option></Select></label>
                   <div className="custom-ability-buffs">
                     {customAgentAbilityBuffs.map((buff, index) => <div className="custom-ability-buff" key={buff.id}>
                       <div className="custom-ability-buff-heading"><strong>BUFF {index + 1}</strong><button type="button" className="custom-ability-remove" onClick={() => setCustomAgentAbilityBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button></div>
                       <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. CRIT Rate bonus" /></label>
-                      <label>BUFF STAT<select value={buff.stat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
+                      <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
                       {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
                       <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => {
                         if (item.id !== buff.id) return item;
@@ -4972,8 +5372,8 @@ const teamRotationContributions = [
                       }))} /><span>ADD AN IF / THEN CONDITION</span></label>
                       {buff.ifThen && <div className="custom-ability-if-then">
                         <strong>IF</strong>
-                        <label>STAT<select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</select></label>
-                        <label>IS<select value={buff.ifThen.operator} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></select></label>
+                        <label>STAT<Select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                        <label>IS<Select value={buff.ifThen.operator} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></Select></label>
                         <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
                         <strong>THEN</strong>
                         <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentAbilityBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
@@ -4987,16 +5387,16 @@ const teamRotationContributions = [
                 </div>}
                 <div className="custom-agent-class">
                   <label>AGENT SPECIALTY</label>
-                  <select value={customAgentSpecialty} onChange={(event) => setCustomAgentSpecialty(event.target.value as AgentClass)}>
+                  <Select value={customAgentSpecialty} onChange={(event) => setCustomAgentSpecialty(event.target.value as AgentClass)}>
                     {["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="custom-agent-class">
                   <label>AGENT RANK</label>
-                  <select value={customAgentRank} onChange={(event) => setCustomAgentRank(event.target.value as "S" | "A")}>
+                  <Select value={customAgentRank} onChange={(event) => setCustomAgentRank(event.target.value as "S" | "A")}>
                     <option value="S">S-Rank</option>
                     <option value="A">A-Rank</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="custom-agent-aftershock">
                   <label>DOES THIS CHARACTER HAVE AN AFTERSHOCK?</label>
@@ -5118,34 +5518,34 @@ const teamRotationContributions = [
               <h3>{editingCustomWEngineId ? "EDIT CUSTOM W-ENGINE" : "ADD CUSTOM W-ENGINE"}</h3>
               <div className="custom-equipment-grid">
                 <label>NAME<input value={customWEngineDraft.name} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, name: event.target.value }))} /></label>
-                <label>RANK<select value={customWEngineDraft.rank} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, rank: event.target.value as WEngine["rank"] }))}>{["S", "A", "B"].map((rank) => <option key={rank} value={rank}>{rank}-Rank</option>)}</select></label>
-                <label>SPECIALTY<select value={customWEngineDraft.specialty} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, specialty: event.target.value }))}>{["Attack", "Anomaly", "Stun", "Support", "Defense", "Rupture", "Armorer"].map((specialty) => <option key={specialty}>{specialty}</option>)}</select></label>
-                <label>SIGNATURE AGENT<select value={customWEngineDraft.exclusiveAgent} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, exclusiveAgent: event.target.value }))}><option value="">N/A</option>{customAgents.filter((agent) => agent.specialty === customWEngineDraft.specialty).map((agent) => <option key={agent.id || agent.name} value={agent.name}>{agent.name}</option>)}</select></label>
+                <label>RANK<Select value={customWEngineDraft.rank} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, rank: event.target.value as WEngine["rank"] }))}>{["S", "A", "B"].map((rank) => <option key={rank} value={rank}>{rank}-Rank</option>)}</Select></label>
+                <label>SPECIALTY<Select value={customWEngineDraft.specialty} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, specialty: event.target.value }))}>{["Attack", "Anomaly", "Stun", "Support", "Defense", "Rupture", "Armorer"].map((specialty) => <option key={specialty}>{specialty}</option>)}</Select></label>
+                <label>SIGNATURE AGENT<Select value={customWEngineDraft.exclusiveAgent} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, exclusiveAgent: event.target.value }))}><option value="">N/A</option>{customAgents.filter((agent) => agent.specialty === customWEngineDraft.specialty).map((agent) => <option key={agent.id || agent.name} value={agent.name}>{agent.name}</option>)}</Select></label>
                 <label>NOTES<textarea rows={2} value={customWEngineDraft.notes} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, notes: event.target.value }))} placeholder="Add W-Engine notes or effect details" /></label>
-                <label>MAIN STAT<select value={customWEngineDraft.mainStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, mainStat: event.target.value }))}>{["ATK", "HP", "DEF"].map((stat) => <option key={stat}>{stat}</option>)}</select></label>
+                <label>MAIN STAT<Select value={customWEngineDraft.mainStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, mainStat: event.target.value }))}>{["ATK", "HP", "DEF"].map((stat) => <option key={stat}>{stat}</option>)}</Select></label>
                 <label>MAIN STAT VALUE<input type="number" min="0" step="1" value={customWEngineDraft.mainLv60} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, mainLv60: event.target.value }))} /></label>
-                <label>SUB STAT<select value={customWEngineDraft.subStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, subStat: event.target.value }))}>{["Crit Rate", "Crit DMG", "ATK", "DEF", "HP", "Impact", "Anomaly Proficiency", "Anomaly Mastery", "Energy Regen", "PEN", "PEN Ratio"].map((stat) => <option key={stat}>{stat}</option>)}</select></label>
+                <label>SUB STAT<Select value={customWEngineDraft.subStat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, subStat: event.target.value }))}>{["Crit Rate", "Crit DMG", "ATK", "DEF", "HP", "Impact", "Anomaly Proficiency", "Anomaly Mastery", "Energy Regen", "PEN", "PEN Ratio"].map((stat) => <option key={stat}>{stat}</option>)}</Select></label>
                 <label>SUB STAT VALUE<input type="number" min="0" step="0.1" value={customWEngineDraft.subLv60} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, subLv60: event.target.value }))} /></label>
                 <label>ICON IMAGE<input id="custom-wengine-image" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (imageUrl) => setCustomWEngineDraft((draft) => ({ ...draft, imageUrl }))); }} />{customWEngineDraft.imageUrl && <span className="custom-item-image-preview"><img src={customWEngineDraft.imageUrl} alt="Custom W-Engine preview" /><button type="button" className="outline-button" onClick={(event) => { event.preventDefault(); setCustomWEngineDraft((draft) => ({ ...draft, imageUrl: "" })); const input = document.getElementById("custom-wengine-image") as HTMLInputElement | null; if (input) input.value = ""; }}>REMOVE IMAGE</button></span>}</label>
               </div>
-              <div className="custom-buff-editor"><strong>W-ENGINE BUFFS</strong>{customWEngineDraft.buffs.map((buff, index) => <div className="custom-buff-row" key={index}><select aria-label={`W-Engine buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</select><input aria-label={`W-Engine buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: [...draft.buffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
+              <div className="custom-buff-editor"><strong>W-ENGINE BUFFS</strong>{customWEngineDraft.buffs.map((buff, index) => <div className="custom-buff-row" key={index}><Select aria-label={`W-Engine buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</Select><input aria-label={`W-Engine buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: draft.buffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomWEngineDraft((draft) => ({ ...draft, buffs: [...draft.buffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
               <div className="custom-equipment-actions"><button className="green-button" onClick={addCustomWEngine}>{editingCustomWEngineId ? "SAVE CHANGES" : "ADD W-ENGINE"}</button><button className="outline-button" onClick={() => { setShowCustomWEngineForm(false); setEditingCustomWEngineId(null); setCustomWEngineDraft({ name: "", rank: "A", specialty: "Attack", exclusiveAgent: "", mainStat: "ATK", mainLv60: "", subStat: "Crit Rate", subLv60: "", imageUrl: "", notes: "", buffs: [] }); }}>CANCEL</button></div>
             </section>}
 
             <div className="engine-filter-row">
               <input value={engineSearch} onChange={(event) => setEngineSearch(event.target.value)} placeholder="Search W-Engines or exclusive agents" aria-label="Search W-Engines" />
-              <select value={engineRank} onChange={(event) => setEngineRank(event.target.value as "All" | "S" | "A" | "B")} aria-label="Filter by rarity">
+              <Select value={engineRank} onChange={(event) => setEngineRank(event.target.value as "All" | "S" | "A" | "B")} aria-label="Filter by rarity">
                 {["All", "S", "A", "B"].map((rank) => <option key={rank} value={rank}>{rank === "All" ? "All rarities" : `${rank}-Rank`}</option>)}
-              </select>
-              <select value={engineSpecialty} onChange={(event) => setEngineSpecialty(event.target.value)} aria-label="Filter by specialty">
+              </Select>
+              <Select value={engineSpecialty} onChange={(event) => setEngineSpecialty(event.target.value)} aria-label="Filter by specialty">
                 {["All", ...Array.from(new Set(allWEngines.map((item) => item.specialty)))].map((specialty) => <option key={specialty} value={specialty}>{specialty === "All" ? "All specialties" : specialty}</option>)}
-              </select>
-              <select value={engineExclusiveAgent} onChange={(event) => setEngineExclusiveAgent(event.target.value)} aria-label="Filter W-Engines by signature agent">
+              </Select>
+              <Select value={engineExclusiveAgent} onChange={(event) => setEngineExclusiveAgent(event.target.value)} aria-label="Filter W-Engines by signature agent">
                 {["All", "None", ...Array.from(new Set(allWEngines.map((item) => item.exclusiveAgent).filter(Boolean))).sort()].map((name) => <option key={name} value={name}>{name === "All" ? "All signature agents" : name === "None" ? "No signature agent" : name}</option>)}
-              </select>
-              <select value={engineMainStat} onChange={(event) => setEngineMainStat(event.target.value)} aria-label="Filter W-Engines by main stat">
+              </Select>
+              <Select value={engineMainStat} onChange={(event) => setEngineMainStat(event.target.value)} aria-label="Filter W-Engines by main stat">
                 {["All", ...Array.from(new Set(allWEngines.map((item) => item.mainStat))).sort()].map((stat) => <option key={stat} value={stat}>{stat === "All" ? "All main stats" : stat}</option>)}
-              </select>
+              </Select>
               <button type="button" className="outline-button engine-reset" onClick={() => setEngineReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{engineReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
               <button type="button" className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); setEngineExclusiveAgent("All"); setEngineMainStat("All"); }}>
                 CLEAR FILTERS
@@ -5198,24 +5598,24 @@ const teamRotationContributions = [
                 <label>ICON IMAGE<input id="custom-disc-image" type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readCatalogIcon(file, (imageUrl) => setCustomDiscDriveDraft((draft) => ({ ...draft, imageUrl }))); }} />{customDiscDriveDraft.imageUrl && <span className="custom-item-image-preview"><img src={customDiscDriveDraft.imageUrl} alt="Custom Drive Disc preview" /><button type="button" className="outline-button" onClick={(event) => { event.preventDefault(); setCustomDiscDriveDraft((draft) => ({ ...draft, imageUrl: "" })); const input = document.getElementById("custom-disc-image") as HTMLInputElement | null; if (input) input.value = ""; }}>REMOVE IMAGE</button></span>}</label>
               </div>
               <div className="custom-category-auto">
-                <label>BONUS CATEGORY<select value={customDiscDriveDraft.category} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, category: event.target.value }))}>{Array.from(new Set(allDiscDrives.map((item) => item.category))).map((category) => <option key={category}>{category}</option>)}</select></label>
+                <label>BONUS CATEGORY<Select value={customDiscDriveDraft.category} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, category: event.target.value }))}>{Array.from(new Set(allDiscDrives.map((item) => item.category))).map((category) => <option key={category}>{category}</option>)}</Select></label>
                 <p><strong>AUTOMATIC 2-PIECE EFFECT</strong><span>{driveTwoPieceCategoryEffects[customDiscDriveDraft.category]?.description ?? `${customDiscDriveDraft.category} bonus`}</span></p>
               </div>
-              <div className="custom-buff-editor"><strong>4-PIECE BUFFS</strong>{customDiscDriveDraft.fourPieceBuffs.map((buff, index) => <div className="custom-buff-row" key={index}><select aria-label={`4-piece buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</select><input aria-label={`4-piece buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: [...draft.fourPieceBuffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
+              <div className="custom-buff-editor"><strong>4-PIECE BUFFS</strong>{customDiscDriveDraft.fourPieceBuffs.map((buff, index) => <div className="custom-buff-row" key={index}><Select aria-label={`4-piece buff ${index + 1} stat`} value={buff.stat} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, stat: event.target.value } : item) }))}>{customBuffStatOptions.map((stat) => <option key={stat}>{stat}</option>)}</Select><input aria-label={`4-piece buff ${index + 1} value`} type="number" step="0.1" value={buff.value} onChange={(event) => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.map((item, row) => row === index ? { ...item, value: event.target.value } : item) }))} /><button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: draft.fourPieceBuffs.filter((_, row) => row !== index) }))}>REMOVE</button></div>)}<button className="outline-button" onClick={() => setCustomDiscDriveDraft((draft) => ({ ...draft, fourPieceBuffs: [...draft.fourPieceBuffs, { stat: "ATK%", value: "" }] }))}>+ ADD BUFF</button></div>
               <div className="custom-equipment-actions"><button className="green-button" onClick={addCustomDiscDrive}>{editingCustomDiscDriveId ? "SAVE CHANGES" : "ADD DRIVE DISC SET"}</button><button className="outline-button" onClick={() => { setShowCustomDiscDriveForm(false); setEditingCustomDiscDriveId(null); setCustomDiscDriveDraft({ name: "", category: "ATK", twoPieceEffect: "", fourPieceEffect: "", imageUrl: "", twoPieceBuffs: [], fourPieceBuffs: [] }); }}>CANCEL</button></div>
             </section>}
 
             <div className="engine-filter-row disc-filter-row">
               <input value={discSearch} onChange={(event) => setDiscSearch(event.target.value)} placeholder="Search sets or bonuses" aria-label="Search Drive Disc sets" />
-              <select value={discCategory} onChange={(event) => setDiscCategory(event.target.value)} aria-label="Filter Drive Disc sets by bonus type">
+              <Select value={discCategory} onChange={(event) => setDiscCategory(event.target.value)} aria-label="Filter Drive Disc sets by bonus type">
                 {["All", ...Array.from(new Set(allDiscDrives.map((item) => item.category)))].map((category) => <option key={category} value={category}>{category === "All" ? "All bonus types" : category}</option>)}
-              </select>
-              <select value={discOriginFilter} onChange={(event) => setDiscOriginFilter(event.target.value as typeof discOriginFilter)} aria-label="Filter Drive Disc sets by source">
+              </Select>
+              <Select value={discOriginFilter} onChange={(event) => setDiscOriginFilter(event.target.value as typeof discOriginFilter)} aria-label="Filter Drive Disc sets by source">
                 <option value="All">All set sources</option><option value="Built-in">Built-in sets</option><option value="Custom">Custom sets</option>
-              </select>
-              <select value={String(activeDiscSetGroup)} onChange={(event) => setActiveDiscSetGroup(Number(event.target.value))} aria-label="Choose Drive Disc set group">
+              </Select>
+              <Select value={String(activeDiscSetGroup)} onChange={(event) => setActiveDiscSetGroup(Number(event.target.value))} aria-label="Choose Drive Disc set group">
                 {Array.from({ length: discSetGroupCount }, (_, index) => <option key={index} value={index}>{discSetAssignmentMode === "Manual" ? `Slot ${index + 1}` : `${discSetMode === "4+2" && index === 0 ? "4-piece set" : "2-piece set"} ${index + 1}`}</option>)}
-              </select>
+              </Select>
               <button type="button" className="outline-button engine-reset" onClick={() => setDiscReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{discReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
               <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); setDiscOriginFilter("All"); }}>CLEAR FILTERS</button>
             </div>
@@ -5252,7 +5652,7 @@ const teamRotationContributions = [
               <div className="panel-heading"><div><div className="section-kicker">{currentAgent.isCustom ? "CUSTOM MOVES" : "GACHABASE MOVES"}</div><h3>{currentAgent.name}’s rotation</h3></div><div className="rotation-header-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}</div></div>
               <div className={`rotation-setup-grid ${currentAgent.isCustom ? "has-custom-moves" : selectedAgent ? "has-rotation-order" : ""}`}><div className="rotation-setup-agent">
               <div className="rotation-agent-picture-row"><div className="rotation-custom-agent-picture" aria-label={`${currentAgent.name} portrait`}>{currentAgent.portrait ? <img src={currentAgent.portrait} alt={currentAgent.name} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span aria-hidden="true">{currentAgent.name.slice(0, 1).toUpperCase()}</span>}</div></div>
-              <label className="rotation-agent-picker">AGENT<select value={selectedAgent} onChange={(event) => {
+              <label className="rotation-agent-picker">AGENT<Select value={selectedAgent} onChange={(event) => {
                 if (event.target.value === "__reselect_current_agent__") {
                   return;
                 }
@@ -5262,10 +5662,10 @@ const teamRotationContributions = [
                 {selectedAgent && <option value={selectedAgent} hidden>{currentAgent.name}</option>}
                 {selectedAgent && <option value="__reselect_current_agent__">Re-select {currentAgent.name}</option>}
                 {allAgents.filter((agent) => agent.name !== selectedAgent).map((agent) => <option key={agent.id} value={agent.name}>{agent.name}</option>)}
-              </select></label>
+              </Select></label>
               <label className="rotation-build-picker">
   CHARACTER BUILD
-  <select
+  <Select
     aria-label="Choose a character build for this rotation"
     value={rotationBuildSelections[currentAgent.name] ?? ""}
     onChange={(event) => {
@@ -5291,7 +5691,7 @@ const teamRotationContributions = [
           {item.name} · {item.mindscape}
         </option>
       ))}
-  </select>
+  </Select>
 
   <small>
     Select a build to load its saved stats, equipment, buffs, and Mindscape.
@@ -5299,15 +5699,15 @@ const teamRotationContributions = [
 </label>
               </div>
               {(currentAgent.isCustom || selectedAgent) && <div className="rotation-setup-right">
-              {currentAgent.isCustom && <section className="custom-move-manager"><div className="custom-move-manager-heading"><div><div className="section-kicker">CUSTOM MOVE LIBRARY</div><h3>Manage {currentAgent.name}’s moves</h3></div><div className="custom-move-manager-actions">{showCustomMoveLibrary && <button className="outline-button" onClick={() => setShowCustomRotationMoveForm((open) => !open)}>{showCustomRotationMoveForm ? "CANCEL NEW MOVE" : "ADD NEW MOVE"}</button>}<button className="outline-button" aria-expanded={showCustomMoveLibrary} onClick={() => setShowCustomMoveLibrary((visible) => !visible)}>{showCustomMoveLibrary ? "HIDE CUSTOM MOVE LIBRARY" : "SHOW CUSTOM MOVE LIBRARY"}</button></div></div><div className="custom-move-library-content" hidden={!showCustomMoveLibrary}>{showCustomRotationMoveForm && <div className="custom-rotation-move-form"><label className="custom-rotation-move-input">TYPE<select value={customRotationMoveType} onChange={(event) => setCustomRotationMoveType(event.target.value)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select></label><label className="custom-rotation-move-input">SKILL NAME<input value={customRotationMoveName} onChange={(event) => { setCustomRotationMoveName(event.target.value); }} placeholder="e.g. Quick Jab" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); } }} /></label><label className="custom-rotation-move-input">SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScaling} onChange={(event) => setCustomRotationMoveScaling(event.target.value)} /></label><button className="green-button" onClick={() => { const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); }}>ADD MOVE</button></div>}
-{currentAgent.isCustom && (customRotationMovesByAgent[currentAgent.name] ?? []).length > 0 && <div className="custom-rotation-move-presets"><strong>SAVED MOVE PRESETS</strong>{(customRotationMovesByAgent[currentAgent.name] ?? []).map((move) => { const separator = move.indexOf(":"); const savedType = separator >= 0 ? move.slice(0, separator) : "Basic atk"; const savedName = separator >= 0 ? move.slice(separator + 1).trim() : move; const updatePreset = (type: string, name: string) => { const nextMove = `${type}: ${name}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).map((item) => item === move ? nextMove : item) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; if (agentScalings[move] !== undefined) { agentScalings[nextMove] = agentScalings[move]; delete agentScalings[move]; } return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((stepsByAgent) => ({ ...stepsByAgent, [currentAgent.name]: (stepsByAgent[currentAgent.name] ?? []).map((step) => step.ability === move ? { ...step, ability: nextMove } : step) })); }; return <div className="custom-rotation-preset-row" key={move}><label>TYPE<select value={savedType} onChange={(event) => updatePreset(event.target.value, savedName)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</select></label><label>SKILL NAME<input value={savedName} onChange={(event) => updatePreset(savedType, event.target.value)} /></label><label>SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"} onChange={(event) => setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [move]: event.target.value } }))} /></label><button className="outline-button" onClick={() => { const step = newRotationStep(move, currentAgent.name, skillLevelCap(mindscape)); step.multiplier = customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD TO ROTATION</button><button className="danger-button" onClick={() => { setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).filter((item) => item !== move) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; delete agentScalings[move]; return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((steps) => ({ ...steps, [currentAgent.name]: (steps[currentAgent.name] ?? []).filter((step) => step.ability !== move) })); }}>DELETE MOVE</button></div>; })}</div>}
+              {currentAgent.isCustom && <section className="custom-move-manager"><div className="custom-move-manager-heading"><div><div className="section-kicker">CUSTOM MOVE LIBRARY</div><h3>Manage {currentAgent.name}’s moves</h3></div><div className="custom-move-manager-actions">{showCustomMoveLibrary && <button className="outline-button" onClick={() => setShowCustomRotationMoveForm((open) => !open)}>{showCustomRotationMoveForm ? "CANCEL NEW MOVE" : "ADD NEW MOVE"}</button>}<button className="outline-button" aria-expanded={showCustomMoveLibrary} onClick={() => setShowCustomMoveLibrary((visible) => !visible)}>{showCustomMoveLibrary ? "HIDE CUSTOM MOVE LIBRARY" : "SHOW CUSTOM MOVE LIBRARY"}</button></div></div><div className="custom-move-library-content" hidden={!showCustomMoveLibrary}>{showCustomRotationMoveForm && <div className="custom-rotation-move-form"><label className="custom-rotation-move-input">TYPE<Select value={customRotationMoveType} onChange={(event) => setCustomRotationMoveType(event.target.value)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select></label><label className="custom-rotation-move-input">SKILL NAME<input value={customRotationMoveName} onChange={(event) => { setCustomRotationMoveName(event.target.value); }} placeholder="e.g. Quick Jab" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); } }} /></label><label className="custom-rotation-move-input">SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScaling} onChange={(event) => setCustomRotationMoveScaling(event.target.value)} /></label><button className="green-button" onClick={() => { const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); }}>ADD MOVE</button></div>}
+{currentAgent.isCustom && (customRotationMovesByAgent[currentAgent.name] ?? []).length > 0 && <div className="custom-rotation-move-presets"><strong>SAVED MOVE PRESETS</strong>{(customRotationMovesByAgent[currentAgent.name] ?? []).map((move) => { const separator = move.indexOf(":"); const savedType = separator >= 0 ? move.slice(0, separator) : "Basic atk"; const savedName = separator >= 0 ? move.slice(separator + 1).trim() : move; const updatePreset = (type: string, name: string) => { const nextMove = `${type}: ${name}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).map((item) => item === move ? nextMove : item) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; if (agentScalings[move] !== undefined) { agentScalings[nextMove] = agentScalings[move]; delete agentScalings[move]; } return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((stepsByAgent) => ({ ...stepsByAgent, [currentAgent.name]: (stepsByAgent[currentAgent.name] ?? []).map((step) => step.ability === move ? { ...step, ability: nextMove } : step) })); }; return <div className="custom-rotation-preset-row" key={move}><label>TYPE<Select value={savedType} onChange={(event) => updatePreset(event.target.value, savedName)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select></label><label>SKILL NAME<input value={savedName} onChange={(event) => updatePreset(savedType, event.target.value)} /></label><label>SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"} onChange={(event) => setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [move]: event.target.value } }))} /></label><button className="outline-button" onClick={() => { const step = newRotationStep(move, currentAgent.name, skillLevelCap(mindscape)); step.multiplier = customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD TO ROTATION</button><button className="danger-button" onClick={() => { setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).filter((item) => item !== move) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; delete agentScalings[move]; return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((steps) => ({ ...steps, [currentAgent.name]: (steps[currentAgent.name] ?? []).filter((step) => step.ability !== move) })); }}>DELETE MOVE</button></div>; })}</div>}
 {currentAgent.isCustom && !(customRotationMovesByAgent[currentAgent.name] ?? []).length && <p className="muted-note custom-move-empty">No saved move presets yet. Add a custom move to start a library for this character.</p>}
 
               </div></section>}
 
-              {selectedAgent && <section className="panel team-rotation-panel"><div className="panel-heading"><div><div className="section-kicker">TEAM ROTATIONS</div><h3>Set character rotation order</h3></div><button className="outline-button" aria-expanded={showTeamRotationOrder} onClick={() => setShowTeamRotationOrder((visible) => !visible)}>{showTeamRotationOrder ? "HIDE ROTATION ORDER" : "SHOW ROTATION ORDER"}</button></div>{showTeamRotationOrder && <><div className="team-rotation-list">{orderedRotationAgents.map((member, index) => { const memberAgent = allAgents.find((agent) => agent.name === member); const isCurrent = member === currentAgent.name; const steps = rotationStepsByAgent[member] ?? []; const hasBuild = isCurrent || teamBuildSelections.some((id) => savedCharacterBuilds.some((build) => build.id === id && build.agent === member)); const damage = isCurrent
+              {selectedAgent && <section className="panel team-rotation-panel"><div className="panel-heading"><div><div className="section-kicker">TEAM ROTATIONS</div><h3>Set character rotation order</h3></div><button className="outline-button" aria-expanded={showTeamRotationOrder} onClick={() => setShowTeamRotationOrder((visible) => !visible)}>{showTeamRotationOrder ? "HIDE ROTATION ORDER" : "SHOW ROTATION ORDER"}</button></div>{showTeamRotationOrder && <><div className="team-rotation-list">{orderedRotationAgents.map((member, index) => { const memberAgent = allAgents.find((agent) => agent.name === member); const isCurrent = member === currentAgent.name; const steps = rotationStepsByAgent[member] ?? []; const hasBuild = isCurrent || savedCharacterBuilds.some((build) => build.agent === member && (build.id === rotationBuildSelections[member] || teamBuildSelections.includes(build.id))); const damage = isCurrent
   ? calculateRotationDamage(steps)
-  : calculateTeammateRotationDamage(member, "exclude"); return <article className="team-rotation-item" key={member}><div className="rotation-order-index">{String(index + 1).padStart(2, "0")}</div><div className="team-rotation-agent-portrait">{memberAgent?.portrait ? <img src={memberAgent.portrait} alt={`${member} portrait`} /> : <span aria-hidden="true">{member.slice(0, 1).toUpperCase()}</span>}</div><div className="team-rotation-agent-details"><strong>{member}{isCurrent ? " · ACTIVE AGENT" : ""}</strong><small>{steps.length} actions · estimated {Math.round(damage).toLocaleString()} damage{hasBuild ? " · assigned build" : " · base stats"}</small></div><div className="rotation-order-controls">
+  : calculateTeammateRotationDamage(member); /* TEMP-DIAG */ const diagElement = memberAgent ? baseElementForAttribute(memberAgent.element) : ""; const diagNames = ["ATK", "Crit Rate", "Crit DMG", "Anomaly Proficiency", ...(driveElementNames.includes(diagElement) ? [diagElement + " DMG"] : [])]; const diagSlot = team.indexOf(member); const diagBuild = savedCharacterBuilds.find((item) => item.agent === member && item.id === rotationBuildSelections[member]) ?? (diagSlot >= 0 ? savedCharacterBuilds.find((item) => item.agent === member && item.id === teamBuildSelections[diagSlot]) : undefined); const diagFmt = (values: number[]) => diagNames.map((name, i) => name.replace("Anomaly Proficiency", "AP").replace("Crit Rate", "CR").replace("Crit DMG", "CD") + " " + (Math.round(values[i] * 10) / 10)).join(" · "); const diagLive = isCurrent ? diagFmt(diagNames.map((name) => Number(getFinalStatTotal(name)) || 0)) : ""; const diagSaved = diagBuild && memberAgent ? diagFmt(diagNames.map((name) => buildFinalStat(diagBuild, memberAgent, name))) : ""; const diagSavedDamage = diagBuild ? Math.round(calculateTeammateRotationDamage(member)).toLocaleString() : ""; return <article className="team-rotation-item" key={member}><div className="rotation-order-index">{String(index + 1).padStart(2, "0")}</div><div className="team-rotation-agent-portrait">{memberAgent?.portrait ? <img src={memberAgent.portrait} alt={`${member} portrait`} /> : <span aria-hidden="true">{member.slice(0, 1).toUpperCase()}</span>}</div><div className="team-rotation-agent-details"><strong>{member}{isCurrent ? " · ACTIVE AGENT" : ""}</strong><small>{steps.length} actions · estimated {Math.round(damage).toLocaleString()} damage{hasBuild ? " · assigned build" : " · no build assigned — press CHOOSE to pick one"}</small><small className="team-rotation-diagnostic"><br />ROTATION: {savedRotations.find((item) => item.id === rotationSavedSelections[member] && item.agent === member)?.name ?? "current steps (no saved rotation selected)"}<br />BUILD: {diagBuild ? `${diagBuild.name} · ${diagBuild.mindscape}` : "none"}{diagBuild && <><br />MINDSCAPE USED FOR TEAM BUFFS: M{stunBuffMindscapeLevel(member)}<br />TEAM BUFFS APPLIED: {Object.entries(teamBuffTotalsFor(member)).filter(([, value]) => value).map(([key, value]) => key + " " + Math.round(value * 10) / 10).join(" · ") || "none"}</>}{isCurrent && <><br />LIVE CALC: {diagLive}</>}{diagSaved && <><br />SAVED BUILD: {diagSaved}<br />SAVED BUILD DAMAGE: {diagSavedDamage}</>}{!diagSaved && !isCurrent && <><br />No saved build found</>}</small></div><div className="rotation-order-controls">
   <button
     className="outline-button"
     aria-label={`Move ${member} earlier`}
@@ -5338,9 +5738,32 @@ const teamRotationContributions = [
   </button>
 </div>{chosenRotationAgent === member && (
   <div className="team-rotation-choices">
+    {(() => {
+      const memberSlot = team.indexOf(member);
+      const memberEngineName = member === currentAgent.name
+        ? selectedWEngine?.name
+        : rotationAssignedBuildFor(member)?.engine || getTeamEngineChoice(memberSlot, member);
+      const memberEngineDescription = memberEngineName ? wEnginePassiveDescriptions[memberEngineName] : undefined;
+      if (!memberEngineDescription || !hasConditionalEnginePassive(memberEngineDescription)) return null;
+      const memberEffectOn = member === currentAgent.name
+        ? engineEffectEnabled
+        : rotationEngineEffects[member] ?? true;
+      return (
+        <button
+          type="button"
+          className={`engine-condition-button ${memberEffectOn ? "condition-active" : ""}`}
+          aria-pressed={memberEffectOn}
+          onClick={() => member === currentAgent.name
+            ? setEngineEffectEnabled((active) => !active)
+            : setRotationEngineEffects((previous) => ({ ...previous, [member]: !memberEffectOn }))}
+        >
+          {memberEngineName}: {memberEffectOn ? "CONDITION ACTIVE ✓" : "CONDITION INACTIVE · CLICK TO ACTIVATE"}
+        </button>
+      );
+    })()}
     <label>
       CHARACTER BUILD
-      <select
+      <Select
         value={rotationBuildSelections[member] ?? ""}
         onChange={(event) => {
           const buildId = event.target.value;
@@ -5363,12 +5786,12 @@ const teamRotationContributions = [
               {build.name} · {build.mindscape}
             </option>
           ))}
-      </select>
+      </Select>
     </label>
 
     <label>
       SAVED ROTATION
-      <select
+      <Select
         value={rotationSavedSelections[member] ?? ""}
         onChange={(event) => {
           const rotationId = event.target.value;
@@ -5394,11 +5817,12 @@ const teamRotationContributions = [
             [member]: saved.durationSeconds ?? "",
           }));
 
-          if (saved.buildId) {
+          if (saved.buildId && savedCharacterBuilds.some((build) => build.id === saved.buildId && build.agent === member)) {
             setRotationBuildSelections((previous) => ({
               ...previous,
               [member]: saved.buildId!,
             }));
+            if (member === currentAgent.name) loadSavedCharacterBuild(saved.buildId);
           }
         }}
       >
@@ -5410,7 +5834,7 @@ const teamRotationContributions = [
               {rotation.name}
             </option>
           ))}
-      </select>
+      </Select>
     </label>
 
     <button
@@ -5438,7 +5862,9 @@ const teamRotationContributions = [
                 <label>ROTATION NAME<input value={rotationName} onChange={(event) => setRotationName(event.target.value)} placeholder={`${currentAgent.name} Rotation`} /></label>
                 <label>ROTATION DURATION (SECONDS)<NumberStepper type="number" min="0" step="0.1" value={rotationDurationByAgent[currentAgent.name] ?? ""} onChange={(event) => setRotationDurationByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} placeholder="Enter time" /></label>
                 <button className="green-button" onClick={saveCurrentRotation} disabled={!selectedAgent}>SAVE ROTATION</button>
-                <div className="rotation-saved-picker"><label>SAVED ROTATIONS<select value={savedRotations.some((item) => item.id === selectedRotationId && item.agent === currentAgent.name) ? selectedRotationId : ""} onChange={(event) => loadSavedRotation(event.target.value)}><option value="">Choose a saved rotation</option>{savedRotations.filter((item) => item.agent === currentAgent.name).map((item) => { const savedBuild = savedCharacterBuilds.find((build) => build.id === item.buildId); return <option key={item.id} value={item.id}>{item.name} · {savedBuild?.name ?? "Current setup"} · {item.mindscape ?? "M0"}</option>; })}</select></label>{(() => { const saved = savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name); return <button type="button" className={`favorite-toggle ${saved && isFavorite("rotation", saved.id) ? "is-favorite" : ""}`} aria-pressed={Boolean(saved && isFavorite("rotation", saved.id))} aria-label={saved && isFavorite("rotation", saved.id) ? "Remove rotation from favorites" : "Add rotation to favorites"} title={saved ? "Toggle rotation favorite" : "Save a rotation to favorite it"} disabled={!saved} onClick={() => saved && toggleFavorite("rotation", saved.id, saved.name)}>{saved && isFavorite("rotation", saved.id) ? "★" : "☆"}</button>; })()}</div>
+
+                <div className="rotation-saved-picker"><label>SAVED ROTATIONS<Select value={savedRotations.some((item) => item.id === selectedRotationId && item.agent === currentAgent.name) ? selectedRotationId : ""} onChange={(event) => loadSavedRotation(event.target.value)}><option value="">Choose a saved rotation</option>{savedRotations.filter((item) => item.agent === currentAgent.name).map((item) => { const savedBuild = savedCharacterBuilds.find((build) => build.id === item.buildId); return <option key={item.id} value={item.id}>{item.name} · {savedBuild?.name ?? "Current setup"} · {item.mindscape ?? "M0"}</option>; })}</Select></label>{(() => { const saved = savedRotations.find((item) => item.id === selectedRotationId && item.agent === currentAgent.name); return <button type="button" className={`favorite-toggle ${saved && isFavorite("rotation", saved.id) ? "is-favorite" : ""}`} aria-pressed={Boolean(saved && isFavorite("rotation", saved.id))} aria-label={saved && isFavorite("rotation", saved.id) ? "Remove rotation from favorites" : "Add rotation to favorites"} title={saved ? "Toggle rotation favorite" : "Save a rotation to favorite it"} disabled={!saved} onClick={() => saved && toggleFavorite("rotation", saved.id, saved.name)}>{saved && isFavorite("rotation", saved.id) ? "★" : "☆"}</button>; })()}</div>
+                <button className="outline-button" onClick={overwriteSelectedRotation} disabled={!savedRotations.some((item) => item.id === selectedRotationId && item.agent === currentAgent.name)} title="Replace the selected saved rotation with the current steps, build, mindscape and duration">OVERWRITE ROTATION</button>
                 <button className="danger-button" disabled={!savedRotations.some((item) => item.id === selectedRotationId)} onClick={() => { setSavedRotations((previous) => previous.filter((item) => item.id !== selectedRotationId)); setSelectedRotationId(""); }}>DELETE ROTATION</button>
               </div>
 <p className="rotation-instructions">
@@ -5476,7 +5902,7 @@ const teamRotationContributions = [
 
         <label>
           Stat
-          <select id="rotation-buff-stat" defaultValue="ATK%">
+          <Select id="rotation-buff-stat" value={rotationBuffStat} onChange={(event) => setRotationBuffStat(event.target.value)}>
             <option value="ATK%">ATK%</option>
             <option value="ATK">Flat ATK</option>
             <option value="HP%">HP%</option>
@@ -5489,7 +5915,7 @@ const teamRotationContributions = [
             <option value="PEN Ratio">PEN Ratio</option>
             <option value="Anomaly Proficiency">Anomaly Proficiency</option>
             <option value="Anomaly Mastery">Anomaly Mastery</option>
-          </select>
+          </Select>
         </label>
 
         <label>
@@ -5508,7 +5934,7 @@ const teamRotationContributions = [
           onClick={() => {
             const name = (document.getElementById("rotation-buff-name") as HTMLInputElement).value.trim();
             const source = (document.getElementById("rotation-buff-source") as HTMLInputElement).value.trim();
-            const stat = (document.getElementById("rotation-buff-stat") as HTMLSelectElement).value;
+            const stat = rotationBuffStat;
             const value = Number((document.getElementById("rotation-buff-value") as HTMLInputElement).value);
 
             if (!name || !Number.isFinite(value) || value < 0) return;
@@ -5581,7 +6007,7 @@ const teamRotationContributions = [
     </div>
   </details>
 </div>
-              {(() => { const steps = rotationStepsByAgent[currentAgent.name] ?? []; const options = currentAgent.isCustom ? (customRotationMovesByAgent[currentAgent.name] ?? []) : [...rotationAbilityOptions(currentAgent.name, sunnaCatGazeEligible || steps.some((item) => Boolean(item.sunnasCatGaze)), currentAgent.name === "Sunbringer" || steps.some((item) => item.isEmberburst), aftershockEligible || steps.some((item) => item.isAftershock)), "__ANOMALY_PROC__"]; const saveSteps = (next: RotationStep[]) => setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: next })); const stepDamage = calculateRotationStepDamage; const total = steps.reduce((sum, step) => sum + stepDamage(step), 0); const stackResourceName = currentAgent.name === "Cissia" ? "Venom" : (kitStackResourceNamesByAgent[currentAgent.name]?.trim() || "Kit stacks"); return <><div className="rotation-total cissia-venom-panel"><div className="kit-resource-summary"><button className="outline-button" onClick={() => setKitStackResourceVisibleByAgent((previous) => ({ ...previous, [currentAgent.name]: !(previous[currentAgent.name] ?? true) }))}>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? "HIDE RESOURCE" : "SHOW RESOURCE"}</button>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><hr className="kit-resource-divider" /><span>{`${stackResourceName.toUpperCase()} REMAINING`}</span><strong>{kitStacksAfter(currentAgent.name, steps[steps.length - 1] ?? { id: -1, ability: "", multiplier: "0", hits: "0", maimMultiplier: "0", maimInstances: "0" })}</strong></>}</div>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <div className="kit-resource-settings">{currentAgent.name === "Cissia" ? <><label>STARTING VENOM<NumberStepper type="number" min="0" step="1" value={cissiaStartingVenomByAgent.Cissia ?? (Number(mindscape.replace("M", "")) >= 1 ? "6" : "3")} onChange={(event) => setCissiaStartingVenomByAgent((previous) => ({ ...previous, Cissia: event.target.value }))} /></label><button className="outline-button" onClick={() => setCissiaStartingVenomByAgent((previous) => { const { Cissia: _cissia, ...rest } = previous; return rest; })}>USE MINDscape DEFAULT</button></> : <><label>STARTING {stackResourceName.toUpperCase()}<NumberStepper type="number" min="0" step="1" value={kitStartingStacksByAgent[currentAgent.name] ?? "0"} onChange={(event) => setKitStartingStacksByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label><label>RESOURCE NAME<input type="text" maxLength={40} value={kitStackResourceNamesByAgent[currentAgent.name] ?? ""} placeholder="Kit stacks" onChange={(event) => setKitStackResourceNamesByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label></>}</div>}</div><div className="rotation-step-list">{steps.length ? steps.map((step, index) => <article className="rotation-step" key={step.id}><div className="rotation-step-heading"><strong>{String(index + 1).padStart(2, "0")}</strong><div className="rotation-step-actions"><button className="outline-button" aria-label={`Move action ${index + 1} up`} title="Move action up" disabled={index === 0} onClick={() => { const reordered = [...steps]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; saveSteps(reordered); }}>↑</button><button className="outline-button" aria-label={`Move action ${index + 1} down`} title="Move action down" disabled={index === steps.length - 1} onClick={() => { const reordered = [...steps]; [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]]; saveSteps(reordered); }}>↓</button><button className="small-button danger-button" onClick={() => saveSteps(steps.filter((item) => item.id !== step.id))}>REMOVE</button></div></div>{(!currentAgent.isCustom || options.length > 0) && <label>{currentAgent.isCustom ? "Custom move" : "Gachabase ability"}<select value={step.anomalyProc ? "__ANOMALY_PROC__" : currentAgent.isCustom && !options.includes(step.ability) ? "" : step.ability} onChange={(event) => { const next = steps.map((item) => { if (item.id !== step.id) return item; const ability = event.target.value; if (ability === "__ANOMALY_PROC__") return configureAnomalyProcStep(item, item.anomalyType ?? defaultAnomalyType(currentAgent.element), currentAgent.element, currentAgent.name, mindscape); const level12 = level12AbilityDamage(currentAgent.name, ability); return { ...item, ability, anomalyProc: false, cissiaVenomGain: "0", cissiaExtraEnergy: ability === "EX Special Attack: Venomous Bite" ? (item.cissiaExtraEnergy ?? "0") : "0", multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, Number(item.skillLevel) || 12), maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, Number(item.skillLevel) || 12), maimInstances: level12?.maimMultiplier && Number(level12.maimMultiplier) > 0 ? "1" : "0" }; }); saveSteps(next); }}>{currentAgent.isCustom && <option value="">Choose a custom move</option>}{options.map((ability) => <option key={ability} value={ability}>{ability === "__ANOMALY_PROC__" ? "Anomaly Proc" : ability}</option>)}</select></label>}{step.isAftershock && <label>AFTERSHOCK SOURCE<select value={step.aftershockProvider ?? teamAftershockProviders[0] ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, aftershockProvider: event.target.value, skillLevel: String(aftershockSkillCap(event.target.value)), multiplier: aftershockStepMultiplier(event.target.value), hits: "1" } : item))}>{teamAftershockProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></label>}{!agentMoveCatalogByName.has(currentAgent.name) && !currentAgent.isCustom && !step.anomalyProc && <label>Exact move title (optional)<input value={step.ability} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, ability: event.target.value } : item))} placeholder="Copy the full move name from Gachabase" /></label>}<>{step.anomalyProc && <label>Anomaly type<select value={step.anomalyType ?? defaultAnomalyType(currentAgent.element)} onChange={(event) => { const type = event.target.value; saveSteps(steps.map((item) => item.id === step.id ? configureAnomalyProcStep(item, type, currentAgent.element, currentAgent.name, mindscape) : item)); }}>{anomalyProcTypes.map((type) => <option key={type.name} value={type.name}>{type.name}{type.name === "Abloom" ? " (AP-scaled)" : type.name === "Polarity Disorder" ? " (base + AP)" : ` (${type.multiplier}% ATK)`}</option>)}</select></label>}<div className="rotation-input-grid">{!step.anomalyProc && step.ability !== "Venom Count" && <label>Skill level (max {step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)})<NumberStepper type="number" min="1" max={step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)} step="1" value={step.skillLevel ?? "12"} onChange={(event) => { const levelCap = step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape); const value = Math.min(levelCap, Math.max(1, Number(event.target.value) || 1)); const oldLevel = Number(step.skillLevel) || 12; saveSteps(steps.map((item) => item.id === step.id ? { ...item, skillLevel: String(value), multiplier: scaleMoveMultiplier(item.multiplier, oldLevel, value), maimMultiplier: scaleMoveMultiplier(item.maimMultiplier, oldLevel, value) } : item)); }} /></label>}{(!step.anomalyProc || step.anomalyType !== "Abloom") && step.ability !== "Venom Count" && <label>{step.anomalyProc ? step.anomalyType === "Polarity Disorder" ? "Original Disorder base multiplier (% ATK)" : step.anomalyType === "Abloom" ? "Abloom base multiplier (% ATK)" : "Anomaly proc multiplier override (% ATK)" : "Multiplier (%)"}<NumberStepper type="number" min="0" step="0.1" value={step.multiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, multiplier: event.target.value } : item))} /></label>}{step.anomalyProc && step.anomalyType === "Polarity Disorder" && <><label>Polarity skill level<NumberStepper type="number" min="1" max="16" step="1" value={step.polaritySkillLevel ?? "12"} onChange={(event) => { const level = Math.min(16, Math.max(1, Number(event.target.value) || 1)); saveSteps(steps.map((item) => item.id === step.id ? { ...item, polaritySkillLevel: String(level), apMultiplier: String(725 + 225 * level) } : item)); }} /></label><label>Polarity share of original Disorder (%)<NumberStepper type="number" min="0" step="0.1" value={step.originalDisorderShare ?? "15"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, originalDisorderShare: event.target.value } : item))} /></label><label>AP multiplier (%)<NumberStepper type="number" min="0" step="1" value={step.apMultiplier ?? "3425"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, apMultiplier: event.target.value } : item))} /></label></>}{step.anomalyProc && step.anomalyType === "Abloom" && <><label>Source Anomaly element<select value={step.sourceAnomalyElement ?? "Physical"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyElement: event.target.value } : item))}>{Object.keys(abloomApRates).map((element) => <option key={element} value={element}>{element}</option>)}</select></label><label>Source Anomaly Proficiency (blank uses current AP)<NumberStepper type="number" min="0" step="1" value={step.sourceAnomalyAp ?? ""} placeholder={`Current build AP (${Math.round(Number(getFinalStatTotal("Anomaly Proficiency")) || 0)})`} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyAp: event.target.value } : item))} /></label></>}{currentAgent.name === "Cissia" && step.ability === "Venom Count" ? ((kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? <div className="rotation-cissia-count"><span>Venom after this move</span><strong>{cissiaVenomStacksAfter(step)}</strong></div> : null) : <label>{currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? "Corrode Bone triggers" : "Hits"}<NumberStepper type="number" min="0" step="1" value={step.hits} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, hits: event.target.value } : item))} /></label>}{currentAgent.name !== "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><label>{stackResourceName} gained<NumberStepper type="number" min="0" step="1" value={step.kitStackGain ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackGain: event.target.value } : item))} /></label><label>{stackResourceName} spent<NumberStepper type="number" min="0" step="1" value={step.kitStackSpend ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackSpend: event.target.value } : item))} /></label><div className="rotation-cissia-count"><span>{stackResourceName} after this move</span><strong>{kitStacksAfter(currentAgent.name, step)}</strong></div></>}{currentAgent.name === "Cissia" && step.ability === "EX Special Attack: Venomous Bite" && <label>Extra energy consumed<NumberStepper type="number" min="0" max="60" step="20" value={step.cissiaExtraEnergy ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, cissiaExtraEnergy: String(Math.min(60, Math.max(0, Number(event.target.value) || 0))) } : item))} /></label>}{currentAgent.name === "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <small className="form-hint">Venom after this move: {cissiaVenomStacksAfter(step)}. Kit gains are applied automatically; Corrode Bone consumes one stack per trigger, and Serpent&apos;s Kiss cashes out all remaining Venom.</small>}<label className="rotation-stun-check"><input type="checkbox" checked={step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive))} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inStun: event.target.checked } : item))} /><span>In Stun</span></label>{etherVeilToggleAvailable && <label className="rotation-veil-check"><input type="checkbox" checked={step.inEtherVeil ?? etherVeilActive} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inEtherVeil: event.target.checked } : item))} /><span>In Ether Veil</span></label>}{teamHasFangedMetalFourPiece && <label className="rotation-fanged-check"><input type="checkbox" checked={step.fangedMetalActive === true} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, fangedMetalActive: event.target.checked } : item))} /><span>Fanged Metal 4pc</span></label>}<div className="rotation-buff-section">
+              {(() => { const steps = rotationStepsByAgent[currentAgent.name] ?? []; const options = currentAgent.isCustom ? (customRotationMovesByAgent[currentAgent.name] ?? []) : [...rotationAbilityOptions(currentAgent.name, sunnaCatGazeEligible || steps.some((item) => Boolean(item.sunnasCatGaze)), currentAgent.name === "Sunbringer" || steps.some((item) => item.isEmberburst), aftershockEligible || steps.some((item) => item.isAftershock)), "__ANOMALY_PROC__"]; const saveSteps = (next: RotationStep[]) => setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: next })); const stepDamage = calculateRotationStepDamage; const total = steps.reduce((sum, step) => sum + stepDamage(step), 0); const stackResourceName = currentAgent.name === "Cissia" ? "Venom" : (kitStackResourceNamesByAgent[currentAgent.name]?.trim() || "Kit stacks"); return <><div className="rotation-total cissia-venom-panel"><div className="kit-resource-summary"><button className="outline-button" onClick={() => setKitStackResourceVisibleByAgent((previous) => ({ ...previous, [currentAgent.name]: !(previous[currentAgent.name] ?? true) }))}>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? "HIDE RESOURCE" : "SHOW RESOURCE"}</button>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><hr className="kit-resource-divider" /><span>{`${stackResourceName.toUpperCase()} REMAINING`}</span><strong>{kitStacksAfter(currentAgent.name, steps[steps.length - 1] ?? { id: -1, ability: "", multiplier: "0", hits: "0", maimMultiplier: "0", maimInstances: "0" })}</strong></>}</div>{(kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <div className="kit-resource-settings">{currentAgent.name === "Cissia" ? <><label>STARTING VENOM<NumberStepper type="number" min="0" step="1" value={cissiaStartingVenomByAgent.Cissia ?? (Number(mindscape.replace("M", "")) >= 1 ? "6" : "3")} onChange={(event) => setCissiaStartingVenomByAgent((previous) => ({ ...previous, Cissia: event.target.value }))} /></label><button className="outline-button" onClick={() => setCissiaStartingVenomByAgent((previous) => { const { Cissia: _cissia, ...rest } = previous; return rest; })}>USE MINDscape DEFAULT</button></> : <><label>STARTING {stackResourceName.toUpperCase()}<NumberStepper type="number" min="0" step="1" value={kitStartingStacksByAgent[currentAgent.name] ?? "0"} onChange={(event) => setKitStartingStacksByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label><label>RESOURCE NAME<input type="text" maxLength={40} value={kitStackResourceNamesByAgent[currentAgent.name] ?? ""} placeholder="Kit stacks" onChange={(event) => setKitStackResourceNamesByAgent((previous) => ({ ...previous, [currentAgent.name]: event.target.value }))} /></label></>}</div>}</div><div className="rotation-step-list">{steps.length ? steps.map((step, index) => <article className="rotation-step" key={step.id}><div className="rotation-step-heading"><strong>{String(index + 1).padStart(2, "0")}</strong><div className="rotation-step-actions"><button className="outline-button" aria-label={`Move action ${index + 1} up`} title="Move action up" disabled={index === 0} onClick={() => { const reordered = [...steps]; [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]]; saveSteps(reordered); }}>↑</button><button className="outline-button" aria-label={`Move action ${index + 1} down`} title="Move action down" disabled={index === steps.length - 1} onClick={() => { const reordered = [...steps]; [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]]; saveSteps(reordered); }}>↓</button><button className="small-button danger-button" onClick={() => saveSteps(steps.filter((item) => item.id !== step.id))}>REMOVE</button></div></div>{(!currentAgent.isCustom || options.length > 0) && <label>{currentAgent.isCustom ? "Custom move" : "Gachabase ability"}<Select value={step.anomalyProc ? "__ANOMALY_PROC__" : currentAgent.isCustom && !options.includes(step.ability) ? "" : step.ability} onChange={(event) => { const next = steps.map((item) => { if (item.id !== step.id) return item; const ability = event.target.value; if (ability === "__ANOMALY_PROC__") return configureAnomalyProcStep(item, item.anomalyType ?? defaultAnomalyType(currentAgent.element), currentAgent.element, currentAgent.name, mindscape); const level12 = level12AbilityDamage(currentAgent.name, ability); return { ...item, ability, anomalyProc: false, cissiaVenomGain: "0", cissiaExtraEnergy: ability === "EX Special Attack: Venomous Bite" ? (item.cissiaExtraEnergy ?? "0") : "0", multiplier: scaleMoveMultiplier(level12?.multiplier ?? "0", 12, Number(item.skillLevel) || 12), maimMultiplier: scaleMoveMultiplier(level12?.maimMultiplier ?? "0", 12, Number(item.skillLevel) || 12), maimInstances: level12?.maimMultiplier && Number(level12.maimMultiplier) > 0 ? "1" : "0" }; }); saveSteps(next); }}>{currentAgent.isCustom && <option value="">Choose a custom move</option>}{options.map((ability) => <option key={ability} value={ability}>{ability === "__ANOMALY_PROC__" ? "Anomaly Proc" : ability}</option>)}</Select></label>}{step.isAftershock && <label>AFTERSHOCK SOURCE<Select value={step.aftershockProvider ?? teamAftershockProviders[0] ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, aftershockProvider: event.target.value, skillLevel: String(aftershockSkillCap(event.target.value)), multiplier: aftershockStepMultiplier(event.target.value), hits: "1" } : item))}>{teamAftershockProviders.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</Select></label>}{!agentMoveCatalogByName.has(currentAgent.name) && !currentAgent.isCustom && !step.anomalyProc && <label>Exact move title (optional)<input value={step.ability} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, ability: event.target.value } : item))} placeholder="Copy the full move name from Gachabase" /></label>}<>{step.anomalyProc && <label>Anomaly type<Select value={step.anomalyType ?? defaultAnomalyType(currentAgent.element)} onChange={(event) => { const type = event.target.value; saveSteps(steps.map((item) => item.id === step.id ? configureAnomalyProcStep(item, type, currentAgent.element, currentAgent.name, mindscape) : item)); }}>{anomalyProcTypes.map((type) => <option key={type.name} value={type.name}>{type.name}{type.name === "Abloom" ? " (AP-scaled)" : type.name === "Polarity Disorder" ? " (base + AP)" : ` (${type.multiplier}% ATK)`}</option>)}</Select></label>}<div className="rotation-input-grid">{!step.anomalyProc && step.ability !== "Venom Count" && <label>Skill level (max {step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)})<NumberStepper type="number" min="1" max={step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape)} step="1" value={step.skillLevel ?? "12"} onChange={(event) => { const levelCap = step.isAftershock ? aftershockSkillCap(step.aftershockProvider ?? currentAgent.name) : skillLevelCap(mindscape); const value = Math.min(levelCap, Math.max(1, Number(event.target.value) || 1)); const oldLevel = Number(step.skillLevel) || 12; saveSteps(steps.map((item) => item.id === step.id ? { ...item, skillLevel: String(value), multiplier: scaleMoveMultiplier(item.multiplier, oldLevel, value), maimMultiplier: scaleMoveMultiplier(item.maimMultiplier, oldLevel, value) } : item)); }} /></label>}{(!step.anomalyProc || step.anomalyType !== "Abloom") && step.ability !== "Venom Count" && <label>{step.anomalyProc ? step.anomalyType === "Polarity Disorder" ? "Original Disorder base multiplier (% ATK)" : step.anomalyType === "Abloom" ? "Abloom base multiplier (% ATK)" : "Anomaly proc multiplier override (% ATK)" : "Multiplier (%)"}<NumberStepper type="number" min="0" step="0.1" value={step.multiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, multiplier: event.target.value } : item))} /></label>}{step.anomalyProc && step.anomalyType === "Polarity Disorder" && <><label>Polarity skill level<NumberStepper type="number" min="1" max="16" step="1" value={step.polaritySkillLevel ?? "12"} onChange={(event) => { const level = Math.min(16, Math.max(1, Number(event.target.value) || 1)); saveSteps(steps.map((item) => item.id === step.id ? { ...item, polaritySkillLevel: String(level), apMultiplier: String(725 + 225 * level) } : item)); }} /></label><label>Polarity share of original Disorder (%)<NumberStepper type="number" min="0" step="0.1" value={step.originalDisorderShare ?? "15"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, originalDisorderShare: event.target.value } : item))} /></label><label>AP multiplier (%)<NumberStepper type="number" min="0" step="1" value={step.apMultiplier ?? "3425"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, apMultiplier: event.target.value } : item))} /></label></>}{step.anomalyProc && step.anomalyType === "Abloom" && <><label>Source Anomaly element<Select value={step.sourceAnomalyElement ?? "Physical"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyElement: event.target.value } : item))}>{Object.keys(abloomApRates).map((element) => <option key={element} value={element}>{element}</option>)}</Select></label><label>Source Anomaly Proficiency (blank uses current AP)<NumberStepper type="number" min="0" step="1" value={step.sourceAnomalyAp ?? ""} placeholder={`Current build AP (${Math.round(Number(getFinalStatTotal("Anomaly Proficiency")) || 0)})`} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, sourceAnomalyAp: event.target.value } : item))} /></label></>}{currentAgent.name === "Cissia" && step.ability === "Venom Count" ? ((kitStackResourceVisibleByAgent[currentAgent.name] ?? true) ? <div className="rotation-cissia-count"><span>Venom after this move</span><strong>{cissiaVenomStacksAfter(step)}</strong></div> : null) : <label>{currentAgent.name === "Cissia" && step.ability === "Corrode Bone" ? "Corrode Bone triggers" : "Hits"}<NumberStepper type="number" min="0" step="1" value={step.hits} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, hits: event.target.value } : item))} /></label>}{currentAgent.name !== "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <><label>{stackResourceName} gained<NumberStepper type="number" min="0" step="1" value={step.kitStackGain ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackGain: event.target.value } : item))} /></label><label>{stackResourceName} spent<NumberStepper type="number" min="0" step="1" value={step.kitStackSpend ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, kitStackSpend: event.target.value } : item))} /></label><div className="rotation-cissia-count"><span>{stackResourceName} after this move</span><strong>{kitStacksAfter(currentAgent.name, step)}</strong></div></>}{currentAgent.name === "Cissia" && step.ability === "EX Special Attack: Venomous Bite" && <label>Extra energy consumed<NumberStepper type="number" min="0" max="60" step="20" value={step.cissiaExtraEnergy ?? "0"} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, cissiaExtraEnergy: String(Math.min(60, Math.max(0, Number(event.target.value) || 0))) } : item))} /></label>}{currentAgent.name === "Cissia" && (kitStackResourceVisibleByAgent[currentAgent.name] ?? true) && <small className="form-hint">Venom after this move: {cissiaVenomStacksAfter(step)}. Kit gains are applied automatically; Corrode Bone consumes one stack per trigger, and Serpent&apos;s Kiss cashes out all remaining Venom.</small>}<label>Step toggles<SearchableMultiSelect ariaLabel="Step toggles" placeholder="Search toggles…" items={[{ id: "stun", label: "In Stun", checked: step.inStun ?? (enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive)), onToggle: (checked) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, inStun: checked } : item)) }, ...(step.anomalyProc ? [{ id: "anomaly-crit", label: "Anomaly can crit", checked: step.anomalyCanCrit ?? anomalyCanCrit, onToggle: (checked: boolean) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, anomalyCanCrit: checked } : item)) }] : []), ...(teamHasFangedMetalFourPiece ? [{ id: "fanged-metal", label: "Fanged Metal 4pc", checked: step.fangedMetalActive === true, onToggle: (checked: boolean) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, fangedMetalActive: checked } : item)) }] : [])]} /></label>{step.anomalyProc && (step.anomalyCanCrit ?? anomalyCanCrit) && <><label>Anomaly Crit Rate % (blank = build)<NumberStepper type="number" min="0" step="0.1" placeholder={String(Number(getFinalStatTotal("Crit Rate")) || 0)} value={step.anomalyCritRate ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, anomalyCritRate: event.target.value } : item))} /></label><label>Anomaly Crit DMG % (blank = build)<NumberStepper type="number" min="0" step="0.1" placeholder={String(Number(getFinalStatTotal("Crit DMG")) || 0)} value={step.anomalyCritDamage ?? ""} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, anomalyCritDamage: event.target.value } : item))} /></label></>}{etherVeilToggleAvailable && <EtherVeilPicker compact label="IN ETHER VEIL" providers={partyEtherVeilProviders} selected={stepEtherVeilProviders(step)} onChange={(next) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, etherVeilProviders: next, inEtherVeil: next.length > 0 } : item))} onReset={step.etherVeilProviders || step.inEtherVeil !== undefined ? () => saveSteps(steps.map((item) => item.id === step.id ? { ...item, etherVeilProviders: undefined, inEtherVeil: undefined } : item)) : undefined} />}<div className="rotation-buff-section">
   <details className="rotation-buff-dropdown">
     <summary className="rotation-buff-title">
       ACTION BUFFS ({(step.buffIds ?? []).length} selected)
@@ -5633,7 +6059,7 @@ const teamRotationContributions = [
       </div>
     )}
   </details>
-</div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div><div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
+</div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div>{steps.length > 0 && <div className="rotation-header-actions rotation-bottom-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}{selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button>}</div>}<div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
             </section>
             <section className="panel"><div className="panel-heading"><div><div className="section-kicker">SOURCE</div><h3>Level 12 move data</h3></div></div><p className="muted-note">Move names and Lv. 12 multipliers are sourced from Gachabase for {currentAgent.name}. <a href={currentAgentMoveData?.source ?? "https://zzz.gachabase.net/agents/release/3.4.0?lang=en-US"} target="_blank" rel="noreferrer">Open agent source ↗</a> Multi-hit rows are summed for each complete move. Zero values are retained for moves with no direct damage multiplier.</p></section>
           </div>
@@ -5644,7 +6070,7 @@ const teamRotationContributions = [
               <button className="green-button" onClick={() => { setComparisonBuilds([null, null]); setComparisonBuildNames(["Build A", "Build B"]); setComparisonBuildNotes(["", ""]); setComparisonBaselineIndex(0); }}>CLEAR ALL BUILDS</button>
             </section>
             <section className="panel">
-              <div className="comparison-report-heading"><div><div className="section-kicker">DAMAGE REPORT</div><h3>BUILD PERFORMANCE</h3><p>Choose a baseline build; all report percentages compare against it.</p><label className="comparison-baseline-picker">COMPARE ALL AGAINST<select value={comparisonBaselineIndex} onChange={(event) => setComparisonBaselineIndex(Number(event.target.value))}>{comparisonBuilds.map((snapshot, index) => <option value={index} key={index}>{String.fromCharCode(65 + index)} · {snapshot?.name ?? comparisonBuildNames[index] ?? `Build ${String.fromCharCode(65 + index)}`}</option>)}</select></label></div><div className="comparison-actions"><button className="green-button comparison-add" onClick={() => { setComparisonBuilds((current) => [...current, null]); setComparisonBuildNames((current) => [...current, `Build ${String.fromCharCode(65 + current.length)}`]); setComparisonBuildNotes((current) => [...current, ""]); }}>+ ADD BUILD</button><button className="outline-button comparison-export" onClick={openComparisonPreview} disabled={!comparisonBuilds.some(Boolean)}>PREVIEW COMPARISON</button></div></div>
+              <div className="comparison-report-heading"><div><div className="section-kicker">DAMAGE REPORT</div><h3>BUILD PERFORMANCE</h3><p>Choose a baseline build; all report percentages compare against it.</p><label className="comparison-baseline-picker">COMPARE ALL AGAINST<Select value={comparisonBaselineIndex} onChange={(event) => setComparisonBaselineIndex(Number(event.target.value))}>{comparisonBuilds.map((snapshot, index) => <option value={index} key={index}>{String.fromCharCode(65 + index)} · {snapshot?.name ?? comparisonBuildNames[index] ?? `Build ${String.fromCharCode(65 + index)}`}</option>)}</Select></label></div><div className="comparison-actions"><button className="green-button comparison-add" onClick={() => { setComparisonBuilds((current) => [...current, null]); setComparisonBuildNames((current) => [...current, `Build ${String.fromCharCode(65 + current.length)}`]); setComparisonBuildNotes((current) => [...current, ""]); }}>+ ADD BUILD</button><button className="outline-button comparison-export" onClick={openComparisonPreview} disabled={!comparisonBuilds.some(Boolean)}>PREVIEW COMPARISON</button></div></div>
               <div className="comparison-inline-preview" aria-label="Comparison image preview">{comparisonPreviewLoading ? <div className="comparison-inline-preview-placeholder">Updating comparison image…</div> : comparisonPreviewUrl ? <img src={comparisonPreviewUrl} alt="Current build comparison report" /> : <div className="comparison-inline-preview-placeholder">Capture a build to preview the comparison image here.</div>}</div>
               <section className="comparison-capture-section" aria-label="Capture builds for comparison">
                 <div className="comparison-loadouts-heading"><div><div className="section-kicker">CAPTURE SETUPS</div><h3>CAPTURE BUILDS</h3></div><span>Capture the current agent setup into a comparison slot</span></div>
@@ -5822,7 +6248,7 @@ const teamRotationContributions = [
               <article className="batch-delete-item"><div><h3>Saved rotations</h3><p>Deletes saved rotation presets while leaving the current editor steps intact.</p><span>{savedRotations.length} items</span></div><button type="button" className="danger-button" disabled={!savedRotations.length} onClick={() => { if (!window.confirm(`Delete all ${savedRotations.length} saved rotations? This cannot be undone.`)) return; setSavedRotations([]); setSelectedRotationId(""); }}>DELETE ALL ROTATIONS</button></article>
               <article className="batch-delete-item"><div><h3>Saved team presets</h3><p>Deletes named teams saved from the Team Builder page.</p><span>{savedTeamPresets.length} items</span></div><button type="button" className="danger-button" disabled={!savedTeamPresets.length} onClick={() => { if (!window.confirm(`Delete all ${savedTeamPresets.length} saved team presets? This cannot be undone.`)) return; setSavedTeamPresets([]); setSelectedTeamPresetId(""); }}>DELETE ALL TEAMS</button></article>
               <article className="batch-delete-item"><div><h3>Custom agents</h3><p>Deletes custom agents and their associated saved builds, rotations, and team assignments.</p><span>{customAgents.length} items</span></div><button type="button" className="danger-button" disabled={!customAgents.length} onClick={() => { if (!window.confirm(`Delete all ${customAgents.length} custom agents and their associated data? This cannot be undone.`)) return; [...customAgents].forEach(deleteCustomAgent); }}>DELETE ALL CUSTOM AGENTS</button></article>
-              <article className="batch-delete-item"><div><h3>Custom W-Engines</h3><p>Deletes W-Engines added to the custom catalog.</p><span>{customWEngines.length} items</span></div><button type="button" className="danger-button" disabled={!customWEngines.length} onClick={() => { if (!window.confirm(`Delete all ${customWEngines.length} custom W-Engines? This cannot be undone.`)) return; const engineNames = new Set(customWEngines.map((item) => item.name)); setCustomWEngines([]); setTeamEngineSelections((previous) => previous.map((name) => engineNames.has(name) ? "" : name)); if (engineNames.has(engine)) { setEngine("Select W-Engine"); setEngineEffectEnabled(false); } }}>DELETE ALL W-ENGINES</button></article>
+              <article className="batch-delete-item"><div><h3>Custom W-Engines</h3><p>Deletes W-Engines added to the custom catalog.</p><span>{customWEngines.length} items</span></div><button type="button" className="danger-button" disabled={!customWEngines.length} onClick={() => { if (!window.confirm(`Delete all ${customWEngines.length} custom W-Engines? This cannot be undone.`)) return; const engineNames = new Set(customWEngines.map((item) => item.name)); setCustomWEngines([]); setTeamEngineSelections((previous) => previous.map((name) => engineNames.has(name) ? "" : name)); if (engineNames.has(engine)) { setEngine("Select W-Engine"); setEngineEffectEnabled(true); } }}>DELETE ALL W-ENGINES</button></article>
               <article className="batch-delete-item"><div><h3>Custom Drive Disc sets</h3><p>Deletes Drive Disc sets added to the custom catalog.</p><span>{customDiscDrives.length} items</span></div><button type="button" className="danger-button" disabled={!customDiscDrives.length} onClick={() => { if (!window.confirm(`Delete all ${customDiscDrives.length} custom Drive Disc sets? This cannot be undone.`)) return; setCustomDiscDrives([]); }}>DELETE ALL DISC SETS</button></article>
             </div></section>
           </div>
@@ -5876,7 +6302,7 @@ const teamRotationContributions = [
              <label>AGENT PORTRAIT BORDER<div><DraggableColorPicker value={comparisonImageAppearance.portraitBorderColor} label="agent portrait border" onChange={(value) => { setComparisonImageAppearance((previous) => ({ ...previous, portraitBorderColor: value })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.portraitBorderColor.toUpperCase()}</code></div></label>
              <label className="comparison-agent-border-size">PORTRAIT BORDER SIZE<input type="range" min="0" max="12" step="1" value={comparisonImageAppearance.portraitBorderWidth} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, portraitBorderWidth: Number(event.target.value) })); setComparisonPreviewDirty(true); }} /><code>{comparisonImageAppearance.portraitBorderWidth}px · 0 hides border</code></label>
              {hasSingleComparisonAgent && <>
-               <label className="comparison-agent-position">SINGLE AGENT IMAGE LAYOUT<select value={comparisonImageAppearance.singleAgentPortraitPosition} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, singleAgentPortraitPosition: event.target.value === "build" || event.target.value === "panel" ? event.target.value : "right" })); setComparisonPreviewDirty(true); }}><option value="right">Header right</option><option value="panel">Right-side image panel (Enka style)</option><option value="build">Build-row portrait position</option></select><small>Choose the portrait location for this single-agent report.</small></label>
+               <label className="comparison-agent-position">SINGLE AGENT IMAGE LAYOUT<Select value={comparisonImageAppearance.singleAgentPortraitPosition} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, singleAgentPortraitPosition: event.target.value === "build" || event.target.value === "panel" ? event.target.value : "right" })); setComparisonPreviewDirty(true); }}><option value="right">Header right</option><option value="panel">Right-side image panel (Enka style)</option><option value="build">Build-row portrait position</option></Select><small>Choose the portrait location for this single-agent report.</small></label>
                 {comparisonImageAppearance.singleAgentPortraitPosition === "panel" && <div className="comparison-right-panel-editor">
                   <div className="comparison-right-panel-actions"><label className="outline-button">UPLOAD CUSTOM SIDE IMAGE<input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) readComparisonPanelImage(file, (dataUrl, imageWidth, imageHeight) => { setComparisonImageAppearance((previous) => ({ ...previous, rightPanelImage: dataUrl, rightPanelImageWidth: imageWidth, rightPanelImageHeight: imageHeight, panelImageX: 50, panelImageY: 50, panelImageZoom: 100, rightPanelArtistCredit: "" })); setComparisonPanelImageDragPosition(null); setComparisonPreviewDirty(true); }); event.currentTarget.value = ""; }} /></label>{comparisonImageAppearance.rightPanelImage && <button type="button" className="danger-button" onClick={() => { setComparisonImageAppearance((previous) => ({ ...previous, rightPanelImage: "", rightPanelImageWidth: 0, rightPanelImageHeight: 0, panelImageX: 50, panelImageY: 50, panelImageZoom: 100, rightPanelArtistCredit: "" })); setComparisonPanelImageDragPosition(null); setComparisonPreviewDirty(true); }}>REMOVE IMAGE</button>}</div>
                   {comparisonImageAppearance.rightPanelImage && <label className="comparison-right-panel-credit">ARTIST CREDIT<input maxLength={100} value={comparisonImageAppearance.rightPanelArtistCredit} onChange={(event) => { setComparisonImageAppearance((previous) => ({ ...previous, rightPanelArtistCredit: event.target.value })); setComparisonPreviewDirty(true); }} placeholder="Artist name or source" /><small>Shown at the bottom of the image panel.</small></label>}
@@ -5959,10 +6385,7 @@ const teamRotationContributions = [
         .portrait-placeholder small { color: #b9d9c0; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
         .agent-controls { display: grid; align-content: start; gap: 8px; }
         .agent-controls select[size], .form-grid > div > select[size], .team-slot select[size], .team-builder-card select[size] { margin-top: 7px; }
-        .team-slot input[aria-label^="Search agents"] { margin-bottom: 5px; }
-        .team-builder-card > input[aria-label^="Search agents"] { margin-bottom: 5px; }
         .form-grid > div > input[aria-label^="Search W-Engines"] { margin: 7px 0; }
-        input[aria-label="Search Drive Disc sets in dropdowns"] { margin: 10px 0 12px; }
         .quick-group-tabs { display: flex; gap: 5px; }
         .quick-group-tabs button { flex: 1; padding: 7px 9px; border: 1px solid #29432f; border-radius: 5px; color: #9ab6a0; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 900; letter-spacing: .6px; }
         .quick-group-tabs button:hover { border-color: #39ed70; color: #4af17a; }
@@ -5978,6 +6401,10 @@ const teamRotationContributions = [
         .agent-meta strong { display: block; font-size:calc(11px + var(--user-font-size-delta, 0px)); color: #d7e7da; }
         .calculator-database-link { justify-self: start; margin-top: 7px; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+        .config-group-title { margin: 20px 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--user-border, #1e3825); color: #6c9275; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1.5px; }
+        .panel-heading + .config-group-title { margin-top: 0; }
+        .enemy-stun-toggle { margin-top: 0; align-self: end; }
+        .enemy-toggle-full { grid-column: 1 / -1; }
         .equipment-actions { display: flex; gap: 8px; margin-top: 15px; flex-wrap: wrap; }
         .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .utility-page { margin-top: 25px; }
@@ -6013,7 +6440,7 @@ const teamRotationContributions = [
         .imported-builds-title-separator { color: #91a997; }
         .imported-account-filter { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
         .imported-account-filter label { margin: 0; }
-        .imported-account-filter select { width: min(100%, 320px); font-weight: 700; }
+        .imported-account-filter select, .imported-account-filter .searchable-select input { width: min(100%, 320px); font-weight: 700; }
         .imported-build-search-label { margin-left: 10px !important; }
         .imported-account-filter input[type="search"] { width: min(100%, 360px); }
         .imported-account-divider { height: 1px; margin: 8px 0; background: #29432f; }
@@ -6032,7 +6459,7 @@ const teamRotationContributions = [
         .showcase-team-slot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
         .showcase-team-slot-row label { margin: 0; }
         .saved-character-build-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .saved-character-build-actions select { min-width: 200px; }
+        .saved-character-build-actions select, .saved-character-build-actions .searchable-select input { min-width: 200px; }
         .saved-character-build-actions input { min-width: 155px; }
         .team-slot-build { display: grid; gap: 5px; margin-top: 9px; }
         .team-build-picker { display: grid; gap: 6px; margin-top: 10px; }
@@ -6057,7 +6484,7 @@ const teamRotationContributions = [
         .rotation-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .rotation-maim-actions { align-content: end; }
         .custom-rotation-move-input { display: grid; gap: 4px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
-        .custom-rotation-move-input input, .custom-rotation-move-input select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-rotation-move-input input, .custom-rotation-move-input select, .custom-rotation-move-input .searchable-select input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .custom-rotation-move-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 8px; margin-top: 10px; }
         .rotation-agent-picture-row { display: flex; align-items: flex-start; margin: 10px 0 12px; }
         .custom-move-manager { display: grid; min-width: 0; align-self: start; align-content: start; gap: 14px; margin: 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #101811; }
@@ -6076,18 +6503,20 @@ const teamRotationContributions = [
         .custom-rotation-move-presets { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
         .custom-rotation-move-presets > strong { align-self: center; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
         .custom-rotation-move-presets label { display: grid; gap: 4px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
-        .custom-rotation-move-presets input, .custom-rotation-move-presets select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-rotation-move-presets input, .custom-rotation-move-presets select, .custom-rotation-move-presets .searchable-select input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .custom-rotation-preset-row { display: flex; align-items: end; flex-wrap: wrap; gap: 7px; }
         .sunbringer-embermark-controls { justify-content: flex-start; align-items: end; margin: auto 0 10px; padding: 10px; border: 1px solid #31583b; border-radius: 6px; background: #15231a; }
         .sunbringer-embermark-controls label { display: grid; min-width: 210px; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .sunbringer-embermark-controls small { color: #a7b9aa; }
         .rotation-agent-picker { display: grid; gap: 6px; max-width: 320px; margin: 12px 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
-        .rotation-agent-picker select { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
-        .rotation-save-controls { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto minmax(180px, 1.2fr) auto; align-items: end; gap: 9px; margin: 12px 0; }
-        .rotation-save-controls label { display: grid; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
-        .rotation-save-controls input, .rotation-save-controls select { width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .rotation-agent-picker select, .rotation-agent-picker .searchable-select input { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .rotation-save-controls { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto minmax(180px, 1.2fr) auto auto; align-items: end; gap: 9px; margin: 12px 0; }
+        .rotation-save-controls label { margin-bottom: 0; display: grid; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-save-controls > button, .rotation-save-controls .rotation-saved-picker .favorite-toggle { height: 40px; min-height: 40px; box-sizing: border-box; white-space: nowrap; }
+        .rotation-save-controls input, .rotation-save-controls select, .rotation-save-controls .searchable-select input { height: 40px; box-sizing: border-box; width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         @media (max-width: 850px) { .rotation-setup-grid.has-custom-moves, .rotation-setup-grid.has-rotation-order { grid-template-columns: minmax(0, 1fr); } .rotation-setup-right::before { display: none; } .rotation-setup-grid .team-rotation-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .custom-rotation-move-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .custom-move-manager .custom-rotation-preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .rotation-step-list { display: grid; gap: 10px; margin-top: 16px; }
+        .rotation-bottom-actions { margin-top: 14px; }
         .team-rotation-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
         .team-rotation-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #31583b; border-radius: 7px; background: #15231a; }
         .team-rotation-item > div { display: grid; gap: 4px; }
@@ -6103,12 +6532,14 @@ const teamRotationContributions = [
         .rotation-step-actions { display: flex; align-items: center; gap: 6px; } .rotation-step-actions .outline-button { min-width: 32px; padding: 5px 9px; }
         .rotation-step-heading { display: flex; justify-content: space-between; align-items: center; color: #45ef77; }
         .rotation-step label { display: grid; gap: 6px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .searchable-select-option.is-check { display: flex; align-items: center; gap: 9px; }
+        .searchable-select-option input[type="checkbox"] { width: auto; min-width: 15px; margin: 0; padding: 0; accent-color: #45ef77; pointer-events: none; }
         .rotation-step label.rotation-stun-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; } .rotation-step label.rotation-stun-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
         .rotation-step label.rotation-fanged-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; }
         .rotation-step label.rotation-fanged-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
         .rotation-step label.rotation-veil-check { display: flex; align-items: center; align-self: end; gap: 7px; min-height: 35px; color: #45ef77; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 800; }
         .rotation-step label.rotation-veil-check input { width: auto; min-width: 15px; accent-color: #45ef77; }
-        .rotation-step select, .rotation-step input { width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .rotation-step select, .rotation-step input, .rotation-step .searchable-select input { width: 100%; min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .rotation-total.cissia-venom-panel { grid-template-columns: minmax(220px, .85fr) minmax(360px, 1.15fr); align-items: stretch; gap: 0; margin-top: 8px; padding: 10px 14px; } .kit-resource-summary { display: grid; align-content: center; gap: 5px; padding-right: 18px; } .kit-resource-settings { display: flex; align-items: center; gap: 14px; padding-left: 18px; border-left: 1px solid #31503a; } .kit-resource-settings label { display: grid; flex: 1; min-width: 0; gap: 5px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; } .kit-resource-summary span { color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; } .kit-resource-summary strong { color: #45ef77; font-size:calc(18px + var(--user-font-size-delta, 0px)); } .kit-resource-divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid #31503a; } .cissia-venom-panel .number-stepper { width: 100%; } .cissia-venom-panel button { white-space: nowrap; } .rotation-cissia-count { display: grid; align-content: end; gap: 7px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 700; } .rotation-cissia-count strong { color: #45ef77; font-size:calc(20px + var(--user-font-size-delta, 0px)); }
         .rotation-input-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
         .rotation-step-total { display: flex; justify-content: space-between; align-items: center; color: #879a8b; font-size:calc(11px + var(--user-font-size-delta, 0px)); }
@@ -6118,7 +6549,7 @@ const teamRotationContributions = [
         .rotation-total small { color: #829687; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .rotation-page a { color: #45ef77; }
         .rotation-build-picker { display: grid; gap: 5px; max-width: 420px; margin: 12px 0; color: #a9b8ad; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
-        .rotation-build-picker select { padding: 9px 8px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .rotation-build-picker select, .rotation-build-picker .searchable-select input { padding: 9px 8px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .rotation-build-picker small { color: #7f9083; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 400; letter-spacing: 0; }
         @media (max-width: 700px) { .rotation-save-controls { grid-template-columns: 1fr 1fr; } }
         .comparison-page { display: grid; gap: 15px; }
@@ -6161,7 +6592,7 @@ const teamRotationContributions = [
         .comparison-report-heading h3 { margin: 4px 0; color: #f1f2ef; font-size:calc(16px + var(--user-font-size-delta, 0px)); letter-spacing: .3px; }
         .comparison-report-heading p { margin: 0; color: #a6ada8; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-baseline-picker { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #adb8b0; font-size:calc(8px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
-        .comparison-baseline-picker select { min-width: 140px; padding: 6px 8px; border: 1px solid #4e5a52; border-radius: 4px; background: #111714; color: #e0e7e2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .comparison-baseline-picker select, .comparison-baseline-picker .searchable-select input { min-width: 140px; padding: 6px 8px; border: 1px solid #4e5a52; border-radius: 4px; background: #111714; color: #e0e7e2; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .comparison-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
         .comparison-export { padding: 8px 10px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
         .comparison-export:disabled { opacity: .45; cursor: not-allowed; }
@@ -6208,7 +6639,19 @@ const teamRotationContributions = [
         .ether-veil-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 12px; }
         .ether-veil-controls .ether-veil-toggle { flex: 1 1 260px; margin-top: 0; }
         .ether-veil-provider { display: flex; flex-direction: column; gap: 5px; min-width: 180px; padding: 10px 12px; border: 1px solid #365a43; border-radius: 5px; color: #8f9c93; background: #101811; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
-        .ether-veil-provider select { width: 100%; padding: 6px 8px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; }
+        .ether-veil-provider select, .ether-veil-provider .searchable-select input { width: 100%; padding: 6px 8px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; }
+        .ether-veil-picker { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 220px; flex: 1 1 260px; padding: 10px 12px; border: 1px solid #365a43; border-radius: 5px; background: #101811; }
+        .ether-veil-picker-label { color: #8f9c93; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .ether-veil-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; font: inherit; text-align: left; cursor: pointer; }
+        .ether-veil-picker-menu { position: absolute; top: calc(100% - 4px); left: 12px; right: 12px; z-index: 30; display: grid; gap: 2px; padding: 6px; border: 1px solid #365a43; border-radius: 5px; background: #0b100c; box-shadow: 0 8px 22px rgba(0, 0, 0, .55); }
+        .ether-veil-picker-option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; color: #dce9df; cursor: pointer; }
+        .ether-veil-picker-option:hover { background: #17251b; }
+        .ether-veil-picker-option input { width: 16px; height: 16px; accent-color: #45ef77; }
+        .ether-veil-picker-clear { margin-top: 4px; padding: 5px 8px; border: 1px solid #294b32; border-radius: 4px; color: #8f9c93; background: transparent; font: inherit; cursor: pointer; }
+        .ether-veil-picker-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ether-veil-picker.compact { flex: 0 1 220px; min-width: 150px; padding: 4px 8px; }
+        .ether-veil-picker.compact .ether-veil-picker-menu { left: 0; right: auto; min-width: 210px; }
+        .ether-veil-hint { flex: 1 1 220px; margin: 0; align-self: center; color: #8f9c93; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .ether-veil-toggle input { width: 16px; height: 16px; accent-color: #45ef77; }
         .ether-veil-toggle span { display: grid; gap: 3px; }
         .ether-veil-toggle strong { color: #dce7df; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
@@ -6238,14 +6681,42 @@ const teamRotationContributions = [
         .rotation-saved-picker { display: flex; align-items: end; gap: 6px; min-width: 0; }
         .rotation-saved-picker label { flex: 1; min-width: 0; }
         @media (max-width: 620px) { .batch-delete-item { align-items: flex-start; flex-direction: column; } .favorite-entry { grid-template-columns: 38px minmax(0, 1fr) 36px; } .favorite-entry > img, .favorite-entry-icon { width: 38px; height: 38px; } .favorite-entry > .outline-button { grid-column: 2 / 4; justify-self: start; } }
-        .team-presets-panel { min-width: 0; }
-        .team-presets-controls { display: grid; grid-template-columns: minmax(180px, 1fr) 1px minmax(280px, 1.5fr); align-items: stretch; gap: 14px; }
-        .team-presets-save-group, .team-presets-load-group { display: flex; align-items: end; gap: 8px; min-width: 0; }
-        .team-presets-save-group label, .team-presets-load-group label { flex: 1; }
+        .team-presets-panel { min-width: 0; text-align: center; }
+        .team-presets-panel .panel-heading { justify-content: center; text-align: center; }
+        .team-presets-controls { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); align-items: stretch; gap: 18px; width: 100%; margin: 0 auto; }
+        .team-presets-save-group, .team-presets-load-group { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+        .team-presets-save-group { justify-content: flex-end; }
+        .team-presets-load-group { justify-content: flex-start; }
+        .team-presets-save-group label { flex: 0 1 340px; }
+        .team-presets-load-group .team-presets-field { flex: 0 1 380px; }
         .team-presets-divider { align-self: stretch; width: 1px; background: var(--user-border, #285a35); }
-        .team-presets-controls label { display: grid; gap: 5px; min-width: 0; color: #83aa8d; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
-        .team-presets-controls input, .team-presets-controls select { width: 100%; min-width: 0; padding: 9px 8px; }
-        .team-presets-panel > .muted-note { margin-top: 8px; }
+        .team-presets-controls label, .team-presets-field { display: grid; margin: 0; gap: 5px; min-width: 0; text-align: center; color: #83aa8d; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
+        .team-presets-field-label { display: block; }
+        .team-presets-controls input, .team-presets-controls select, .team-presets-controls .searchable-select input { width: 100%; min-width: 0; padding: 9px 8px; text-align: left; }
+        .searchable-select { position: relative; display: block; min-width: 0; width: 100%; }
+        .searchable-select input { width: 100%; padding-right: 26px !important; text-overflow: ellipsis; cursor: text; }
+        .searchable-select.is-disabled input { opacity: .55; cursor: not-allowed; }
+        .searchable-select-caret { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; color: #6c9275; pointer-events: none; transition: color .15s ease; }
+        .searchable-select:hover .searchable-select-caret, .searchable-select:focus-within .searchable-select-caret { color: #39ed70; }
+        .select-chevron { display: block; transition: transform .18s ease; }
+        .select-chevron.is-open { transform: rotate(180deg); }
+        .ether-veil-picker-caret { display: flex; align-items: center; color: #6c9275; }
+        .searchable-select-list { position: fixed; z-index: 9999; overflow-y: auto; padding: 4px; border: 1px solid var(--user-border, #29432f); border-radius: 6px; background: var(--user-control, #101a13); box-shadow: 0 10px 28px #000000aa; text-align: left; box-sizing: border-box; }
+        .searchable-select-option { padding: 8px 9px; border-radius: 4px; color: var(--user-text, #dce9df); font-size: calc(11px + var(--user-font-size-delta, 0px)); font-weight: 600; letter-spacing: 0; line-height: 1.3; cursor: pointer; overflow-wrap: anywhere; }
+        .searchable-select-option.is-highlighted { background: #39ed7026; }
+        .searchable-select-option.is-selected { color: #39ed70; }
+        .searchable-select-option.is-disabled { opacity: .4; cursor: not-allowed; }
+        .searchable-select-empty { padding: 10px; color: #718876; font-size: calc(11px + var(--user-font-size-delta, 0px)); font-weight: 600; letter-spacing: 0; text-align: center; }
+        .saved-character-build-actions .searchable-select { min-width: 200px; }
+        .comparison-baseline-picker .searchable-select { min-width: 140px; }
+        .imported-account-filter .searchable-select { width: min(100%, 320px); }
+        .team-presets-controls .outline-button.danger-button { color: #fff; background: #8f202b; border: 1px solid #df5560; }
+        .team-presets-controls .outline-button.danger-button:hover:not(:disabled) { background: #b52b38; border-color: #ff7780; }
+        .team-presets-controls .outline-button.danger-button:disabled { opacity: .45; }
+        .team-presets-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border: 1px solid #365a43; border-radius: 7px; background: #101811; color: #dce9df; font-size:calc(11px + var(--user-font-size-delta, 0px)); font-weight: 700; }
+        .team-presets-confirm.is-delete { border-color: #df5560; background: #1a1012; }
+        .team-presets-confirm.is-overwrite { border-color: #39ed70; }
+        .team-presets-panel > .muted-note { margin-top: 8px; text-align: center; }
         .team-builder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .team-builder-card { min-width: 0; }
         .team-slot-build-context { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; margin: 0 8px; color: #b4d0bc; text-align: center; }
@@ -6253,7 +6724,7 @@ const teamRotationContributions = [
         .team-slot-build-context span { color: #91a997; font-size: 9px; font-weight: 800; }
         .team-builder-select-agent { min-height: 30px; padding: 6px 9px; font-size: 9px; white-space: nowrap; }
         .team-builder-card > label { display: block; margin-top: 10px; }
-        .team-builder-card select { padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .team-builder-card select, .team-builder-card .searchable-select input { padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .team-builder-card > input { width: 100%; margin-top: 8px; padding: 9px 7px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .team-builder-portrait { display: grid; place-items: center; width: 100%; min-width: 0; min-height: 130px; margin: 12px 0; overflow: hidden; border: 1px solid #31583b; border-radius: 6px; background: radial-gradient(circle, #1b3824, #101811); color: #45ef77; font-size:calc(30px + var(--user-font-size-delta, 0px)); }
         .team-builder-portrait img { display: block; width: 100%; height: auto; max-width: 100%; object-fit: contain; }
@@ -6287,7 +6758,7 @@ const teamRotationContributions = [
         .team-buff-ability-status > small { grid-column: 1 / -1; color: #8f9c93; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .team-buff-row { display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(65px, .4fr) minmax(115px, 1fr) minmax(90px, .7fr); align-items: end; gap: 12px; padding: 10px; border: 1px solid #285a35; border-radius: 6px; background: #101811; }
         .team-buff-row > label { display: grid; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
-        .team-buff-row select, .team-buff-row input[type=number] { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .team-buff-row select, .team-buff-row input[type=number], .team-buff-row .searchable-select input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .team-buff-toggle { display: flex !important; align-items: center; gap: 8px !important; min-height: 35px; color: #e5f1e7 !important; }
         .team-buff-toggle input { accent-color: #45ef77; }
         .team-buff-toggle span { margin-left: auto; color: #91a996; }
@@ -6295,8 +6766,8 @@ const teamRotationContributions = [
         @media (max-width: 650px) { .ability-check-row { grid-template-columns: 1fr; } }
         @media (max-width: 760px) { .team-buff-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 650px) { .team-buff-row { grid-template-columns: 1fr; } }
-        @media (max-width: 760px) { .team-builder-grid, .team-summary-list { grid-template-columns: 1fr; } .team-presets-controls { grid-template-columns: 1fr; } .team-presets-divider { height: 1px; width: 100%; } .team-presets-save-group, .team-presets-load-group { flex-wrap: wrap; } }
-        .team-slot select { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        @media (max-width: 760px) { .team-builder-grid, .team-summary-list { grid-template-columns: 1fr; } .team-presets-controls { grid-template-columns: 1fr; } .team-presets-divider { height: 1px; width: 100%; } .team-presets-save-group, .team-presets-load-group { flex-wrap: wrap; justify-content: center; } .team-presets-save-group label, .team-presets-load-group .team-presets-field { flex: 1 1 100%; } }
+        .team-slot select, .team-slot .searchable-select input { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .muted-note { margin: 12px 0 0; color: #718876; font-size:calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.6; }
         .damage-panel { border-color: #285a35; }
         .total-damage { padding: 16px; text-align: center; border: 1px solid #285a35; border-radius: 8px; background: radial-gradient(ellipse at center, #183321, #101811); }
@@ -6348,7 +6819,7 @@ const teamRotationContributions = [
         .engine-condition-button:disabled { cursor: not-allowed; opacity: .5; }
         .engine-effect-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid #29432f; }
         .engine-effect-controls > label:not(.engine-effect-toggle) { display: grid; gap: 5px; color: #91a997; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
-        .engine-effect-controls select { padding: 7px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .engine-effect-controls select, .engine-effect-controls .searchable-select input { padding: 7px; border: 1px solid #294b32; border-radius: 4px; color: #dce9df; background: #0b100c; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .engine-effect-toggle { display: flex; align-items: center; gap: 7px; grid-column: 1 / -1; padding: 8px; border: 1px solid #29432f; background: #121b14; }
         .engine-effect-toggle input { accent-color: #4af17a; }
         .engine-effect-toggle span { display: grid; gap: 3px; }
@@ -6371,13 +6842,13 @@ const teamRotationContributions = [
         .disc-slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
         .disc-slot { min-width: 0; }
         .disc-slot label { font-size:calc(8px + var(--user-font-size-delta, 0px)); }
-        .disc-slot select { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
+        .disc-slot select, .disc-slot .searchable-select input { padding: 8px 5px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
         .disc-slot .disc-main-label { display: block; margin-top: 6px; color: #94a997; }
         .disc-main-row { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 4px; margin-top: 3px; }
-        .disc-main-row select, .disc-main-row input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .disc-main-row select, .disc-main-row input, .disc-main-row .searchable-select input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
         .disc-substat-list { display: grid; gap: 4px; margin-top: 6px; }
         .disc-substat-row { display: grid; grid-template-columns: minmax(0, 1fr) 54px 24px 24px; gap: 4px; }
-        .disc-substat-row select, .disc-substat-row input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
+        .disc-substat-row select, .disc-substat-row input, .disc-substat-row .searchable-select input { padding: 6px 4px; font-size:calc(8px + var(--user-font-size-delta, 0px)); }
         .disc-roll-count { color: #98b29d; font-size:calc(7px + var(--user-font-size-delta, 0px)); letter-spacing: .35px; }
         .disc-roll-detail { grid-column: 1 / -1; color: #718a76; font-size:calc(7px + var(--user-font-size-delta, 0px)); }
         .fixed-disc-main-stat { display: flex; align-items: center; padding: 6px 4px; color: #4af17a; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
@@ -6436,10 +6907,10 @@ const teamRotationContributions = [
         .database-filter-heading span:last-child { color: #4b8057; }
         .class-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
         .agent-rank-filter { display: grid; grid-template-columns: auto minmax(130px, 220px); align-items: center; gap: 10px; width: fit-content; margin: 0 0 16px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
-        .agent-rank-filter select { width: 100%; padding: 8px 10px; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
+        .agent-rank-filter select, .agent-rank-filter .searchable-select input { width: 100%; padding: 8px 10px; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
         .agent-database-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 10px; }
         .agent-database-filters label { display: grid; min-width: 180px; gap: 6px; color: #76917c; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
-        .agent-database-filters select { width: 100%; padding: 8px 10px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
+        .agent-database-filters select, .agent-database-filters .searchable-select input { width: 100%; padding: 8px 10px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; font-size:calc(10px + var(--user-font-size-delta, 0px)); letter-spacing: 0; }
         .agent-database-filters input { width: min(280px, 100%); padding: 8px 10px; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .database-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
         .class-chip { padding: 8px 13px; border: 1px solid #27442e; border-radius: 20px; color: #9ab6a0; background: #111c14; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
@@ -6456,14 +6927,14 @@ const teamRotationContributions = [
         .custom-agent-icon-preview img { width: 58px; height: 58px; border: 1px solid #31583b; border-radius: 7px; background: #101811; object-fit: contain; }
         .custom-agent-class { width: 100%; margin-top: 16px; }
         .custom-agent-class strong { color: #4af17a; font-size:calc(12px + var(--user-font-size-delta, 0px)); }
-        .custom-agent-class select { width: 100%; min-width: 0; padding: 11px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-agent-class select, .custom-agent-class .searchable-select input { width: 100%; min-width: 0; padding: 11px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .custom-agent-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 30px; padding: 5px 10px; border: 1px solid #39734a; border-radius: 5px; color: #9cebb1; background: #14281a; font-size:calc(8px + var(--user-font-size-delta, 0px)); letter-spacing: .5px; }
         .custom-agent-edit:hover { border-color: #39ed70; color: #39ed70; background: #193522; }
         .custom-agent-void-hunter { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-void-hunter input { width: 16px; height: 16px; accent-color: #39ed70; }
         .custom-additional-ability-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; padding: 14px; border: 1px solid #294b32; border-radius: 7px; background: #0c140e; }
         .custom-additional-ability-fields label { display: flex; flex-direction: column; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
-        .custom-additional-ability-fields input, .custom-additional-ability-fields select { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-additional-ability-fields input, .custom-additional-ability-fields select, .custom-additional-ability-fields .searchable-select input { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .custom-ability-triggers { display: flex; flex-direction: column; grid-column: 1 / -1; gap: 8px; }
         .custom-ability-trigger-row { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(160px, .7fr) auto; align-items: end; gap: 10px; }
         .custom-ability-add { align-self: flex-start; padding: 8px 12px; font-size:calc(9px + var(--user-font-size-delta, 0px)); }
@@ -6477,7 +6948,7 @@ const teamRotationContributions = [
         .custom-veil-buff { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #294b32; border-radius: 6px; background: #101a13; }
         .custom-veil-buff > strong { grid-column: 1 / -1; color: #39ed70; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .custom-veil-buff > label { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #91a997; font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .6px; }
-        .custom-veil-buff input, .custom-veil-buff select { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
+        .custom-veil-buff input, .custom-veil-buff select, .custom-veil-buff .searchable-select input { min-width: 0; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: #dce9df; background: #0b100c; }
         .ether-veil-description { grid-column: 1 / -1; margin: 0; color: #a7bcae; font-size:calc(11px + var(--user-font-size-delta, 0px)); line-height: 1.55; }
         .ether-veil-description strong { color: #39ed70; }
         .custom-ability-buff { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; gap: 10px; padding: 12px; border: 1px solid #294b32; border-radius: 6px; background: #101a13; }
@@ -6611,7 +7082,7 @@ const teamRotationContributions = [
         .app-shell .sidebar .side-label, .app-shell .sidebar .nav-item, .app-shell .sidebar .sidebar-bottom { font-size: calc(12px + var(--user-font-size-delta, 0px)); }
         .app-shell .sidebar .nav-icon { font-size: calc(17px + var(--user-font-size-delta, 0px)); }
         .app-shell .main-area .panel { background: var(--user-panel-paint, var(--user-panel, #0d140f)) !important; border-color: var(--user-border, #1e3825); }
-        .app-shell .main-area input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .app-shell .main-area select, .app-shell .main-area textarea { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #29432f); }
+        .app-shell .main-area input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), .app-shell .main-area select, .app-shell .main-area textarea, .app-shell .main-area .searchable-select input { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #29432f); }
         .app-shell .main-area .outline-button { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #294b32); }
         .app-shell .sidebar .nav-item.active:not(.gradient-active-text) { color: var(--user-sidebar-active-text, var(--user-accent, #39ed70)); }
         .appearance-page { display: grid; gap: 15px; }
@@ -6720,7 +7191,7 @@ const teamRotationContributions = [
         .comparison-image-outline-size { display: flex; align-items: center; gap: 8px; }
         .comparison-image-outline-size input { flex: 1; accent-color: var(--user-accent, #39ed70); }
         .comparison-agent-border-size input { padding: 0 !important; border: 0 !important; accent-color: var(--user-accent, #39ed70); }
-        .comparison-agent-position select { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
+        .comparison-agent-position select, .comparison-agent-position .searchable-select input { width: 100%; padding: 9px; border: 1px solid #294b32; border-radius: 5px; color: var(--user-text, #e8eee9); background: #0b100c; font-size:calc(13px + var(--user-font-size-delta, 0px)); }
         .comparison-agent-position small { grid-column: auto; }
         .comparison-right-panel-editor { flex: 1 0 100%; width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(220px, 240px) minmax(0, 1fr); align-items: start; justify-items: stretch; gap: 10px 18px; padding: 10px; border: 1px solid #294b32; border-radius: 6px; background: #080d09; }
         .comparison-right-panel-actions { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
