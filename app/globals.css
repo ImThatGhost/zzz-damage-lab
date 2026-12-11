@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Luckiest+Guy&family=Quicksand:wght@600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Luckiest+Guy&family=Quicksand:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 :root {
   --bg: #100d18;
@@ -15,7 +15,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
-body { font-family: 'Quicksand', sans-serif; font-weight: 600; }
+body { font-family: 'Quicksand', sans-serif; font-weight: 700; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 .app-shell { min-height: 100vh; display: flex; background: radial-gradient(ellipse at 78% 0%, #241735 0%, #100d18 42%); }
