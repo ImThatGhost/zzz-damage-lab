@@ -39,8 +39,8 @@ declare global { interface Window { google?: GoogleIdentityApi } }
 type GradientStyle = "linear" | "circle";
 type GradientControlSettings = { enabled: boolean; colors: string[]; style: GradientStyle; angle: number; radius: number; x: number; y: number };
 const gradientControl = (color: string): GradientControlSettings => ({ enabled: false, colors: [color, color], style: "linear", angle: 135, radius: 75, x: 50, y: 50 });
-type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string };
-const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "" };
+type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string; mutedText: string; sidebarText: string; card: string; outlineButtonText: string; dangerButton: string; primaryButtonText: string; slotCenter: string; slotEdge: string };
+const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "", mutedText: "#91a997", sidebarText: "#9eafa1", card: "#101811", outlineButtonText: "#b9cbbd", dangerButton: "#8f202b", primaryButtonText: "#061009", slotCenter: "#1b3824", slotEdge: "#101811" };
 type ComparisonImageAppearance = Pick<AppearanceSettings, "accent" | "background" | "gradient" | "gradientColors" | "gradientStyle" | "gradientAngle" | "gradientRadius" | "gradientX" | "gradientY" | "panel" | "panelGradient" | "text" | "textOutline" | "textOutlineColor" | "textOutlineWidth"> & { panelBorder: string; portraitBorderColor: string; portraitBorderWidth: number; singleAgentPortraitPosition: "right" | "build" | "panel"; rightPanelImage: string; rightPanelImageWidth: number; rightPanelImageHeight: number; panelImageX: number; panelImageY: number; panelImageZoom: number; rightPanelArtistCredit: string; panelPortraitX: number; panelPortraitY: number; panelPortraitSize: number };
 type ComparisonLayerKey = "header" | "builds" | "sideArt" | "footer";
 type ComparisonLayerLayout = Record<ComparisonLayerKey, { x: number; y: number; scale: number }>;
@@ -1554,6 +1554,14 @@ export default function Home() {
           fontScale: typeof parsed.fontScale === "number" ? Math.max(0.75, Math.min(1.5, parsed.fontScale)) : defaultAppearance.fontScale,
           sidebarFontScale: typeof parsed.sidebarFontScale === "number" ? Math.max(0.75, Math.min(1.5, parsed.sidebarFontScale <= 1.25 ? 1.4 : parsed.sidebarFontScale)) : defaultAppearance.sidebarFontScale,
           labelAccent: validColor(parsed.labelAccent, defaultAppearance.labelAccent),
+          mutedText: validColor(parsed.mutedText, defaultAppearance.mutedText),
+          sidebarText: validColor(parsed.sidebarText, defaultAppearance.sidebarText),
+          card: validColor(parsed.card, defaultAppearance.card),
+          outlineButtonText: validColor(parsed.outlineButtonText, defaultAppearance.outlineButtonText),
+          dangerButton: validColor(parsed.dangerButton, defaultAppearance.dangerButton),
+          primaryButtonText: validColor(parsed.primaryButtonText, defaultAppearance.primaryButtonText),
+          slotCenter: validColor(parsed.slotCenter, defaultAppearance.slotCenter),
+          slotEdge: validColor(parsed.slotEdge, defaultAppearance.slotEdge),
           labelAccentGradient: parseGradientControl(parsed.labelAccentGradient, validColor(parsed.labelAccent, defaultAppearance.labelAccent)),
           sidebarActiveBackground: validColor(parsed.sidebarActiveBackground, defaultAppearance.sidebarActiveBackground),
           sidebarActiveBackgroundGradient: parseGradientControl(parsed.sidebarActiveBackgroundGradient, validColor(parsed.sidebarActiveBackground, defaultAppearance.sidebarActiveBackground)),
@@ -4558,6 +4566,14 @@ const teamRotationContributions = [
       "--user-panel-paint": appearance.panelGradient.enabled ? appearanceGradient(appearance.panelGradient.colors, appearance.panelGradient.style, appearance.panelGradient.angle, appearance.panelGradient.radius, appearance.panelGradient.x, appearance.panelGradient.y) : appearance.panel,
       "--user-control": appearance.control,
       "--user-border": appearance.border,
+      "--user-muted-text": appearance.mutedText,
+      "--user-sidebar-text": appearance.sidebarText,
+      "--user-card": appearance.card,
+      "--user-outline-button-text": appearance.outlineButtonText,
+      "--user-danger-button": appearance.dangerButton,
+      "--user-primary-button-text": appearance.primaryButtonText,
+      "--user-slot-center": appearance.slotCenter,
+      "--user-slot-edge": appearance.slotEdge,
       "--user-font-size-scale": appearance.fontScale,
       "--user-sidebar-font-size-scale": appearance.sidebarFontScale,
       "--user-font-size-delta": `${(appearance.fontScale - 1) * 12}px`,
@@ -6633,6 +6649,23 @@ const teamRotationContributions = [
                 <div className="appearance-theme-picker"><ThemeColorPicker label="PANEL COLOR" color={appearance.panel} settings={appearance.panelGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, panel: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, panelGradient: { ...previous.panelGradient, ...patch } }))} /><code>{appearance.panel.toUpperCase()}</code></div>
                 <label className="appearance-color-control">INPUT COLOR<div><DraggableColorPicker value={appearance.control} label="input and control" onChange={(value) => setAppearance((previous) => ({ ...previous, control: value }))} /><code>{appearance.control.toUpperCase()}</code></div></label>
                 <label className="appearance-color-control">BORDER COLOR<div><DraggableColorPicker value={appearance.border} label="border" onChange={(value) => setAppearance((previous) => ({ ...previous, border: value }))} /><code>{appearance.border.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">SECONDARY TEXT<div><DraggableColorPicker value={appearance.mutedText} label="secondary text" onChange={(value) => setAppearance((previous) => ({ ...previous, mutedText: value }))} /><code>{appearance.mutedText.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">SIDEBAR MENU TEXT<div><DraggableColorPicker value={appearance.sidebarText} label="sidebar menu text" onChange={(value) => setAppearance((previous) => ({ ...previous, sidebarText: value }))} /><code>{appearance.sidebarText.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">CARD COLOR<div><DraggableColorPicker value={appearance.card} label="card" onChange={(value) => setAppearance((previous) => ({ ...previous, card: value }))} /><code>{appearance.card.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">OUTLINE BUTTON TEXT<div><DraggableColorPicker value={appearance.outlineButtonText} label="outline button text" onChange={(value) => setAppearance((previous) => ({ ...previous, outlineButtonText: value }))} /><code>{appearance.outlineButtonText.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">GREEN BUTTON TEXT<div><DraggableColorPicker value={appearance.primaryButtonText} label="primary button text" onChange={(value) => setAppearance((previous) => ({ ...previous, primaryButtonText: value }))} /><code>{appearance.primaryButtonText.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">DANGER BUTTON<div><DraggableColorPicker value={appearance.dangerButton} label="danger button" onChange={(value) => setAppearance((previous) => ({ ...previous, dangerButton: value }))} /><code>{appearance.dangerButton.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">EMPTY SLOT CENTER<div><DraggableColorPicker value={appearance.slotCenter} label="empty slot center" onChange={(value) => setAppearance((previous) => ({ ...previous, slotCenter: value }))} /><code>{appearance.slotCenter.toUpperCase()}</code></div></label>
+                <label className="appearance-color-control">EMPTY SLOT EDGE<div><DraggableColorPicker value={appearance.slotEdge} label="empty slot edge" onChange={(value) => setAppearance((previous) => ({ ...previous, slotEdge: value }))} /><code>{appearance.slotEdge.toUpperCase()}</code></div></label>
+                <div className="appearance-live-preview" aria-label="Live preview of the colors above">
+                  <span className="appearance-live-preview-title">LIVE PREVIEW</span>
+                  <div className="appearance-live-preview-grid">
+                    <div className="appearance-live-preview-item appearance-live-preview-sidebar"><small>SIDEBAR MENU TEXT</small><button type="button" tabIndex={-1} className="nav-item"><span className="nav-label">Inactive item</span></button><button type="button" tabIndex={-1} className="nav-item active"><span className="nav-label">Active item</span></button></div>
+                    <div className="appearance-live-preview-item"><small>CARD COLOR · SECONDARY TEXT</small><div className="showcase-build-card"><strong>Agent name</strong><p>Secondary text sample · Build #1 | Mindscape: M0</p></div></div>
+                    <div className="appearance-live-preview-item"><small>BUTTONS</small><div className="appearance-live-preview-buttons"><button type="button" tabIndex={-1} className="outline-button">OUTLINE</button><button type="button" tabIndex={-1} className="green-button">GREEN</button><button type="button" tabIndex={-1} className="danger-button">DANGER</button><span className="tag">BADGE</span></div></div>
+                    <div className="appearance-live-preview-item"><small>EMPTY SLOT CENTER · EDGE</small><div className="team-builder-portrait appearance-live-preview-slot">+</div></div>
+                  </div>
+                </div>
                 <label className="appearance-size-control">WEBSITE TEXT SIZE <div><input type="range" min="0.75" max="1.5" step="0.05" value={appearance.fontScale} onChange={(event) => setAppearance((previous) => ({ ...previous, fontScale: Number(event.target.value) }))} /><output>{Math.round(appearance.fontScale * 100)}%</output></div></label>
                 <label className="appearance-size-control">SIDEBAR TEXT SIZE <div><input type="range" min="0.75" max="1.5" step="0.05" value={appearance.sidebarFontScale} onChange={(event) => setAppearance((previous) => ({ ...previous, sidebarFontScale: Number(event.target.value) }))} /><output>{Math.round(appearance.sidebarFontScale * 100)}%</output></div></label>
                 <div className="appearance-theme-picker"><ThemeColorPicker label="SECTION LABELS & BADGES" color={appearance.labelAccent} settings={appearance.labelAccentGradient} onColorChange={(value) => setAppearance((previous) => ({ ...previous, labelAccent: value }))} onSettingsChange={(patch) => setAppearance((previous) => ({ ...previous, labelAccentGradient: { ...previous.labelAccentGradient, ...patch } }))} /><code>{appearance.labelAccent.toUpperCase()}</code></div>
@@ -7541,6 +7574,25 @@ const teamRotationContributions = [
         .label-accent-gradient .tag, .label-accent-gradient .live-tag { background-image: var(--user-label-gradient); }
         .nav-item.active.gradient-active-text .nav-icon, .nav-item.active.gradient-active-text .nav-label { background: var(--user-sidebar-active-text); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
         .green-button { color: #061009; }
+        .appearance-live-preview { grid-column: 1 / -1; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 10px; padding: 20px; border: 1px solid var(--user-border, #1e3825); border-radius: 8px; background: var(--user-panel, #0d140f); }
+        .appearance-live-preview, .appearance-live-preview * { pointer-events: none; }
+        .appearance-live-preview-title { color: var(--user-label-accent, #6c9275); font-size: 10px; font-weight: 800; letter-spacing: .8px; }
+        .appearance-live-preview-grid { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 20px; align-items: start; }
+        .appearance-live-preview-item { display: grid; gap: 12px; min-width: 0; }
+        .appearance-live-preview-item > small { color: var(--user-muted-text, #91a997); font-size: 9px; font-weight: 800; letter-spacing: .6px; }
+        .appearance-live-preview-sidebar { gap: 8px; padding: 14px; border-radius: 8px; background: var(--user-sidebar, #0c110d); }
+        .appearance-live-preview-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .appearance-live-preview-slot { min-height: 96px !important; margin: 0 !important; }
+        .nav-item { color: var(--user-sidebar-text, #9eafa1); }
+        .team-builder-portrait, .slot-portrait, .rotation-custom-agent-picture, .engine-portrait, .disc-portrait { background: radial-gradient(circle, var(--user-slot-center, #1b3824), var(--user-slot-edge, #101811)); }
+        .portrait-placeholder { background: radial-gradient(ellipse at center, var(--user-slot-center, #1a3522) 0%, var(--user-slot-edge, #0d170f) 75%); }
+        .showcase-build-heading small, .showcase-build-card p, .welcome-row p, .panel-heading p, .empty-database p, .appearance-color-control { color: var(--user-muted-text, #91a997); }
+        .showcase-build-card, .outline-button, .imported-filter-chip, .imported-build-star { background-color: var(--user-card, #101811); }
+        .outline-button, .imported-filter-chip { color: var(--user-outline-button-text, #b9cbbd); }
+        .outline-button:hover { color: var(--user-accent, #4af17a); }
+        .green-button { color: var(--user-primary-button-text, #061009); }
+        .danger-button, .team-presets-controls .outline-button.danger-button { background: var(--user-danger-button, #8f202b); border-color: color-mix(in srgb, var(--user-danger-button, #8f202b) 60%, #ffffff); color: #fff; }
+        .danger-button:hover:not(:disabled), .team-presets-controls .outline-button.danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--user-danger-button, #8f202b) 78%, #ffffff); border-color: color-mix(in srgb, var(--user-danger-button, #8f202b) 45%, #ffffff); }
         .main-area h1, .main-area h2, .main-area h3, .main-area p, .main-area label, .main-area .outline-button, .sidebar .nav-item, .brand-name { color: var(--user-text, #e8eee9); }
         .main-area .section-kicker, .main-area .showcase-import-status, .main-area .tag, .main-area .green-button { color: var(--user-accent, #39ed70); }
         .main-area .green-button { color: #061009; }
@@ -7558,14 +7610,14 @@ const teamRotationContributions = [
         .app-shell .main-area .outline-button { color: var(--user-text, #e8eee9); background-color: var(--user-control, #101a13); border-color: var(--user-border, #294b32); }
         .app-shell .sidebar .nav-item.active:not(.gradient-active-text) { color: var(--user-sidebar-active-text, var(--user-accent, #39ed70)); }
         .appearance-page { display: grid; gap: 15px; }
-        .appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 20px; }
         .appearance-theme-picker { display: grid; align-content: start; gap: 5px; }
         .appearance-theme-picker > code { padding-left: 2px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); }
         .appearance-size-control { display: grid; align-content: start; gap: 7px; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .appearance-size-control > div { display: flex; align-items: center; gap: 9px; min-height: 40px; }
         .appearance-size-control input { flex: 1; accent-color: var(--user-accent, #39ed70); }
         .appearance-size-control output { min-width: 38px; color: var(--user-text, #e8eee9); font-size:calc(10px + var(--user-font-size-delta, 0px)); text-align: right; }
-        .appearance-color-control { display: grid; align-content: start; gap: 7px; margin: 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
+        .appearance-color-control { display: grid; align-content: start; gap: 10px; margin: 0; color: #91a997; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .appearance-color-control > div { display: flex; align-items: center; gap: 9px; }
         .appearance-color-control input[type="color"] { width: 48px; height: 34px; padding: 2px; border: 1px solid #294b32; border-radius: 5px; background: #101811; cursor: pointer; }
         .appearance-color-control code { color: var(--user-text, #e8eee9); font-size:calc(11px + var(--user-font-size-delta, 0px)); }
