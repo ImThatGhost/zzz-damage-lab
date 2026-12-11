@@ -67,6 +67,8 @@ function readComparisonPanelImage(file: File, onRead: (dataUrl: string, width: n
   };
   reader.readAsDataURL(file);
 }
+const TEMPLATE_IMAGE_COLORS = ["#39e56e", "#000000", "#171d19", "#0e120f", "#19231c", "#25352a"];
+const keepColor = (color: string) => TEMPLATE_IMAGE_COLORS.includes(color.toLowerCase()) ? `__KEEP_${color.slice(1).toLowerCase()}__` : color;
 const appearanceGradient = (colors: string[], style: GradientStyle, angle = 135, radius = 75, x = 50, y = 50) => {
   const stops = colors.length > 1 ? colors : [colors[0] ?? "#080b09", "#14251a"];
   const colorList = stops.join(", ");
@@ -320,6 +322,10 @@ function DraggableColorPicker({ value, onChange, label }: { value: string; onCha
   </div>;
 }
 
+function GradientNumberInput({ value, min, max, label, onCommit }: { value: number; min: number; max: number; label: string; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input aria-label={label} type="number" min={min} max={max} value={draft ?? String(value)} onFocus={(event) => event.currentTarget.select()} onChange={(event) => { const text = event.target.value; setDraft(text); const num = Number(text); if (text !== "" && Number.isFinite(num)) onCommit(Math.max(min, Math.min(max, num))); }} onBlur={() => setDraft(null)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
+}
 function AppearanceColorPicker({ label, solidColor, gradientColors, gradient, gradientStyle, gradientAngle, gradientRadius, gradientX, gradientY, onSolidChange, onGradientChange, onGradientColorsChange, onGradientStyleChange, onGradientAngleChange, onGradientRadiusChange, onGradientPositionChange }: {
   label: string; solidColor: string; gradientColors: string[]; gradient: boolean; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number;
   onSolidChange: (value: string) => void; onGradientChange: (value: boolean) => void;
@@ -343,8 +349,8 @@ function AppearanceColorPicker({ label, solidColor, gradientColors, gradient, gr
         <div className="background-gradient-stops">{safeColors.map((color, index) => <div className={`background-gradient-stop ${draggedStopIndex === index ? "dragging" : ""} ${dragOverStopIndex === index ? "drop-target" : ""}`} key={index} onDragEnter={() => setDragOverStopIndex(index)} onDragOver={(event) => { event.preventDefault(); setDragOverStopIndex(index); }} onDrop={(event) => { event.preventDefault(); const sourceIndex = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(sourceIndex) && sourceIndex !== index) { const colors = [...safeColors]; const [movedColor] = colors.splice(sourceIndex, 1); colors.splice(index, 0, movedColor); onGradientColorsChange(colors); } setDraggedStopIndex(null); setDragOverStopIndex(null); }}><button type="button" className="background-stop-drag" draggable aria-label={`Drag gradient color ${index + 1} to reorder`} title="Drag to reorder" onDragStart={(event) => { setDraggedStopIndex(index); setDragOverStopIndex(null); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)); }} onDragEnd={() => { setDraggedStopIndex(null); setDragOverStopIndex(null); }}>⠿</button><DraggableColorPicker value={color} onChange={(value) => updateColor(index, value)} label={`gradient color ${index + 1}`} />{safeColors.length > 2 && <button type="button" className="background-stop-remove" aria-label={`Remove gradient color ${index + 1}`} onClick={() => onGradientColorsChange(safeColors.filter((_, colorIndex) => colorIndex !== index))}>×</button>}</div>)}{safeColors.length < 4 && <button type="button" className="background-gradient-add" aria-label="Add gradient color" onClick={() => onGradientColorsChange([...safeColors, safeColors[safeColors.length - 1] ?? "#ffffff"])}>+</button>}</div>
         <strong className="background-popup-section-title">Style</strong>
         <div className="background-gradient-styles">{gradientStyles.map((style) => <button type="button" key={style.id} title={style.label} aria-label={style.label} aria-pressed={gradientStyle === style.id} className={gradientStyle === style.id ? "selected" : ""} onClick={() => { onGradientStyleChange(style.id); onGradientChange(true); }}><span style={{ background: appearanceGradient(safeColors, style.id, gradientAngle, gradientRadius, gradientX, gradientY) }} />{style.label}</button>)}</div>
-        {gradientStyle === "linear" && <label className="gradient-angle-control"><span>Angle</span><input type="range" min="0" max="360" value={gradientAngle} onChange={(event) => onGradientAngleChange(Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient angle`} type="number" min="0" max="360" value={gradientAngle} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientAngleChange(Math.max(0, Math.min(360, value))); }} />°</span></label>}
-        {gradientStyle === "circle" && <><label className="gradient-angle-control"><span>Circle size</span><input type="range" min="10" max="200" value={gradientRadius} onChange={(event) => onGradientRadiusChange(Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient circle size`} type="number" min="10" max="200" value={gradientRadius} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientRadiusChange(Math.max(10, Math.min(200, value))); }} />%</span></label>{(["x", "y"] as const).map((axis) => { const position = axis === "x" ? gradientX : gradientY; return <label className="gradient-angle-control" key={axis}><span>{axis === "x" ? "Circle position X" : "Circle position Y"}</span><input type="range" min="0" max="100" value={position} onChange={(event) => onGradientPositionChange(axis, Number(event.target.value))} /><span className="gradient-manual-value"><input aria-label={`${label} gradient circle ${axis === "x" ? "horizontal" : "vertical"} position`} type="number" min="0" max="100" value={position} onChange={(event) => { const value = Number(event.target.value); if (event.target.value !== "" && Number.isFinite(value)) onGradientPositionChange(axis, Math.max(0, Math.min(100, value))); }} />%</span></label>; })}</>}
+        {gradientStyle === "linear" && <label className="gradient-angle-control"><span>Angle</span><input type="range" min="0" max="360" value={gradientAngle} onChange={(event) => onGradientAngleChange(Number(event.target.value))} /><span className="gradient-manual-value"><GradientNumberInput label={`${label} gradient angle`} min={0} max={360} value={gradientAngle} onCommit={onGradientAngleChange} />°</span></label>}
+        {gradientStyle === "circle" && <><label className="gradient-angle-control"><span>Circle size</span><input type="range" min="10" max="200" value={gradientRadius} onChange={(event) => onGradientRadiusChange(Number(event.target.value))} /><span className="gradient-manual-value"><GradientNumberInput label={`${label} gradient circle size`} min={10} max={200} value={gradientRadius} onCommit={onGradientRadiusChange} />%</span></label>{(["x", "y"] as const).map((axis) => { const position = axis === "x" ? gradientX : gradientY; return <label className="gradient-angle-control" key={axis}><span>{axis === "x" ? "Circle position X" : "Circle position Y"}</span><input type="range" min="0" max="100" value={position} onChange={(event) => onGradientPositionChange(axis, Number(event.target.value))} /><span className="gradient-manual-value"><GradientNumberInput label={`${label} gradient circle ${axis === "x" ? "horizontal" : "vertical"} position`} min={0} max={100} value={position} onCommit={(next) => onGradientPositionChange(axis, next)} />%</span></label>; })}</>}
       </>}
     </section>}
   </div></div>;
@@ -1072,6 +1078,19 @@ const driveMainStatValues: Record<string, number> = {
   "Crit Rate": 24, "Crit DMG": 48, "Anomaly Proficiency": 92,
   "PEN Ratio": 24, "Anomaly Mastery": 30, "Energy Regen": 60, "Impact%": 18,
 };
+const driveMainStatCap = (stat: string): number | undefined => stat === "Elemental DMG%" ? 30 : driveMainStatValues[stat];
+// Imported discs sometimes arrive at level-0 values (1/4 of max) or as raw 0.01%-unit numbers; bring them to the S-rank Lv.15 cap.
+const capImportedMainStat = (stat: string, value: number) => {
+  const cap = driveMainStatCap(stat);
+  if (!cap) return value;
+  if (!Number.isFinite(value) || value <= 0) return cap;
+  if (Math.abs(value * 4 - cap) < cap * 0.02) return cap;
+  return Math.min(value, cap);
+};
+const importedBuildSortOptions = [{ id: "RECENT", label: "Recently imported" }, { id: "OLDEST", label: "Oldest first" }, { id: "AGENT_AZ", label: "Agent A–Z" }, { id: "AGENT_ZA", label: "Agent Z–A" }, { id: "MINDSCAPE_HIGH", label: "Mindscape high → low" }, { id: "MINDSCAPE_LOW", label: "Mindscape low → high" }] as const;
+type ImportedBuildSort = typeof importedBuildSortOptions[number]["id"];
+const importedBuildTimestamp = (build: { id: string }) => Number(build.id.match(/-(\d{13})-\d+$/)?.[1]) || 0;
+const importedBuildMindscapeNumber = (build: { mindscape: string }) => Number(String(build.mindscape).replace(/\D/g, "")) || 0;
 const normalizeImportedBuildMainStats = (build: SavedCharacterBuild): SavedCharacterBuild => {
   if (!isEnkaImportedBuild(build)) return build;
   const discMainStats = build.discMainStats.map((item, slot) => {
@@ -1082,6 +1101,7 @@ const normalizeImportedBuildMainStats = (build: SavedCharacterBuild): SavedChara
     const value = Number(item.value);
     // Earlier importer versions stored Enka's 0.01%-unit Electric DMG base value directly.
     if (item.stat === "Elemental DMG%" && value > 100 && value <= 10000) return { ...item, value: String(Number((value / (value <= 1000 ? 25 : 100)).toFixed(2))) };
+    if (item.stat && Number.isFinite(value)) { const capped = String(capImportedMainStat(item.stat, value)); return capped === item.value ? item : { ...item, value: capped }; }
     return item;
   });
   return discMainStats.every((item, index) => item.stat === build.discMainStats[index]?.stat && item.value === build.discMainStats[index]?.value)
@@ -1322,6 +1342,11 @@ export default function Home() {
   const [isBatchSavingImportedBuilds, setIsBatchSavingImportedBuilds] = useState(false);
   const [importAccountFilter, setImportAccountFilter] = useState("ALL_ACCOUNTS");
   const [importedBuildSearch, setImportedBuildSearch] = useState("");
+  const [importedBuildSort, setImportedBuildSort] = useState<ImportedBuildSort>("RECENT");
+  const [importedFavoritesFirst, setImportedFavoritesFirst] = useState(true);
+  const [importedFavoritesOnly, setImportedFavoritesOnly] = useState(false);
+  const [importedMindscapeFilter, setImportedMindscapeFilter] = useState("ANY");
+  const [importedSpecialtyFilter, setImportedSpecialtyFilter] = useState("ANY");
   const [appearance, setAppearance] = useState<AppearanceSettings>(defaultAppearance);
   const [appearanceReady, setAppearanceReady] = useState(false);
   const [fontUploadStatus, setFontUploadStatus] = useState("");
@@ -1412,7 +1437,7 @@ export default function Home() {
   const [savedRotationsReady, setSavedRotationsReady] = useState(false);
   const [rotationName, setRotationName] = useState("My Rotation");
   const [selectedRotationId, setSelectedRotationId] = useState("");
-  const [comparisonBuilds, setComparisonBuilds] = useState<Array<{ name: string; notes?: string; agent: string; mindscape?: string; element: string; specialty: string; engine: string; engineRefinement?: string; engineEffect?: string; team: string[]; teamMindscapes?: string[]; teamLoadouts?: TeamShowcaseLoadout[]; bangboo?: string; teamRotationContributions?: Array<{ agent: string; damage: number }>; rotationOrder?: string[]; driveSets: string[]; driveSetGroups?: DriveSetGroup[]; stats: Record<string, string>; selectedSubstats?: Array<{ stat: string; value: string }>; damage: number; rotationName: string; rotationDamage: number; rotationDurationSeconds: number; damageBasis: string; anomalyCanCrit?: boolean; skillMultiplier: string; damageTarget: string } | null>>([null, null]);
+  const [comparisonBuilds, setComparisonBuilds] = useState<Array<{ name: string; notes?: string; agent: string; mindscape?: string; element: string; specialty: string; engine: string; engineRefinement?: string; engineEffect?: string; team: string[]; teamMindscapes?: string[]; teamLoadouts?: TeamShowcaseLoadout[]; bangboo?: string; bangbooCore?: number; teamRotationContributions?: Array<{ agent: string; damage: number }>; rotationOrder?: string[]; driveSets: string[]; driveSetGroups?: DriveSetGroup[]; stats: Record<string, string>; selectedSubstats?: Array<{ stat: string; value: string }>; damage: number; rotationName: string; rotationDamage: number; rotationDurationSeconds: number; damageBasis: string; anomalyCanCrit?: boolean; skillMultiplier: string; damageTarget: string } | null>>([null, null]);
   const [comparisonBuildNames, setComparisonBuildNames] = useState(["Build A", "Build B"]);
   const [comparisonBuildNotes, setComparisonBuildNotes] = useState(["", ""]);
   const [comparisonBaselineIndex, setComparisonBaselineIndex] = useState(0);
@@ -3104,6 +3129,9 @@ const actionCritMultiplier =
     const agentComparison = new Set(capturedBuilds.map(({ snapshot }) => snapshot!.agent)).size > 1;
     const rowHasAgentIdentity = agentComparison || (!agentComparison && comparisonImageAppearance.singleAgentPortraitPosition === "build");
     const showRightImagePanel = !agentComparison && comparisonImageAppearance.singleAgentPortraitPosition === "panel";
+    const newHeaderLayout = !agentComparison && comparisonImageAppearance.singleAgentPortraitPosition === "build";
+    const websiteName = "ZZZ Damage Lab";
+    const hideOneHit = newHeaderLayout && !capturedBuilds.some(({ snapshot }) => (snapshot?.damage ?? 0) > 0);
     const artworkUrls = capturedBuilds.flatMap(({ snapshot }) => {
       const item = snapshot!;
       const team = (item.team.filter(Boolean).length ? item.team.filter(Boolean) : [item.agent]).map((name) => allAgents.find((agent) => agent.name === name)?.portrait ?? "");
@@ -3119,6 +3147,8 @@ const actionCritMultiplier =
     });
     const testedBuild = baseline ?? capturedBuilds[0]?.snapshot;
     if (testedBuild) artworkUrls.push(allAgents.find((agent) => agent.name === testedBuild.agent)?.portrait ?? "");
+    const testedBangbooName = testedBuild?.bangboo?.trim() ?? "";
+    for (const name of new Set(capturedBuilds.map(({ snapshot }) => snapshot?.bangboo?.trim() ?? "").filter(Boolean))) artworkUrls.push(bangbooLocalIcon(name), bangbooCoreInfo(name)?.icon ?? "");
     const artwork = new Map<string, string>();
     await Promise.all([...new Set(artworkUrls.filter(Boolean))].map(async (url) => {
       try {
@@ -3139,19 +3169,34 @@ const actionCritMultiplier =
     const width = showRightImagePanel ? 1770 : 1500;
     const headerHeight = 190;
     const rowHeight = 260;
+    const bangbooRingWidth = Math.max(2, comparisonImageAppearance.portraitBorderWidth);
+    let bangbooClipCounter = 0;
+    const bangbooIconFor = (name: string) => imageFor(bangbooLocalIcon(name)) || imageFor(bangbooCoreInfo(name)?.icon ?? "");
+    const bangbooRingIcon = (name: string, cx: number, top: number, size: number) => {
+      const id = `bangboo-clip-${++bangbooClipCounter}`;
+      const r = size / 2;
+      const cy = top + r;
+      const icon = bangbooIconFor(name);
+      const inner = r - bangbooRingWidth / 2;
+      return `<defs><clipPath id="${id}"><circle cx="${cx}" cy="${cy}" r="${inner}"/></clipPath></defs>${icon ? `<image href="${escapeSvg(icon)}" x="${cx - r}" y="${top}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<circle cx="${cx}" cy="${cy}" r="${inner}" fill="#29352d"/>`}<circle cx="${cx}" cy="${cy}" r="${inner}" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${bangbooRingWidth}"/>`;
+    };
+    const bangbooBadge = (name: string, core: number | undefined, cx: number, top: number, size: number, labelSize = 8) => {
+      const shortName = name.length > 12 ? `${name.slice(0, 11)}…` : name;
+      return `${bangbooRingIcon(name, cx, top, size)}<text x="${cx}" y="${top + size + labelSize + 6}" text-anchor="middle" font-size="${labelSize}" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text>${core ? `<text x="${cx}" y="${top + size + labelSize * 2 + 8}" text-anchor="middle" font-size="${Math.max(7, labelSize - 1)}" font-weight="800" fill="#000000">Core ${core}</text>` : ""}`;
+    };
     const height = headerHeight + capturedBuilds.length * rowHeight + 48;
     const rows = capturedBuilds.map(({ snapshot, index }, rowIndex) => {
       const item = snapshot!;
       const y = headerHeight + rowIndex * rowHeight;
       const rowGradientColors = comparisonPanelGradient.colors.length > 1 ? comparisonPanelGradient.colors : [comparisonPanelColor, comparisonPanelColor];
-      const rowGradientStops = rowGradientColors.map((color, stopIndex) => `<stop offset="${rowGradientColors.length > 1 ? stopIndex / (rowGradientColors.length - 1) * 100 : 0}%" stop-color="${escapeSvg(color)}"/>`).join("");
+      const rowGradientStops = rowGradientColors.map((color, stopIndex) => `<stop offset="${rowGradientColors.length > 1 ? stopIndex / (rowGradientColors.length - 1) * 100 : 0}%" stop-color="${keepColor(escapeSvg(color))}"/>`).join("");
       const rowGradientAngle = comparisonPanelGradient.angle * Math.PI / 180;
       const rowGradientDx = Math.cos(rowGradientAngle) * 50;
       const rowGradientDy = Math.sin(rowGradientAngle) * 50;
       const rowGradientDefinition = comparisonPanelGradient.style === "circle"
         ? `<radialGradient id="row-bg-${rowIndex}" cx="${comparisonPanelGradient.x}%" cy="${comparisonPanelGradient.y}%" r="${comparisonPanelGradient.radius}%">${rowGradientStops}</radialGradient>`
         : `<linearGradient id="row-bg-${rowIndex}" x1="${50 - rowGradientDx}%" y1="${50 - rowGradientDy}%" x2="${50 + rowGradientDx}%" y2="${50 + rowGradientDy}%">${rowGradientStops}</linearGradient>`;
-      const rowFill = comparisonPanelGradient.enabled ? `url(#row-bg-${rowIndex})` : comparisonPanelColor;
+      const rowFill = comparisonPanelGradient.enabled ? `url(#row-bg-${rowIndex})` : keepColor(comparisonPanelColor);
       const agentPortraitUrl = allAgents.find((agent) => agent.name === item.agent)?.portrait ?? "";
       const agentPortrait = imageFor(agentPortraitUrl);
       const rotationDps = item.rotationDurationSeconds > 0 ? item.rotationDamage / item.rotationDurationSeconds : null;
@@ -3168,7 +3213,9 @@ const actionCritMultiplier =
       }
       if (noteLines.length > 5) noteLines.splice(5, noteLines.length - 5, `${noteLines[4].slice(0, 35)}…`);
       const hasNotes = noteLines.length > 0;
-      const layoutX = (x: number) => hasNotes ? x : 30 + (x - 30) * (1428 / 1235);
+      const oneHitFreed = hideOneHit ? 155 * (hasNotes ? 1 : 1428 / 1235) : 0;
+      const teammateExtraWidth = newHeaderLayout ? (hasNotes ? 30 : 60) + Math.round(oneHitFreed * 0.6) : 0;
+      const layoutX = (x: number) => (hasNotes ? x : 30 + (x - 30) * (1428 / 1235)) + (x > 198 ? teammateExtraWidth : 0) - (x >= 925 ? oneHitFreed : 0);
       const teamNames = item.team.filter((name) => Boolean(name) && name !== item.agent);
       const contributionEntries = [...(item.teamRotationContributions ?? [])].sort((a, b) => {
         const order = item.rotationOrder?.length ? item.rotationOrder : [item.agent, ...teamNames];
@@ -3188,7 +3235,7 @@ const actionCritMultiplier =
       const teammatePortraitSize = 52;
       const teamIcons = teamNames.slice(0, 3).map((name, memberIndex) => {
         const x = layoutX(48);
-        const memberY = teamNames.length === 1 ? y + 89 : teamNames.length === 2 ? y + 52 + memberIndex * 92 : y + 58 + memberIndex * 78;
+        const memberY = teamNames.length === 1 ? y + 89 : teamNames.length === 2 ? (item.bangboo ? y + 46 + memberIndex * 84 : y + 52 + memberIndex * 92) : y + 58 + memberIndex * 78;
         const portraitCenter = teammatePortraitSize / 2;
         const portraitY = memberY + 10;
         const teammateTextX = x + teammatePortraitSize + 6;
@@ -3224,7 +3271,7 @@ const actionCritMultiplier =
           const icon = discImage ? `<image href="${escapeSvg(discImage)}" x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${discX}" y="${teammateGearY}" width="${teammateGearIconSize}" height="${teammateGearIconSize}" rx="3" fill="#29352d" stroke="#526258"/>`;
           return `${icon}<text x="${discX + teammateGearIconSize / 2}" y="${memberY + 95}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}pc</text>`;
         }).join("");
-        const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${portraitY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
+        const portraitBorder = `<circle cx="${x + portraitCenter}" cy="${portraitY + portraitCenter}" r="${Math.max(1, portraitCenter - 1)}" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${Math.max(1, Math.min(2, comparisonImageAppearance.portraitBorderWidth || 1))}"/>`;
         const teammateBuild = loadout?.buildId ? savedCharacterBuilds.find((build) => build.id === loadout.buildId && build.agent === name) : undefined;
         const teammateBuildLabel = teammateBuild?.name ?? "Current Build";
       const teammateNameAndBuild = `${name} · ${teammateBuildLabel}`;
@@ -3232,6 +3279,24 @@ const actionCritMultiplier =
       return `${portraitMarkup}${portraitBorder}${supportBadge}<text x="${teammateTextCenter}" y="${memberY + 18}" text-anchor="middle" font-size="9" font-weight="900" fill="#000000">${escapeSvg(teammateNameAndBuildText)}</text><text x="${teammateTextCenter}" y="${memberY + 34}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#000000">Investment ${mindscape}</text>${teammateEngineMarkup}${teammateDiscMarkup}`;
       }).join("");
       const agentIdentity = rowHasAgentIdentity ? (() => {
+        if (newHeaderLayout) {
+          const colLeft = layoutX(30);
+          const colRight = layoutX(198);
+          const colCenter = (colLeft + colRight) / 2;
+          const hasBangboo = Boolean(item.bangboo);
+          const gap = 8;
+          const boxW = hasBangboo ? Math.min(83, (colRight - colLeft - 20 - gap) / 2) : 83;
+          const boxH = 97;
+          const boxTop = y + 83;
+          const startX = colCenter - (hasBangboo ? boxW * 2 + gap : boxW) / 2;
+          const clipId = `agent-row-${rowIndex}`;
+          const iconMarkup = agentPortrait
+            ? `<defs><clipPath id="${clipId}"><rect x="${startX}" y="${boxTop}" width="${boxW}" height="${boxH}" rx="8"/></clipPath></defs><image href="${escapeSvg(agentPortrait)}" x="${startX}" y="${boxTop}" width="${boxW}" height="${boxH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
+            : `<rect x="${startX}" y="${boxTop}" width="${boxW}" height="${boxH}" rx="8" fill="#29352d" stroke="#526258"/>`;
+          const iconBorder = comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="${startX + 0.5}" y="${boxTop + 0.5}" width="${boxW - 1}" height="${boxH - 1}" rx="8" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : "";
+          const bangbooMarkup = hasBangboo ? bangbooBadge(item.bangboo!, item.bangbooCore, startX + boxW + gap + boxW / 2, boxTop, Math.min(boxW - 6, 70), 9) : "";
+          return `<text x="${colCenter}" y="${y + 29}" text-anchor="middle" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}</text><text x="${colCenter}" y="${y + 47}" text-anchor="middle" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${iconMarkup}${iconBorder}${bangbooMarkup}`;
+        }
         const portraitX = layoutX(48);
         const portraitY = y + 51;
         const portraitWidth = 54;
@@ -3241,7 +3306,7 @@ const actionCritMultiplier =
         const portraitMarkup = agentPortrait
           ? `<defs><clipPath id="${clipId}"><rect x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" rx="6"/></clipPath></defs><image href="${escapeSvg(agentPortrait)}" x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
           : `<rect x="${portraitX}" y="${portraitY}" width="${portraitWidth}" height="${portraitHeight}" rx="6" fill="#29352d" stroke="#526258"/>`;
-        const portraitBorder = `<rect x="${portraitX + 0.5}" y="${portraitY + 0.5}" width="${portraitWidth - 1}" height="${portraitHeight - 1}" rx="6" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>`;
+        const portraitBorder = `<rect x="${portraitX + 0.5}" y="${portraitY + 0.5}" width="${portraitWidth - 1}" height="${portraitHeight - 1}" rx="6" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>`;
         const damageElement = baseElementForAttribute(item.element);
         const statKeys = item.damageBasis === "Sheer Force"
           ? [["CR", "Crit Rate"], ["CD", "Crit DMG"], ["HP", "HP%"], ["SF", "Sheer Force"]]
@@ -3254,16 +3319,56 @@ const actionCritMultiplier =
           const suffix = key.endsWith("%") || key === "Crit Rate" || key === "Crit DMG" || key === "PEN Ratio" || key === "Laceration DMG" || key.endsWith(" DMG") ? "%" : "";
           return `<text x="${textX}" y="${y + 67 + statIndex * 11}" font-size="8" font-weight="800" fill="#000000">${label}: ${escapeSvg(item.stats[key] ?? "—")}${suffix}</text>`;
         }).join("");
-        return `${portraitMarkup}${comparisonImageAppearance.portraitBorderWidth > 0 ? portraitBorder : ""}<text x="${textX}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}</text><text x="${textX}" y="${y + 47}" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${statLines}`;
+        return `${portraitMarkup}${comparisonImageAppearance.portraitBorderWidth > 0 ? portraitBorder : ""}<text x="${textX}" y="${y + 29}" font-size="11" font-weight="800" fill="#000000">BUILD ${String.fromCharCode(65 + index)}</text><text x="${textX}" y="${y + 47}" font-size="13" font-weight="800" fill="#000000">${escapeSvg(item.agent)}</text>${statLines}${item.bangboo ? bangbooBadge(item.bangboo, item.bangbooCore, portraitX + portraitWidth / 2, portraitY + portraitHeight + 8, 28, 8) : ""}`;
       })() : (() => {
         const normalizedTeam = item.team.filter(Boolean).slice().sort().join("|");
         const savedTeamName = savedTeamPresets.find((preset) => preset.team.filter(Boolean).slice().sort().join("|") === normalizedTeam)?.name;
         const teamName = savedTeamName || `Team: ${item.team.filter(Boolean).join(" + ")}`;
         const teamSectionCenter = (layoutX(30) + layoutX(285)) / 2;
-        return `<text x="${teamSectionCenter}" y="${y + 38}" text-anchor="middle" font-size="13" font-weight="900" fill="#000000">${escapeSvg(teamName)}</text>${item.bangboo ? `<text x="${teamSectionCenter}" y="${y + 50}" text-anchor="middle" font-size="9" font-weight="800" fill="#000000">Bangboo · ${escapeSvg(item.bangboo.length > 22 ? `${item.bangboo.slice(0, 21)}…` : item.bangboo)}</text>` : ""}${teamIcons}`;
+        return `<text x="${teamSectionCenter}" y="${y + 38}" text-anchor="middle" font-size="13" font-weight="900" fill="#000000">${escapeSvg(teamName)}</text>${item.bangboo ? (teamNames.length > 2 ? bangbooBadge(item.bangboo, item.bangbooCore, teamSectionCenter, y + 44, 20, 7) : (() => { const lastMemberY = teamNames.length === 1 ? y + 89 : y + 46 + 84; const top = lastMemberY + 98; const left = layoutX(48); const label = item.bangboo.length > 22 ? `${item.bangboo.slice(0, 21)}…` : item.bangboo; return `${bangbooRingIcon(item.bangboo, left + 12, top, 24)}<text x="${left + 32}" y="${top + 10}" font-size="8" font-weight="800" fill="#000000">${escapeSvg(label)}</text>${item.bangbooCore ? `<text x="${left + 32}" y="${top + 21}" font-size="7" font-weight="800" fill="#000000">Core ${item.bangbooCore}</text>` : ""}`; })()) : ""}${teamIcons}`;
       })();
       const teammateColumnCenter = (layoutX(198) + layoutX(285)) / 2;
-      const agentTeamColumn = rowHasAgentIdentity ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}${item.bangboo ? `<text x="${teammateColumnCenter}" y="${y + 170}" text-anchor="middle" font-size="7" font-weight="800" letter-spacing=".5" fill="#000000">BANGBOO</text><text x="${teammateColumnCenter}" y="${y + 183}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${escapeSvg(item.bangboo.length > 13 ? `${item.bangboo.slice(0, 12)}…` : item.bangboo)}</text>` : ""}` : "";
+      const agentTeamColumnNew = `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => {
+        const colLeft = layoutX(198);
+        const teamColWidth = layoutX(285) - colLeft;
+        const available = teamColWidth - 20;
+        const circle = Math.min(72, Math.round(available * 0.3));
+        const memberY = y + 66 + memberIndex * 92;
+        const circleCx = colLeft + 10 + circle / 2;
+        const circleCy = memberY + 38;
+        const agent = allAgents.find((entry) => entry.name === name);
+        const portrait = imageFor(agent?.portrait ?? "");
+        const clipId = `agent-team-${rowIndex}-${memberIndex}`;
+        const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><circle cx="${circleCx}" cy="${circleCy}" r="${circle / 2}"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${circleCx - circle / 2}" y="${circleCy - circle / 2}" width="${circle}" height="${circle}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<circle cx="${circleCx}" cy="${circleCy}" r="${circle / 2}" fill="#29352d" stroke="#526258"/>`;
+        const portraitRing = comparisonImageAppearance.portraitBorderWidth > 0 ? `<circle cx="${circleCx}" cy="${circleCy}" r="${Math.max(1, circle / 2 - 1)}" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${Math.min(3, comparisonImageAppearance.portraitBorderWidth)}"/>` : "";
+        const textX = colLeft + 10 + circle + 10;
+        const boxW = Math.max(60, colLeft + teamColWidth - 10 - textX);
+        const boxCx = textX + boxW / 2;
+        const originalIndex = item.team.indexOf(name);
+        const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0";
+        const nameChars = Math.max(6, Math.floor(boxW / 7.5) - mindscape.length - 3);
+        const shortName = `${name.length > nameChars ? `${name.slice(0, nameChars - 1)}…` : name} · ${mindscape}`;
+        const loadout = item.teamLoadouts?.find((entry) => entry.agent === name);
+        const teammateBuild = loadout?.buildId ? savedCharacterBuilds.find((build) => build.id === loadout.buildId && build.agent === name) : undefined;
+        const buildChars = Math.max(8, Math.floor(boxW / 6.3));
+        const buildLabelFull = teammateBuild?.name ?? `Current Build · ${mindscape}`;
+        const buildLabel = buildLabelFull.length > buildChars ? `${buildLabelFull.slice(0, buildChars - 1)}…` : buildLabelFull;
+        const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined;
+        const gearItems = [...(engine ? [{ imageUrl: engine.imageUrl ?? "", title: engine.name, label: normalizeEngineRefinement(loadout?.refinement) }] : []), ...[...(loadout?.driveSetGroups ?? [])].sort((a, b) => (b.pieces ?? 0) - (a.pieces ?? 0)).slice(0, 3).map((group) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", title: group.name, label: `${group.pieces}pc` }))];
+        const gearLabelWidth = (label: string) => label.length * 6.2;
+        const gearGap = 7;
+        const gearTotal = (size: number) => gearItems.reduce((sum, entry) => sum + size + 3 + gearLabelWidth(entry.label), 0) + Math.max(0, gearItems.length - 1) * gearGap;
+        let gearSize = 24;
+        while (gearSize > 14 && gearTotal(gearSize) > boxW - 12) gearSize -= 1;
+        let gearCursor = boxCx - gearTotal(gearSize) / 2;
+        const nameBoxH = 22;
+        const buildBoxTop = memberY + 27;
+        const buildBoxH = 50;
+        const gearY = buildBoxTop + 21;
+        const gearMarkup = gearItems.map((entry) => { const gearX = gearCursor; gearCursor += gearSize + 3 + gearLabelWidth(entry.label) + gearGap; const icon = imageFor(entry.imageUrl); return `<g><title>${escapeSvg(entry.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${gearY}" width="${gearSize}" height="${gearSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${gearY}" width="${gearSize}" height="${gearSize}" rx="4" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + gearSize + 3}" y="${gearY + gearSize / 2 + 3.5}" font-size="10" font-weight="800" fill="#000000">${escapeSvg(entry.label)}</text></g>`; }).join("");
+        return `${portraitMarkup}${portraitRing}<rect x="${textX}" y="${memberY}" width="${boxW}" height="${nameBoxH}" rx="8" fill="#29352d" fill-opacity=".55"/><text x="${boxCx}" y="${memberY + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><rect x="${textX}" y="${buildBoxTop}" width="${boxW}" height="${buildBoxH}" rx="10" fill="#29352d" fill-opacity=".55"/><text x="${boxCx}" y="${buildBoxTop + 15}" text-anchor="middle" font-size="10" font-weight="800" fill="#000000">${escapeSvg(buildLabel)}</text>${gearMarkup}`;
+      }).join("")}`;
+      const agentTeamColumn = newHeaderLayout ? agentTeamColumnNew : rowHasAgentIdentity ? `<line x1="${layoutX(198)}" y1="${y + 18}" x2="${layoutX(198)}" y2="${y + rowHeight - 18}" stroke="#000000" stroke-width="1"/><text x="${teammateColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".5" fill="#000000">TEAMMATES</text>${teamNames.slice(0, 2).map((name, memberIndex) => { const memberY = y + 57 + memberIndex * 52; const size = 26; const x = teammateColumnCenter - 30; const agent = allAgents.find((entry) => entry.name === name); const portrait = imageFor(agent?.portrait ?? ""); const clipId = `agent-team-${rowIndex}-${memberIndex}`; const portraitMarkup = portrait ? `<defs><clipPath id="${clipId}"><rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4"/></clipPath></defs><image href="${escapeSvg(portrait)}" x="${x}" y="${memberY}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>` : `<rect x="${x}" y="${memberY}" width="${size}" height="${size}" rx="4" fill="#29352d" stroke="#526258"/>`; const textX = teammateColumnCenter + 1; const shortName = name.length > 10 ? `${name.slice(0, 9)}…` : name; const originalIndex = item.team.indexOf(name); const mindscape = item.teamMindscapes?.[originalIndex] ?? "M0"; const loadout = item.teamLoadouts?.find((entry) => entry.agent === name); const engine = loadout?.engine && loadout.engine !== "None" ? allWEngines.find((entry) => entry.name === loadout.engine) : undefined; const gear = [...(engine ? [{ imageUrl: engine.imageUrl, label: "W", title: engine.name }] : []), ...(loadout?.driveSetGroups ?? []).slice(0, 3).map((group, gearIndex) => ({ imageUrl: allDiscDrives.find((entry) => entry.name === group.name || entry.id === group.name)?.imageUrl ?? "", label: `D${gearIndex + 1}`, title: group.name }))]; const gearWidth = gear.length ? (gear.length - 1) * 18 + 15 : 0; const gearStart = teammateColumnCenter - gearWidth / 2; const gearMarkup = gear.map((piece, gearIndex) => { const gearX = gearStart + gearIndex * 18; const icon = imageFor(piece.imageUrl); return `<g><title>${escapeSvg(piece.title)}</title>${icon ? `<image href="${escapeSvg(icon)}" x="${gearX}" y="${memberY + 29}" width="15" height="15" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${gearX}" y="${memberY + 29}" width="15" height="15" rx="3" fill="#29352d" stroke="#526258"/>`}<text x="${gearX + 7.5}" y="${memberY + 49}" text-anchor="middle" font-size="5" font-weight="800" fill="#000000">${piece.label}</text></g>`; }).join(""); return `${portraitMarkup}<text x="${textX}" y="${memberY + 11}" font-size="7" font-weight="800" fill="#000000">${escapeSvg(shortName)}</text><text x="${textX}" y="${memberY + 22}" font-size="6" fill="#000000">${escapeSvg(mindscape)}</text>${gearMarkup}`; }).join("")}` : "";
       const engineColumnCenter = (layoutX(445) + layoutX(600)) / 2;
       const engineIconSize = 58;
       const engineIconX = engineColumnCenter - engineIconSize / 2;
@@ -3271,28 +3376,31 @@ const actionCritMultiplier =
       const engineImage = imageFor(engineEntry?.imageUrl ?? "");
       const engineIcon = engineImage ? `<image href="${escapeSvg(engineImage)}" x="${engineIconX}" y="${y + 64}" width="${engineIconSize}" height="${engineIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${engineIconX}" y="${y + 64}" width="${engineIconSize}" height="${engineIconSize}" rx="7" fill="#29352d" stroke="#526258"/>`;
       const engineNameLines = (() => { const lines: string[] = []; for (const word of (item.engine || "None").split(/\s+/).filter(Boolean)) { const last = lines.length - 1; if (last >= 0 && lines[last].length + 1 + word.length <= 10) lines[last] += ` ${word}`; else lines.push(word); } return lines.length ? lines : ["None"]; })();
-      const driveSetGroups = item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }));
+      const driveSetGroups = (item.driveSetGroups?.length ? item.driveSetGroups : item.driveSets.slice(0, 3).map((name) => ({ name, pieces: 2 }))).slice().sort((a, b) => (b.pieces ?? 0) - (a.pieces ?? 0));
       const driveColumnCenter = (layoutX(600) + layoutX(770)) / 2;
-      const driveIconStep = layoutX(662) - layoutX(610);
-      const driveIconStart = driveColumnCenter - (((Math.min(3, driveSetGroups.length) - 1) * driveIconStep + 44) / 2);
+      const driveColumnWidth = layoutX(770) - layoutX(600);
+      const driveIconCount = Math.max(1, Math.min(3, driveSetGroups.length));
+      const driveIconSize = Math.min(62, (driveColumnWidth - 16 - (driveIconCount - 1) * 6) / driveIconCount);
+      const driveIconStep = driveIconSize + 6;
+      const driveIconStart = driveColumnCenter - (((driveIconCount - 1) * driveIconStep + driveIconSize) / 2);
       const driveIcons = driveSetGroups.slice(0, 3).map((group, setIndex) => {
         const setName = group.name;
         const driveImage = imageFor(allDiscDrives.find((entry) => entry.name === setName || entry.id === setName)?.imageUrl ?? "");
         const x = driveIconStart + setIndex * driveIconStep;
-        const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x - 4}" y="${y + 88}" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x - 4}" y="${y + 88}" width="52" height="52" rx="6" fill="#29352d" stroke="#526258"/>`;
+        const icon = driveImage ? `<image href="${escapeSvg(driveImage)}" x="${x}" y="${y + 112}" width="${driveIconSize}" height="${driveIconSize}" preserveAspectRatio="xMidYMid meet"/>` : `<rect x="${x}" y="${y + 112}" width="${driveIconSize}" height="${driveIconSize}" rx="6" fill="#29352d" stroke="#526258"/>`;
         const setNameLines = (() => { const lines: string[] = []; for (const word of setName.split(/\s+/).filter(Boolean)) { const last = lines.length - 1; if (last >= 0 && lines[last].length + 1 + word.length <= 10) lines[last] += ` ${word}`; else lines.push(word); } return lines.length ? lines.slice(0, 2) : [setName.slice(0, 10)]; })();
         if (setName.length > 20 && setNameLines.length === 2) setNameLines[1] = `${setNameLines[1].slice(0, 8)}…`;
-        const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + 22}" y="${y + 154 + lineIndex * 9}" text-anchor="middle" font-size="8" fill="#000000">${escapeSvg(line)}</text>`).join("");
-        return `${icon}<text x="${x + 22}" y="${y + 144}" text-anchor="middle" font-size="8" font-weight="800" fill="#000000">${group.pieces}-PC</text>${setNameMarkup}`;
+        const setNameMarkup = setNameLines.map((line, lineIndex) => `<text x="${x + driveIconSize / 2}" y="${y + 112 + driveIconSize + 14 + lineIndex * 10}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("");
+        return `${icon}<text x="${x + driveIconSize / 2}" y="${y + 102}" text-anchor="middle" font-size="24" font-weight="800" fill="#000000">${group.pieces}pc</text>${setNameMarkup}`;
       }).join("");
       const metrics = [
         ["ONE-HIT DMG", Math.round(item.damage).toLocaleString(), damagePercent === null ? "—" : `${damagePercent.toFixed(1)}% of baseline`],
         ["ROTATION DMG", Math.round(item.rotationDamage).toLocaleString(), rotationPercent === null ? "—" : `${rotationPercent.toFixed(1)}% of baseline`],
         ["ROTATION DPS", rotationDps === null ? "Add duration" : Math.round(rotationDps).toLocaleString(), dpsPercent === null ? "—" : `${dpsPercent.toFixed(1)}% of baseline`],
-      ].map(([label, value, note], metricIndex) => {
-        const x = metricIndex === 0
+      ].filter(([label]) => !(hideOneHit && label === "ONE-HIT DMG")).map(([label, value, note], metricIndex) => {
+        const x = label === "ONE-HIT DMG"
           ? (layoutX(770) + layoutX(925)) / 2
-          : metricIndex === 1
+          : label === "ROTATION DMG"
             ? (layoutX(925) + layoutX(1085)) / 2
             : hasNotes
               ? (layoutX(1085) + 1265) / 2
@@ -3304,7 +3412,7 @@ const actionCritMultiplier =
       const notesStartY = y + 123 - Math.max(0, noteLines.length - 1) * 8.5;
       const notesColumn = noteLines.length ? `<text x="1367.5" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">NOTES</text>${noteLines.map((line, lineIndex) => `<text x="1367.5" y="${notesStartY + lineIndex * 17}" text-anchor="middle" font-size="9" fill="#000000">${escapeSvg(line)}</text>`).join("")}` : "";
       const engineNameMarkup = engineNameLines.map((line, lineIndex) => `<text x="${engineColumnCenter}" y="${y + 182 + lineIndex * 27}" text-anchor="middle" font-size="25" font-weight="800" fill="#000000">${escapeSvg(line)}</text>`).join("");
-      const rowHeaderRules = `<g stroke="#526258" stroke-width="1">${rowHasAgentIdentity ? `<line x1="${layoutX(111)}" y1="${y + 55}" x2="${layoutX(190)}" y2="${y + 55}"/><line x1="${layoutX(206)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>` : `<line x1="${layoutX(48)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>`}<line x1="${layoutX(292)}" y1="${y + 55}" x2="${layoutX(438)}" y2="${y + 55}"/><line x1="${layoutX(452)}" y1="${y + 55}" x2="${layoutX(593)}" y2="${y + 55}"/><line x1="${layoutX(607)}" y1="${y + 55}" x2="${layoutX(763)}" y2="${y + 55}"/><line x1="${layoutX(777)}" y1="${y + 55}" x2="${layoutX(918)}" y2="${y + 55}"/><line x1="${layoutX(932)}" y1="${y + 55}" x2="${layoutX(1078)}" y2="${y + 55}"/><line x1="${layoutX(1092)}" y1="${y + 55}" x2="${hasNotes ? 1258 : 1463}" y2="${y + 55}"/>${hasNotes ? `<line x1="1272" y1="${y + 55}" x2="1463" y2="${y + 55}"/>` : ""}</g>`;
+      const rowHeaderRules = `<g stroke="#526258" stroke-width="1">${rowHasAgentIdentity ? `<line x1="${newHeaderLayout ? layoutX(30) + 10 : layoutX(111)}" y1="${y + 55}" x2="${newHeaderLayout ? layoutX(198) - 10 : layoutX(190)}" y2="${y + 55}"/><line x1="${newHeaderLayout ? layoutX(198) + 8 : layoutX(206)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>` : `<line x1="${layoutX(48)}" y1="${y + 55}" x2="${layoutX(277)}" y2="${y + 55}"/>`}<line x1="${layoutX(292)}" y1="${y + 55}" x2="${layoutX(438)}" y2="${y + 55}"/><line x1="${layoutX(452)}" y1="${y + 55}" x2="${layoutX(593)}" y2="${y + 55}"/><line x1="${layoutX(607)}" y1="${y + 55}" x2="${layoutX(763)}" y2="${y + 55}"/>${hideOneHit ? "" : `<line x1="${layoutX(777)}" y1="${y + 55}" x2="${layoutX(918)}" y2="${y + 55}"/>`}<line x1="${layoutX(932)}" y1="${y + 55}" x2="${layoutX(1078)}" y2="${y + 55}"/><line x1="${layoutX(1092)}" y1="${y + 55}" x2="${hasNotes ? 1258 : 1463}" y2="${y + 55}"/>${hasNotes ? `<line x1="1272" y1="${y + 55}" x2="1463" y2="${y + 55}"/>` : ""}</g>`;
       return `<defs>${rowGradientDefinition}</defs><rect x="30" y="${y}" width="1440" height="${rowHeight - 10}" rx="10" fill="${rowFill}" stroke="__IMAGE_PANEL_BORDER__"/>${agentIdentity}${agentTeamColumn}${contributionGraph}${rowHeaderRules}<text x="${engineColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">W-ENGINE</text>${engineIcon}<text x="${engineColumnCenter}" y="${y + 149}" text-anchor="middle" font-size="25" font-weight="900" fill="#000000">${escapeSvg(normalizeEngineRefinement(item.engineRefinement))}</text>${engineNameMarkup}<text x="${driveColumnCenter}" y="${y + 48}" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="#000000">DRIVE DISCS</text>${driveIcons}${metrics}${notesColumn}<g stroke="#000000" stroke-width="1"><line x1="${layoutX(285)}" y1="${y + 18}" x2="${layoutX(285)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(445)}" y1="${y + 18}" x2="${layoutX(445)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(600)}" y1="${y + 18}" x2="${layoutX(600)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(770)}" y1="${y + 18}" x2="${layoutX(770)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(925)}" y1="${y + 18}" x2="${layoutX(925)}" y2="${y + rowHeight - 18}"/><line x1="${layoutX(1085)}" y1="${y + 18}" x2="${layoutX(1085)}" y2="${y + rowHeight - 18}"/>${hasNotes ? `<line x1="1265" y1="${y + 18}" x2="1265" y2="${y + rowHeight - 18}"/>` : ""}</g><line x1="30" y1="${y + rowHeight - 5}" x2="1470" y2="${y + rowHeight - 5}" stroke="#000000" stroke-width="1.5"/>`;
     }).join("");
     const title = "BUILD DAMAGE COMPARISON";
@@ -3313,8 +3421,8 @@ const actionCritMultiplier =
     const otherAgentBuild = otherAgentEntry?.snapshot ?? null;
     const testedAgentPortrait = imageFor(allAgents.find((agent) => agent.name === testedAgentName)?.portrait ?? "");
     const testedAgentImage = showRightImagePanel && comparisonImageAppearance.rightPanelImage
-      ? `${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1084" y="59" width="72" height="94" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1084" y="59" width="72" height="94" rx="8" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="1084.5" y="59.5" width="71" height="93" rx="8" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}`
-      : comparisonImageAppearance.singleAgentPortraitPosition === "right" ? `${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1290" y="18" width="140" height="140" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1290" y="18" width="140" height="140" rx="10" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="1290.5" y="18.5" width="139" height="139" rx="10" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
+      ? `${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1084" y="59" width="72" height="94" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1084" y="59" width="72" height="94" rx="8" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="1084.5" y="59.5" width="71" height="93" rx="8" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}`
+      : comparisonImageAppearance.singleAgentPortraitPosition === "right" ? `${testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="1290" y="18" width="140" height="140" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1290" y="18" width="140" height="140" rx="10" fill="#29352d"/>`}${comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="1290.5" y="18.5" width="139" height="139" rx="10" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
     const panelPortraitSize = 270 * comparisonImageAppearance.panelPortraitSize / 100;
     const panelPortraitX = 1500 + (270 - panelPortraitSize) * comparisonImageAppearance.panelPortraitX / 100;
     const panelPortraitY = Math.max(0, height - panelPortraitSize) * comparisonImageAppearance.panelPortraitY / 100;
@@ -3331,7 +3439,7 @@ const actionCritMultiplier =
     const panelImageHeight = panelImageDimensions.height * panelImageScale;
     const panelImageX = 1500 - Math.max(0, panelImageWidth - 270) * comparisonImageAppearance.panelImageX / 100;
     const panelImageY = -Math.max(0, panelImageHeight - height) * comparisonImageAppearance.panelImageY / 100;
-    const rightImagePanel = showRightImagePanel ? `<defs><clipPath id="right-art-clip"><rect x="1500" y="0" width="270" height="${height}"/></clipPath><clipPath id="right-portrait-clip"><rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10"/></clipPath></defs><rect x="1500" y="0" width="270" height="${height}" fill="${escapeSvg(comparisonPanelColor)}" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="2"/>${comparisonImageAppearance.rightPanelImage ? `<image href="${escapeSvg(comparisonImageAppearance.rightPanelImage)}" x="${panelImageX}" y="${panelImageY}" width="${panelImageWidth}" height="${panelImageHeight}" preserveAspectRatio="none" clip-path="url(#right-art-clip)"/>` : testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#right-portrait-clip)"/>` : `<rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10" fill="#29352d"/>`}${!comparisonImageAppearance.rightPanelImage && comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="${panelPortraitX + 0.5}" y="${panelPortraitY + 0.5}" width="${Math.max(0, panelPortraitSize - 1)}" height="${Math.max(0, panelPortraitSize - 1)}" rx="10" fill="none" stroke="${escapeSvg(comparisonImageAppearance.portraitBorderColor)}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
+    const rightImagePanel = showRightImagePanel ? `<defs><clipPath id="right-art-clip"><rect x="1500" y="0" width="270" height="${height}"/></clipPath><clipPath id="right-portrait-clip"><rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10"/></clipPath></defs><rect x="1500" y="0" width="270" height="${height}" fill="${keepColor(escapeSvg(comparisonPanelColor))}" stroke="${keepColor(escapeSvg(comparisonPanelBorder))}" stroke-width="2"/>${comparisonImageAppearance.rightPanelImage ? `<image href="${escapeSvg(comparisonImageAppearance.rightPanelImage)}" x="${panelImageX}" y="${panelImageY}" width="${panelImageWidth}" height="${panelImageHeight}" preserveAspectRatio="none" clip-path="url(#right-art-clip)"/>` : testedAgentPortrait ? `<image href="${escapeSvg(testedAgentPortrait)}" x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#right-portrait-clip)"/>` : `<rect x="${panelPortraitX}" y="${panelPortraitY}" width="${panelPortraitSize}" height="${panelPortraitSize}" rx="10" fill="#29352d"/>`}${!comparisonImageAppearance.rightPanelImage && comparisonImageAppearance.portraitBorderWidth > 0 ? `<rect x="${panelPortraitX + 0.5}" y="${panelPortraitY + 0.5}" width="${Math.max(0, panelPortraitSize - 1)}" height="${Math.max(0, panelPortraitSize - 1)}" rx="10" fill="none" stroke="${keepColor(escapeSvg(comparisonImageAppearance.portraitBorderColor))}" stroke-width="${comparisonImageAppearance.portraitBorderWidth}"/>` : ""}` : "";
     const rightPanelCreditMarkup = showRightImagePanel && comparisonImageAppearance.rightPanelImage && comparisonImageAppearance.rightPanelArtistCredit.trim() ? `<rect x="1500" y="${height - 28}" width="270" height="28" fill="#080b09" opacity=".72"/><text x="1635" y="${height - 10}" text-anchor="middle" font-size="9" font-weight="800" fill="#ffffff">ART: ${escapeSvg(comparisonImageAppearance.rightPanelArtistCredit.trim())}</text>` : "";
     const getBuildDisplayStats = (build: typeof testedBuild): Array<[string, string, string]> => {
       if (!build) return [];
@@ -3348,8 +3456,13 @@ const actionCritMultiplier =
     const displayStats = getBuildDisplayStats(testedBuild).filter(([, key]) => statValues[key] !== undefined);
     const statLineSpacing = displayStats.length > 1 ? Math.min(showRightImagePanel ? 16 : 13, Math.max(showRightImagePanel ? 12 : 10, (showRightImagePanel ? 112 : 80) / (displayStats.length - 1))) : showRightImagePanel ? 16 : 14;
     const statStartY = 154 - (displayStats.length - 1) * statLineSpacing;
-    const testedAgentStatsX = showRightImagePanel ? 1347 : 1090;
+    const nonPanelHeaderX = comparisonImageAppearance.singleAgentPortraitPosition === "right" ? 1090 : 1010;
+    const testedAgentStatsX = showRightImagePanel ? 1347 : nonPanelHeaderX;
     const testedAgentStats = displayStats.map(([label, key, unit], index) => `<text x="${testedAgentStatsX}" y="${statStartY + index * statLineSpacing}" text-anchor="${showRightImagePanel ? "middle" : "start"}" font-size="${showRightImagePanel ? 14 : displayStats.length > 7 ? 9 : 10}" font-weight="800" fill="#000000">${label}: ${escapeSvg(statValues[key] ?? "—")}${unit}</text>`).join("");
+    const headerPortraitRight = !showRightImagePanel && comparisonImageAppearance.singleAgentPortraitPosition === "right";
+    const testedBangbooCx = showRightImagePanel ? 1450 : headerPortraitRight ? 1466 : 1170;
+    const testedBangbooTop = showRightImagePanel ? 64 : 62;
+    const testedBangbooMarkup = testedBangbooName && !rowHasAgentIdentity ? `<text x="${testedBangbooCx}" y="${testedBangbooTop - 8}" text-anchor="middle" font-size="8" font-weight="800" letter-spacing=".6" fill="#000000">BANGBOO</text>${bangbooBadge(testedBangbooName, testedBuild?.bangbooCore, testedBangbooCx, testedBangbooTop, showRightImagePanel ? 44 : 40, 9)}` : "";
     const otherAgentImageUrl = allAgents.find((agent) => agent.name === otherAgentBuild?.agent)?.portrait ?? "";
     const otherAgentPortrait = imageFor(otherAgentImageUrl);
     const otherAgentImage = otherAgentBuild ? otherAgentPortrait ? `<image href="${escapeSvg(otherAgentPortrait)}" x="1000" y="46" width="82" height="100" preserveAspectRatio="xMidYMid slice"/>` : `<rect x="1000" y="46" width="82" height="100" rx="8" fill="#29352d" stroke="#708177"/>` : "";
@@ -3364,14 +3477,14 @@ const actionCritMultiplier =
     const topAgentDivider = otherAgentBuild ? `<line x1="1085" y1="20" x2="1085" y2="156" stroke="#39e56e" stroke-width="1.5"/>` : "";
     const dpsChartItems = capturedBuilds.slice(0, 4).map(({ snapshot, index }) => ({ snapshot: snapshot!, index, dps: snapshot!.rotationDurationSeconds > 0 ? snapshot!.rotationDamage / snapshot!.rotationDurationSeconds : null }));
     const maxChartDps = Math.max(0, ...dpsChartItems.map((entry) => entry.dps ?? 0));
-    const dpsChartX = showRightImagePanel ? 640 : agentComparison ? 1110 : 700;
+    const dpsChartX = newHeaderLayout ? 1165 : showRightImagePanel ? 640 : agentComparison ? 1110 : 700;
     const dpsChartBarX = dpsChartX + 22;
-    const dpsChartBarMaxWidth = agentComparison ? 236 : showRightImagePanel ? 270 : 176;
+    const dpsChartBarMaxWidth = newHeaderLayout ? 185 : agentComparison ? 236 : showRightImagePanel ? 270 : 176;
     const dpsChartBarHeight = agentComparison ? 12 : 9;
     const dpsChartRowStep = agentComparison ? 26 : 23;
     const rightPanelChartTop = 18 + (138 - (50 + Math.max(0, dpsChartItems.length - 1) * dpsChartRowStep)) / 2;
-    const dpsChartFirstRowY = showRightImagePanel ? rightPanelChartTop + 34 : agentComparison ? 55 : 59;
-    const dpsChartTitleY = showRightImagePanel ? rightPanelChartTop + 12 : 35;
+    const dpsChartFirstRowY = newHeaderLayout ? 68 : showRightImagePanel ? rightPanelChartTop + 34 : agentComparison ? 55 : 59;
+    const dpsChartTitleY = newHeaderLayout ? 42 : showRightImagePanel ? rightPanelChartTop + 12 : 35;
     const dpsChartValueX = dpsChartBarX + dpsChartBarMaxWidth + 8;
     const dpsChartCenterX = (dpsChartX + dpsChartValueX + 60) / 2;
     const dpsChartRows = dpsChartItems.map(({ snapshot, index, dps }, chartIndex) => {
@@ -3382,17 +3495,29 @@ const actionCritMultiplier =
       return `<text x="${dpsChartX}" y="${chartY}" font-size="${agentComparison ? 10 : 9}" font-weight="800" fill="#000000">${String.fromCharCode(65 + index)}</text><rect x="${dpsChartBarX}" y="${chartY - dpsChartBarHeight + 2}" width="${dpsChartBarMaxWidth}" height="${dpsChartBarHeight}" rx="${dpsChartBarHeight / 2}" fill="#28342c" stroke="#49614f" stroke-width=".7"/><rect x="${dpsChartBarX}" y="${chartY - dpsChartBarHeight + 2}" width="${barWidth}" height="${dpsChartBarHeight}" rx="${dpsChartBarHeight / 2}" fill="${barColor}"/><text x="${dpsChartValueX}" y="${chartY}" font-size="${agentComparison ? 10 : 9}" font-weight="800" fill="#000000">${escapeSvg(dpsText)}</text>`;
     }).join("");
     const remainingDpsBuildCount = Math.max(0, capturedBuilds.length - dpsChartItems.length);
-    const dpsChart = `<text x="${dpsChartCenterX}" y="${dpsChartTitleY}" text-anchor="middle" font-size="${agentComparison ? 12 : 10}" font-weight="800" letter-spacing="1" fill="#000000">ROTATION DPS COMPARISON</text>${dpsChartRows}${remainingDpsBuildCount ? `<text x="${dpsChartX}" y="${dpsChartFirstRowY + dpsChartItems.length * dpsChartRowStep}" font-size="8" fill="#000000">+${remainingDpsBuildCount} more builds in rows</text>` : ""}`;
+    const dpsChart = `${newHeaderLayout ? `<rect x="1147" y="14" width="311" height="140" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/>` : ""}<text x="${dpsChartCenterX}" y="${dpsChartTitleY}" text-anchor="middle" font-size="${agentComparison ? 12 : 10}" font-weight="800" letter-spacing="1" fill="#000000">ROTATION DPS COMPARISON</text>${dpsChartRows}${remainingDpsBuildCount ? `<text x="${dpsChartX}" y="${dpsChartFirstRowY + dpsChartItems.length * dpsChartRowStep}" font-size="8" fill="#000000">+${remainingDpsBuildCount} more builds in rows</text>` : ""}`;
     const reportTitle = escapeSvg(comparisonPreviewTitle.trim() || "BUILD DAMAGE COMPARISON");
     const reportDescription = escapeSvg(comparisonPreviewDescription.trim() || `Baseline: ${baseline?.name ?? `Build ${String.fromCharCode(65 + comparisonBaselineIndex)}`} · Captured team, equipment, and damage results`);
-    const baselineHeader = agentComparison && baseline
-      ? `<rect x="665" y="20" width="245" height="116" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/><text x="787.5" y="52" text-anchor="middle" font-size="15" font-weight="700" fill="#000000">Baseline build:</text><text x="787.5" y="82" text-anchor="middle" font-size="17" font-weight="800" fill="#000000">${escapeSvg(baseline.agent)}</text><text x="787.5" y="108" text-anchor="middle" font-size="15" fill="#000000">${escapeSvg(baseline.name)}</text>`
+    const baselineBoxX = newHeaderLayout ? 597 : 665;
+    const baselineBoxW = newHeaderLayout ? 225 : 245;
+    const baselineBoxY = newHeaderLayout ? 14 : 20;
+    const baselineBoxH = newHeaderLayout ? 140 : 116;
+    const baselineTextShift = newHeaderLayout ? 6 : 0;
+    const baselineBoxCx = baselineBoxX + baselineBoxW / 2;
+    const baselineHeader = (agentComparison || newHeaderLayout) && baseline
+      ? `<rect x="${baselineBoxX}" y="${baselineBoxY}" width="${baselineBoxW}" height="${baselineBoxH}" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/><text x="${baselineBoxCx}" y="${52 + baselineTextShift}" text-anchor="middle" font-size="15" font-weight="700" fill="#000000">Baseline build:</text><text x="${baselineBoxCx}" y="${82 + baselineTextShift}" text-anchor="middle" font-size="17" font-weight="800" fill="#000000">${escapeSvg(baseline.agent)}</text><text x="${baselineBoxCx}" y="${108 + baselineTextShift}" text-anchor="middle" font-size="15" fill="#000000">${escapeSvg(baseline.name)}</text>`
       : "";
     const testedBuildIndex = Math.max(0, capturedBuilds.findIndex(({ snapshot }) => snapshot === testedBuild));
-    const headerAgentX = showRightImagePanel ? 1120 : 1090;
+    const headerAgentX = showRightImagePanel ? 1120 : nonPanelHeaderX;
     const headerAgentAnchor = showRightImagePanel ? "middle" : "start";
-    const headerAgentPanels = agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="${headerAgentX}" y="29" text-anchor="${headerAgentAnchor}" font-size="10" font-weight="800" fill="#000000">${showRightImagePanel ? `BUILD ${String.fromCharCode(65 + testedBuildIndex)} · TESTED AGENT` : "Tested Agent:"}</text><text x="${headerAgentX}" y="50" text-anchor="${headerAgentAnchor}" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}`;
-    const headerPanelDividers = showRightImagePanel ? `<line x1="610" y1="18" x2="610" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/><line x1="1035" y1="18" x2="1035" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/><line x1="1205" y1="18" x2="1205" y2="156" stroke="${escapeSvg(comparisonPanelBorder)}" stroke-width="1.5"/>` : "";
+    const statsBoxX = 832;
+    const statsBoxW = 306;
+    const statsRows = Math.ceil(displayStats.length / 2);
+    const statsSpacing = statsRows > 1 ? Math.min(18, 78 / (statsRows - 1)) : 18;
+    const statsFont = displayStats.length > 8 ? 10 : 11;
+    const newHeaderStats = `<rect x="${statsBoxX}" y="14" width="${statsBoxW}" height="140" rx="8" fill="#0b100c" stroke="#39e56e" stroke-width="1.5"/><text x="${statsBoxX + statsBoxW / 2}" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="#000000">Stats</text>${displayStats.map(([label, key, unit], statIndex) => { const column = statIndex < statsRows ? 0 : 1; const row = column === 0 ? statIndex : statIndex - statsRows; return `<text x="${statsBoxX + 18 + column * (statsBoxW / 2 - 4)}" y="${70 + row * statsSpacing}" font-size="${statsFont}" font-weight="800" fill="#000000">${label}: ${escapeSvg(statValues[key] ?? "—")}${unit}</text>`; }).join("")}`;
+    const headerAgentPanels = newHeaderLayout ? newHeaderStats : agentComparison ? "" : `${otherAgentPanel}${topAgentDivider}<text x="${headerAgentX}" y="29" text-anchor="${headerAgentAnchor}" font-size="10" font-weight="800" fill="#000000">${showRightImagePanel ? `BUILD ${String.fromCharCode(65 + testedBuildIndex)} · TESTED AGENT` : "Tested Agent:"}</text><text x="${headerAgentX}" y="50" text-anchor="${headerAgentAnchor}" font-size="15" font-weight="900" fill="#000000">${escapeSvg(testedAgentName)}</text>${testedAgentImage}${testedAgentStats}${testedBangbooMarkup}`;
+    const headerPanelDividers = showRightImagePanel ? `<line x1="610" y1="18" x2="610" y2="156" stroke="${keepColor(escapeSvg(comparisonPanelBorder))}" stroke-width="1.5"/><line x1="1035" y1="18" x2="1035" y2="156" stroke="${keepColor(escapeSvg(comparisonPanelBorder))}" stroke-width="1.5"/><line x1="1205" y1="18" x2="1205" y2="156" stroke="${keepColor(escapeSvg(comparisonPanelBorder))}" stroke-width="1.5"/>` : "";
     const comparisonLayer = (key: ComparisonLayerKey, centerX: number, centerY: number, contents: string) => {
       if (!comparisonManualMode) return contents;
       const layer = comparisonLayerLayout[key];
@@ -3401,10 +3526,12 @@ const actionCritMultiplier =
     const headerLayer = comparisonLayer("header", 750, 95, `<text x="42" y="56" font-size="14" font-weight="800" letter-spacing="3" fill="#000000">ZZZ DAMAGE LAB · BUILD ANALYSIS</text><text x="42" y="108" font-size="38" font-weight="900" fill="#000000">${reportTitle}</text><text x="42" y="143" font-size="14" fill="#000000">${reportDescription}</text>${baselineHeader}${dpsChart}${headerAgentPanels}${headerPanelDividers}<line x1="42" y1="164" x2="1458" y2="164" stroke="#000000"/>`);
     const buildLayer = comparisonLayer("builds", 750, headerHeight + (capturedBuilds.length * rowHeight) / 2, rows);
     const sideArtLayer = comparisonLayer("sideArt", 1635, height / 2, `${rightImagePanel}${rightPanelCreditMarkup}`);
-    const footerLayer = comparisonLayer("footer", 750, height - 16, `<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text>`);
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/>${sideArtLayer}${headerLayer}${buildLayer}${footerLayer}</svg>`;
+    const footerLayer = comparisonLayer("footer", 750, height - 16, `<text x="42" y="${height - 16}" font-size="10" fill="#000000">Generated from the current Build Comparison report</text><text x="1458" y="${height - 14}" text-anchor="end" font-size="16" font-weight="800" fill="#000000">${escapeSvg(websiteName)}</text>`);
+    const outputWidth = 1920;
+    const outputHeight = Math.round(height * outputWidth / width);
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outputWidth}" height="${outputHeight}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient></defs><style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');text{font-family:'Quicksand',sans-serif;font-weight:600;paint-order:stroke fill;stroke:#39e56e;stroke-width:2.5px;stroke-linejoin:round;}</style><rect width="100%" height="100%" fill="url(#bg)"/>${sideArtLayer}${headerLayer}${buildLayer}${footerLayer}</svg>`;
     const imageColors = comparisonImageAppearance.gradientColors.length > 1 ? comparisonImageAppearance.gradientColors : [comparisonImageAppearance.background, comparisonImageAppearance.background];
-    const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${color}"/>`).join("");
+    const imageStops = (comparisonImageAppearance.gradient ? imageColors : [comparisonImageAppearance.background, comparisonImageAppearance.background]).map((color, index, colors) => `<stop offset="${colors.length > 1 ? (index / (colors.length - 1)) * 100 : 0}%" stop-color="${keepColor(color)}"/>`).join("");
     const radians = comparisonImageAppearance.gradientAngle * Math.PI / 180;
     const gradientDx = Math.cos(radians) * 50, gradientDy = Math.sin(radians) * 50;
     const backgroundDefinition = comparisonImageAppearance.gradientStyle === "circle"
@@ -3414,26 +3541,24 @@ const actionCritMultiplier =
     const imageFontName = embeddedFont ? "ZZZComparisonQuicksand" : "Quicksand";
     const outlineColor = comparisonImageAppearance.textOutline ? comparisonImageAppearance.textOutlineColor : "none";
     const outlineWidth = comparisonImageAppearance.textOutline ? comparisonImageAppearance.textOutlineWidth : 0;
+    const lastImageColor = imageColors[imageColors.length - 1] ?? comparisonImageAppearance.background;
+    const templateColorMap: Record<string, string> = { "#39e56e": comparisonImageAppearance.accent, "#000000": comparisonImageAppearance.text, "#171d19": comparisonImageAppearance.background, "#0e120f": lastImageColor, "#19231c": lastImageColor, "#25352a": imageColors[1] ?? comparisonImageAppearance.background };
     svg = svg
       .replace('<linearGradient id="bg" x2="0" y2="1"><stop stop-color="#171d19"/><stop offset="1" stop-color="#0e120f"/></linearGradient>', backgroundDefinition)
       .replace(/<style>[\s\S]*?<\/style>/, `<style>@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600&amp;display=swap');${embeddedFont}text{font-family:'${imageFontName}',sans-serif;font-weight:600;paint-order:stroke fill;stroke:__IMAGE_OUTLINE_COLOR__;stroke-width:${outlineWidth}px;stroke-linejoin:round;}</style>`)
-      .replaceAll("#39e56e", comparisonImageAppearance.accent)
-      .replaceAll("#000000", comparisonImageAppearance.text)
-      .replaceAll("#171d19", comparisonImageAppearance.background)
-      .replaceAll("#0e120f", imageColors[imageColors.length - 1] ?? comparisonImageAppearance.background)
-      .replaceAll("#19231c", imageColors[imageColors.length - 1] ?? comparisonImageAppearance.background)
-      .replaceAll("#25352a", imageColors[1] ?? comparisonImageAppearance.background)
+      .replace(/#(?:39e56e|000000|171d19|0e120f|19231c|25352a)\b/gi, (match) => templateColorMap[match.toLowerCase()] ?? match)
+      .replace(/__KEEP_([0-9a-f]{6})__/gi, "#$1")
       .replaceAll("__IMAGE_OUTLINE_COLOR__", outlineColor)
       .replaceAll("__IMAGE_PANEL_BORDER__", comparisonPanelBorder);
     const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     const image = new Image();
     image.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
       const context = canvas.getContext("2d");
       if (!context) { URL.revokeObjectURL(svgUrl); setComparisonPreviewLoading(false); return; }
-      context.drawImage(image, 0, 0);
+      context.drawImage(image, 0, 0, outputWidth, outputHeight);
       URL.revokeObjectURL(svgUrl);
       canvas.toBlob((blob) => {
         if (!blob) { setComparisonPreviewLoading(false); return; }
@@ -3489,6 +3614,7 @@ const actionCritMultiplier =
     setTeamEngineRefinements(slots.map((agentName, index) => agentName ? normalizeEngineRefinement(loadouts[index]?.refinement ?? savedCharacterBuilds.find((build) => build.id === buildIds[index])?.engineRefinement) : "W1"));
     setTeamBuildSelections(buildIds);
     setTeamBangboo(snapshot.bangboo ?? "");
+    if (snapshot.bangbooCore) setBangbooCore(snapshot.bangbooCore);
     setTeamGroups(slots.map((agentName) => (allAgents.find((agent) => agent.name === agentName)?.group === "DPS" ? "DPS" : "Support")));
     setTeamSpecialties(slots.map((agentName) => allAgents.find((agent) => agent.name === agentName)?.specialty ?? "All"));
     setTeamAgentSearch(["", "", ""]);
@@ -3557,6 +3683,7 @@ const teamRotationContributions = [
       teamMindscapes: team.flatMap((member, index) => member ? [teamMindscapes[index] ?? "M0"] : []),
       teamLoadouts,
       bangboo: teamBangboo.trim() || undefined,
+      bangbooCore: teamBangboo.trim() ? bangbooCore : undefined,
       teamRotationContributions,
       rotationOrder: orderedRotationAgents,
       driveSets: [...new Set(discSelections.filter(Boolean))],
@@ -3925,7 +4052,7 @@ const teamRotationContributions = [
       const percentPropertyIds = new Set([11102, 12102, 12202, 13102, 20101, 20103, 21101, 21103, 23101, 23103, 30502, 31402, 31501, 31503, 31601, 31603, 31701, 31703, 31801, 31803, 31901, 31903, 32301, 32303]);
       const importedMainValue = (property: EnkaProperty, equipment: EnkaEquipment) => {
         const raw = Number(property.PropertyValue) || 0;
-        const level = Math.max(0, Math.min(15, Number(equipment.Level) || 0));
+        const level = Math.max(0, Math.min(15, Number(equipment.Level) || 15));
         const rarity = Number(equipment.Rarity) || 4;
         // S-rank discs use a 20% main-stat increase per level (4x at level 15).
         // Lower-rarity discs use their own in-game level cap and growth.
@@ -3962,7 +4089,7 @@ const teamRotationContributions = [
             const stat = driveMainStatOptions[slot]?.includes(candidateStat) ? candidateStat : "";
             const rawValue = stat ? importedMainValue(main, equipment) : 0;
             const value = stat === "Elemental DMG%" && rawValue > 100 ? rawValue / (rawValue <= 1000 ? 25 : 100) : rawValue;
-            if (stat) mainStats[slot] = { stat, value: String(value || driveMainStatValues[stat] || 0) };
+            if (stat) mainStats[slot] = { stat, value: String(capImportedMainStat(stat, Number(value))) };
           }
           for (const [index, property] of (equipment.RandomPropertyList ?? []).slice(0, 4).entries()) {
             const stat = propertyNames[Number(property.PropertyId)] ?? "";
@@ -4309,9 +4436,30 @@ const teamRotationContributions = [
   const importedAccountOptions = [...new Set(importedBuilds.map(getImportedBuildAccountLabel))].sort((left, right) => left.localeCompare(right));
   const accountFilteredImportedBuilds = importAccountFilter === "ALL_ACCOUNTS" ? importedBuilds : importedBuilds.filter((build) => getImportedBuildAccountLabel(build) === importAccountFilter);
   const normalizedImportedBuildSearch = importedBuildSearch.trim().toLowerCase();
-  const visibleImportedBuilds = normalizedImportedBuildSearch ? accountFilteredImportedBuilds.filter((build) => [build.agent, build.name, build.sourceLabel, build.mindscape, build.engine, ...build.driveSets, getImportedBuildAccountLabel(build)].some((value) => value?.toLowerCase().includes(normalizedImportedBuildSearch))) : accountFilteredImportedBuilds;
-  const personalCharacterBuilds = savedCharacterBuilds.filter((build) => !isEnkaImportedBuild(build));
   const isFavorite = (type: FavoriteEntry["type"], id: string) => favoriteEntries.some((entry) => entry.type === type && entry.id === id);
+  const importedBuildOrder = new Map(savedCharacterBuilds.map((build, index) => [build.id, index]));
+  const importedBuildAgent = (build: SavedCharacterBuild) => allAgents.find((item) => item.name === build.agent);
+  const isImportedBuildFavorite = (build: SavedCharacterBuild) => { const agent = importedBuildAgent(build); return agent ? isFavorite("agent", agent.id) : false; };
+  const importedSpecialtyOptions: string[] = [...new Set(importedBuilds.flatMap((build) => { const specialty: string | undefined = importedBuildAgent(build)?.specialty; return specialty ? [specialty] : []; }))].sort((left, right) => left.localeCompare(right));
+  const visibleImportedBuilds = accountFilteredImportedBuilds
+    .filter((build) => !normalizedImportedBuildSearch || [build.agent, build.name, build.sourceLabel, build.mindscape, build.engine, ...build.driveSets, getImportedBuildAccountLabel(build)].some((value) => value?.toLowerCase().includes(normalizedImportedBuildSearch)))
+    .filter((build) => !importedFavoritesOnly || isImportedBuildFavorite(build))
+    .filter((build) => importedMindscapeFilter === "ANY" || importedBuildMindscapeNumber(build) === Number(importedMindscapeFilter))
+    .filter((build) => importedSpecialtyFilter === "ANY" || importedBuildAgent(build)?.specialty === importedSpecialtyFilter)
+    .sort((left, right) => {
+      if (importedFavoritesFirst) { const diff = Number(isImportedBuildFavorite(right)) - Number(isImportedBuildFavorite(left)); if (diff) return diff; }
+      const age = (importedBuildTimestamp(left) - importedBuildTimestamp(right)) || ((importedBuildOrder.get(left.id) ?? 0) - (importedBuildOrder.get(right.id) ?? 0));
+      switch (importedBuildSort) {
+        case "OLDEST": return age;
+        case "AGENT_AZ": return left.agent.localeCompare(right.agent) || -age;
+        case "AGENT_ZA": return right.agent.localeCompare(left.agent) || -age;
+        case "MINDSCAPE_HIGH": return importedBuildMindscapeNumber(right) - importedBuildMindscapeNumber(left) || -age;
+        case "MINDSCAPE_LOW": return importedBuildMindscapeNumber(left) - importedBuildMindscapeNumber(right) || -age;
+        default: return -age;
+      }
+    });
+  const importedFiltersActive = Boolean(normalizedImportedBuildSearch) || importedFavoritesOnly || importedMindscapeFilter !== "ANY" || importedSpecialtyFilter !== "ANY";
+  const personalCharacterBuilds = savedCharacterBuilds.filter((build) => !isEnkaImportedBuild(build));
   function showActionToast(message: string) {
     setActionToast(message);
     if (actionToastTimer.current !== null) window.clearTimeout(actionToastTimer.current);
@@ -5293,18 +5441,20 @@ const teamRotationContributions = [
                 </div>
               </div>
               <div className="imported-account-filter"><label htmlFor="import-account-filter">SORT BY ACCOUNT</label><Select id="import-account-filter" value={importAccountFilter} onChange={(event) => { setImportAccountFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ALL_ACCOUNTS">All accounts</option>{importedAccountOptions.map((account) => <option key={account} value={account}>{account}</option>)}</Select><label className="imported-build-search-label" htmlFor="imported-build-search">SEARCH BUILDS</label><input id="imported-build-search" type="search" value={importedBuildSearch} onChange={(event) => { setImportedBuildSearch(event.target.value); setSelectedImportedBuildIds([]); }} placeholder="Agent, build, W-Engine, Drive Disc…" /></div>
+              <div className="imported-account-filter imported-build-filters"><label htmlFor="imported-build-sort">SORT BY</label><Select id="imported-build-sort" value={importedBuildSort} onChange={(event) => setImportedBuildSort(event.target.value as ImportedBuildSort)}>{importedBuildSortOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</Select><label htmlFor="imported-mindscape-filter">MINDSCAPE</label><Select id="imported-mindscape-filter" value={importedMindscapeFilter} onChange={(event) => { setImportedMindscapeFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ANY">Any</option>{[0, 1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>M{level}</option>)}</Select><label htmlFor="imported-specialty-filter">SPECIALTY</label><Select id="imported-specialty-filter" value={importedSpecialtyFilter} onChange={(event) => { setImportedSpecialtyFilter(event.target.value); setSelectedImportedBuildIds([]); }}><option value="ANY">Any</option>{importedSpecialtyOptions.map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}</Select><button type="button" className={`imported-filter-chip ${importedFavoritesFirst ? "is-on" : ""}`} aria-pressed={importedFavoritesFirst} onClick={() => setImportedFavoritesFirst((value) => !value)}>★ FAVORITES FIRST</button><button type="button" className={`imported-filter-chip ${importedFavoritesOnly ? "is-on" : ""}`} aria-pressed={importedFavoritesOnly} onClick={() => { setImportedFavoritesOnly((value) => !value); setSelectedImportedBuildIds([]); }}>FAVORITES ONLY</button>{importedFiltersActive && <button type="button" className="imported-filter-chip" onClick={() => { setImportedBuildSearch(""); setImportedFavoritesOnly(false); setImportedMindscapeFilter("ANY"); setImportedSpecialtyFilter("ANY"); setSelectedImportedBuildIds([]); }}>CLEAR FILTERS</button>}</div>
               <div className="imported-account-divider" />
               {importedBuilds.length ? visibleImportedBuilds.length ? <div className="showcase-build-grid">{visibleImportedBuilds.map((build) => {
                 const agent = allAgents.find((item) => item.name === build.agent);
                 return <article className="showcase-build-card" key={build.id}>
                   {(isRemovingImportedBuilds || isBatchSavingImportedBuilds) && <label className="imported-build-select"><input type="checkbox" checked={selectedImportedBuildIds.includes(build.id)} onChange={(event) => setSelectedImportedBuildIds((previous) => event.target.checked ? [...previous, build.id] : previous.filter((id) => id !== build.id))} />SELECT BUILD</label>}
+                  {agent && <span role="button" tabIndex={0} aria-pressed={isFavorite("agent", agent.id)} aria-label={`${isFavorite("agent", agent.id) ? "Unfavorite" : "Favorite"} ${agent.name}`} title={isFavorite("agent", agent.id) ? "Remove from favorites" : "Favorite this agent and keep their builds on top"} className={`imported-build-star ${isFavorite("agent", agent.id) ? "is-favorite" : ""}`} onClick={() => toggleFavorite("agent", agent.id, agent.name)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleFavorite("agent", agent.id, agent.name); } }}>★</span>}
                   <div className="showcase-build-heading">{agent?.portrait && <img src={agent.portrait} alt={`${agent.name} portrait`} />}<div><strong>{build.agent}</strong><small>{build.name}</small>{build.sourceLabel && <small>{build.sourceLabel.replace(/\s+Enka:/, " | Enka:")}</small>}</div></div>
                   <p><b>Mindscape</b> {build.mindscape} · <b>W-Engine</b> {build.engine}{build.engine !== "None" ? ` · ${build.engineRefinement ?? "W1"}` : ""}</p>
                   <p><b>Drive Discs</b> {build.driveSets.length ? build.driveSets.join(" · ") : "None imported"}</p>
                   <div className="showcase-team-slot-row"><label htmlFor={`import-team-slot-${build.id}`}>ADD CHARACTER TO TEAM SLOT<Select id={`import-team-slot-${build.id}`} value={importTeamSlotsByBuild[build.id] ?? "0"} onChange={(event) => setImportTeamSlotsByBuild((previous) => ({ ...previous, [build.id]: event.target.value }))}>{[0, 1, 2].map((slot) => <option key={slot} value={slot}>Slot {slot + 1}{team[slot] ? ` · ${team[slot]}` : " · Empty"}</option>)}</Select></label><button type="button" className="outline-button" onClick={() => addImportedBuildToTeam(build, Number(importTeamSlotsByBuild[build.id] ?? "0"))}>ADD TO TEAM</button></div>
                   <div className="showcase-build-card-actions"><button type="button" className="outline-button" onClick={() => saveImportedBuildAsCharacterBuild(build)}>SAVE BUILD</button><button type="button" className="green-button" onClick={() => { loadSavedCharacterBuild(build.id); setActivePage("Damage Calculator"); }}>LOAD IN CALCULATOR</button></div>
                 </article>;
-              })}</div> : <div className="empty-database"><h3>{normalizedImportedBuildSearch ? "No matching builds" : "No builds for this account"}</h3><p>{normalizedImportedBuildSearch ? "Try a different search term or account." : "Choose another account to view its imported agents."}</p></div> : <div className="empty-database"><span>⇧</span><h3>No imported builds yet</h3><p>Enter your in-game UID above. Your Agent Display must be public for Enka to read the showcase.</p></div>}
+              })}</div> : <div className="empty-database"><h3>{importedFiltersActive ? "No matching builds" : "No builds for this account"}</h3><p>{importedFiltersActive ? "Try different filters, a different search term or account." : "Choose another account to view its imported agents."}</p></div> : <div className="empty-database"><span>⇧</span><h3>No imported builds yet</h3><p>Enter your in-game UID above. Your Agent Display must be public for Enka to read the showcase.</p></div>}
             </section>
             {showcaseImportReviewStage && showcaseImportConflicts[showcaseImportConflictIndex] && (() => {
               const conflict = showcaseImportConflicts[showcaseImportConflictIndex];
@@ -6712,6 +6862,16 @@ const teamRotationContributions = [
         .imported-builds-title-separator { color: #91a997; }
         .imported-account-filter { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
         .imported-account-filter label { margin: 0; }
+        .showcase-build-card { position: relative; }
+        .imported-build-filters { flex-wrap: wrap; row-gap: 8px; }
+        .imported-build-filters select, .imported-build-filters .searchable-select input { width: min(100%, 190px); }
+        .imported-filter-chip { padding: 8px 12px; border: 1px solid #31583b; border-radius: 6px; color: #b9cdbd; background: #101811; font-size: 11px; font-weight: 800; letter-spacing: .04em; cursor: pointer; }
+        .imported-filter-chip:hover { border-color: #39ed70; }
+        .imported-filter-chip.is-on { color: #ffd52e; border-color: #b18b32; background: #29230f; }
+        .imported-build-star { position: absolute; top: 8px; right: 8px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #31583b; border-radius: 6px; background: #101811; color: #000000; -webkit-text-stroke: 1px #c9d8cc; font-size: 19px; line-height: 1; cursor: pointer; }
+        .imported-build-star:hover { border-color: #b18b32; }
+        .imported-build-star.is-favorite { color: #ffd52e; -webkit-text-stroke: 0; border-color: #b18b32; background: #29230f; }
+        .showcase-build-card:has(.imported-build-star) .showcase-build-heading { padding-right: 36px; }
         .imported-account-filter select, .imported-account-filter .searchable-select input { width: min(100%, 320px); font-weight: 700; }
         .imported-build-search-label { margin-left: 10px !important; }
         .imported-account-filter input[type="search"] { width: min(100%, 360px); }
@@ -7461,6 +7621,14 @@ const teamRotationContributions = [
         .gradient-angle-control output { color: #b7bec2; text-align: right; font-variant-numeric: tabular-nums; }
         .gradient-manual-value { display: flex; align-items: center; gap: 3px; color: #b7bec2; }
         .gradient-manual-value input { width: 42px; padding: 4px 3px; border: 1px solid #454850; border-radius: 4px; color: #f0f0f4; background: #191a20; text-align: right; font-size:calc(10px + var(--user-font-size-delta, 0px)); }
+        .background-picker-popup .gradient-angle-control { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; font-size: 13px; }
+        .background-picker-popup .gradient-manual-value { gap: 6px; font-size: 14px; }
+        .background-picker-popup .gradient-angle-control input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+        .background-picker-popup .gradient-angle-control input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #5a5d68; }
+        .background-picker-popup .gradient-angle-control input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: #5a5d68; }
+        .background-picker-popup .gradient-angle-control input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -7px; border: 2px solid #24252c; border-radius: 50%; background: var(--user-accent, #39ed70); }
+        .background-picker-popup .gradient-angle-control input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 2px solid #24252c; border-radius: 50%; background: var(--user-accent, #39ed70); }
+        .background-picker-popup .gradient-manual-value input[type="number"] { width: 72px; height: 36px; padding: 4px 8px; font-size: 15px; font-weight: 700; box-sizing: border-box; color: #f0f0f4 !important; -webkit-text-fill-color: #f0f0f4; opacity: 1; background: #191a20 !important; border-color: #454850 !important; -moz-appearance: textfield; appearance: textfield; }
         .appearance-font-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         .font-upload-button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 8px 12px; border: 1px solid #294b32; border-radius: 6px; color: var(--user-text, #e8eee9); background: #101811; font-size:calc(10px + var(--user-font-size-delta, 0px)); font-weight: 800; cursor: pointer; }
         .font-upload-button input { display: none; }
