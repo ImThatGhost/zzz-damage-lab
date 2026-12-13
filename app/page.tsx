@@ -8219,6 +8219,20 @@ const teamRotationContributions = [
         .action-toast { position: fixed; z-index: 4000; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 15px; border: 1px solid var(--user-accent, #39ed70); border-radius: 7px; color: var(--user-text, #e8eee9); background: var(--user-control, #101811); box-shadow: 0 8px 28px #000a; font-size:calc(12px + var(--user-font-size-delta, 0px)); font-weight: 700; animation: action-toast-in .18s ease-out; pointer-events: none; }
         @keyframes action-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 650px) { .comparison-preview-backdrop { padding: 8px; } .comparison-preview-dialog { max-height: 96vh; padding: 12px; } .comparison-preview-actions { grid-template-columns: 1fr; } }
+        /* Team Builder card header: let the build label take its own row instead of being squeezed into a one-letter-wide column. */
+        .team-builder-card > .panel-heading { flex-wrap: wrap; row-gap: 8px; }
+        .team-builder-card .team-slot-build-context { order: 1; flex: 1 1 100%; margin: 0; }
+        .team-builder-card .team-slot-build-context strong { overflow-wrap: break-word; word-break: normal; }
+        .team-builder-card .team-builder-select-agent { flex: 0 0 auto; }
+        /* Starting-resource panel (kit stacks / venom): its two columns need ~580px, so stack them on tablets and phones. */
+        @media (max-width: 760px) {
+          .rotation-total.cissia-venom-panel { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+          .kit-resource-summary { padding-right: 0; }
+          .kit-resource-settings { flex-direction: column; align-items: stretch; gap: 10px; padding-left: 0; padding-top: 10px; border-left: 0; border-top: 1px solid #31503a; }
+          .kit-resource-settings label { flex: none; width: 100%; }
+          .cissia-venom-panel button { width: 100%; white-space: normal; }
+          .cissia-venom-panel .number-stepper { max-width: 100%; }
+        }
         /* Mobile polish: readable inputs, bigger tap targets, compact filter rows. */
         @media (max-width: 650px) {
           .app-shell button, .app-shell input, .app-shell select, .app-shell textarea, .app-shell [role="button"] { touch-action: manipulation; }
