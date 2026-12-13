@@ -495,10 +495,79 @@ type SavedRotation = { id: string; name: string; agent: string; steps: RotationS
 type AgentMove = { name: string; multiplier: number; maimMultiplier: number };
 type AgentMoveCatalogEntry = { name: string; source: string; skillLevel: number; moves: AgentMove[] };
 const agentMoveCatalog = agentMovesData as Record<string, AgentMoveCatalogEntry>;
-const wEnginePassiveDescriptions = wEnginePassives as Record<string, string>;
-const hasConditionalEnginePassive = (description: string) => /\b(when|whenever|while|upon|after|if|once|for every)\b/i.test(description);
+const wEnginePassiveDescriptions: Record<string, string> = (() => {
+  const base = wEnginePassives as Record<string, string>;
+  const byLowerName = new Map(Object.entries(base).map(([name, text]) => [name.toLowerCase(), text]));
+  const resolved: Record<string, string> = { ...base };
+  // The catalog and the passive text file don't always spell an engine the same way (e.g. "Fur-Nace" / "Fur-nace").
+  for (const engine of wEngines) if (!(engine.name in resolved)) { const match = byLowerName.get(engine.name.toLowerCase()); if (match) resolved[engine.name] = match; }
+  return resolved;
+})();
+// Wording that means a bonus only exists while something is happening (a trigger, a timer, a stack count).
+const enginePassiveConditionPattern = /\b(?:when|whenever|while|upon|after|if|once|for every|launch(?:es|ing)?|activat(?:e|es|ing)|each stack|stacks?|stacking|lasting|lasts?|with all|using|uses|hits?|hitting|enters?|entering|triggers?|triggering|consum(?:e|es|ing)|accumulating|for \d+(?:\.\d+)?\s?s)\b/i;
+const hasConditionalEnginePassive = (description: string) => enginePassiveConditionPattern.test(description);
+// The sentence a match sits in. Only a "." or ";" followed by whitespace ends a sentence, so decimals like 7.2 don't split it.
+function enginePassiveClause(description: string, index: number) {
+  const boundary = /[.;](?=\s|$)/g;
+  let start = 0;
+  let end = description.length;
+  for (let found = boundary.exec(description); found; found = boundary.exec(description)) {
+    if (found.index < index) start = found.index + 1;
+    else { end = found.index; break; }
+  }
+  return { clause: description.slice(start, end), before: description.slice(start, index) };
+}
+// Skill-type wording ("EX Special Attack and Ultimate DMG increases…") before a bonus means it only applies to those skills.
+const enginePassiveSkillPattern = /\b(?:ex special attacks?|ultimates?|chain attacks?|dash attacks?|basic attacks?|dodge counters?)\b/i;
+const isConditionalEnginePassive = (description: string, index: number) => {
+  const { clause, before } = enginePassiveClause(description, index);
+  return enginePassiveConditionPattern.test(clause) || enginePassiveSkillPattern.test(before);
+};
 type ParsedEnginePassiveEffect = { stat: string; value: number; conditional: boolean };
-type EngineMoveBuffField = "atkPercent" | "critRate" | "critDamage" | "damageBonus";
+type EngineMoveBuffField = "atkPercent" | "critRate" | "critDamage" | "damageBonus" | "anomalyProficiency" | "defIgnore" | "resIgnore";
+// One selectable W-Engine bonus. `key` identifies it inside a step's engineBuffs; squad bonuses are stored as `${wearer}::${key}`.
+// `viaTotals` means the global "condition active" path already adds it to the team totals, so the per-action path must not add it again.
+type EngineActionEffect = { key: string; stat: string; label: string; value: number; field: EngineMoveBuffField; viaTotals: boolean };
+type EngineActionExtra = { key: string; label: string; stat: string; field: EngineMoveBuffField; values: number[]; stacks?: number; scope?: "self" | "squad"; always?: boolean; element?: string };
+const engineBuffUnit = (field: EngineMoveBuffField) => (field === "anomalyProficiency" ? "" : "%");
+// Passive bonuses the text parser can't read (they name a target state, a skill type, or the whole squad).
+// Values are per refinement (W1-W5); stacking effects are modelled at max stacks. `element` limits a bonus to wearers of that element.
+const wEngineActionExtras: Record<string, EngineActionExtra[]> = {
+  "Angel in the Shell": [{ key: "anomaly-target-dmg", label: "DMG vs enemies with an Attribute Anomaly", stat: "DMG%", field: "damageBonus", values: [20, 23, 26, 29, 32], element: "Ether" }],
+  "Boisterous Echoes": [{ key: "anomaly-target-dmg", label: "DMG vs enemies with an Attribute Anomaly", stat: "DMG%", field: "damageBonus", values: [11.5, 13.2, 15, 16.7, 18.4] }],
+  "Candlelit Scheme": [{ key: "low-hp-dmg", label: "DMG vs target below 50% HP", stat: "DMG%", field: "damageBonus", values: [15, 17.3, 19.5, 21.8, 24] }],
+  "Electro-Lip Gloss": [{ key: "anomaly-target-dmg", label: "DMG vs the Anomaly-afflicted target", stat: "DMG%", field: "damageBonus", values: [15, 17.5, 20, 22.5, 25] }],
+  "Gilded Blossom": [{ key: "ex-special-dmg", label: "EX Special Attack DMG", stat: "DMG%", field: "damageBonus", values: [15, 17.2, 19.5, 21.8, 24] }],
+  "Heartstring Nocturne": [{ key: "fire-res-ignore", label: "Ignore Fire RES on Chain/Ultimate (2 stacks)", stat: "Target RES Ignore%", field: "resIgnore", values: [12.5, 14.5, 16.5, 18.5, 20], stacks: 2, element: "Fire" }],
+  "Incarcerating Grip": [{ key: "wind-res-ignore", label: "Ignore Wind RES after a Basic Attack hit", stat: "Target RES Ignore%", field: "resIgnore", values: [15, 17.3, 19.5, 21.8, 24], element: "Wind" }],
+  "Knight's Extolment": [{ key: "ice-res-ignore", label: "Bonechill: ignore Ice RES (2 stacks)", stat: "Target RES Ignore%", field: "resIgnore", values: [20, 23, 26, 29, 32], element: "Ice" }],
+  "Severed Innocence": [{ key: "stack-crit-dmg", label: "Buff stacks CRIT DMG (3 stacks)", stat: "Crit DMG", field: "critDamage", values: [10, 11.5, 13, 14.5, 16], stacks: 3 }],
+  "Sol Exuvia": [{ key: "eclipse-res-ignore", label: "Eclipse: ignore Ether RES", stat: "Target RES Ignore%", field: "resIgnore", values: [16, 17.5, 19, 20.5, 22], element: "Ether" }],
+  "Drill Rig - Red Axis": [{ key: "basic-dash-dmg", label: "Basic/Dash Attack Electric DMG", stat: "DMG%", field: "damageBonus", values: [50, 57.5, 65, 72.5, 80], element: "Electric" }],
+  "[Lunar] Pleniluna": [{ key: "basic-dash-dodge-dmg", label: "Basic/Dash/Dodge Counter DMG", stat: "DMG%", field: "damageBonus", values: [12, 14, 16, 18, 20] }],
+  "Street Superstar": [{ key: "ultimate-dmg", label: "Ultimate DMG (3 Charge stacks)", stat: "DMG%", field: "damageBonus", values: [15, 17.2, 19.5, 21.7, 24], stacks: 3 }],
+  "Zanshin Herb Case": [{ key: "extra-crit-rate", label: "Extra CRIT Rate after a squad Anomaly/Stun", stat: "Crit Rate", field: "critRate", values: [10, 11.5, 13, 14.5, 16] }],
+  "Chief Sidekick": [{ key: "fire-res-ignore", label: "Ignore Fire RES", stat: "Target RES Ignore%", field: "resIgnore", values: [15, 17.2, 19.5, 21.7, 24], always: true, element: "Fire" }],
+  "Crimson Moon Casket": [
+    { key: "wind-res-ignore", label: "Ignore Wind RES", stat: "Target RES Ignore%", field: "resIgnore", values: [15, 17.3, 19.5, 21.8, 24], always: true, element: "Wind" },
+    { key: "squad-dmg", label: "Squad DMG after a Wind EX Special", stat: "DMG%", field: "damageBonus", values: [20, 23, 26, 29, 32], scope: "squad", element: "Wind" },
+  ],
+  "Spectral Gaze": [{ key: "squad-def-down", label: "Squad: target DEF reduced", stat: "Target DEF Reduction%", field: "defIgnore", values: [25, 28.75, 32.5, 36.25, 40], scope: "squad", element: "Electric" }],
+  "Dreamlit Hearth": [{ key: "squad-dmg", label: "Squad DMG (Ether Veil)", stat: "DMG%", field: "damageBonus", values: [25, 28.8, 32.5, 36.3, 40], scope: "squad" }],
+  "Ode of Resurrected Wings": [{ key: "squad-dmg", label: "Squad DMG (Refringe)", stat: "DMG%", field: "damageBonus", values: [30, 34.5, 39, 43.5, 48], scope: "squad" }],
+  "Weeping Cradle": [
+    { key: "squad-dmg", label: "Squad DMG vs struck target", stat: "DMG%", field: "damageBonus", values: [10, 12.5, 15, 17.5, 20], scope: "squad" },
+    { key: "squad-dmg-ramp", label: "Squad DMG ramp (max)", stat: "DMG%", field: "damageBonus", values: [10.2, 12, 15, 18, 19.8], scope: "squad" },
+  ],
+  "Unfettered Game Ball": [{ key: "squad-crit-rate", label: "Squad CRIT Rate", stat: "Crit Rate", field: "critRate", values: [12, 13.5, 15.5, 17.5, 20], scope: "squad" }],
+  "[Reverb] Mark III": [{ key: "squad-atk", label: "Squad ATK", stat: "ATK%", field: "atkPercent", values: [8, 9, 10, 11, 12], scope: "squad" }],
+  "[Reverb] Mark II": [{ key: "squad-ap", label: "Squad Anomaly Proficiency", stat: "Anomaly Proficiency", field: "anomalyProficiency", values: [10, 12, 13, 15, 16], scope: "squad" }],
+  "Joyau Dore": [{ key: "squad-ap", label: "Squad Anomaly Proficiency (2 stacks)", stat: "Anomaly Proficiency", field: "anomalyProficiency", values: [60, 69, 78, 87, 96], scope: "squad" }],
+  "Half-Sugar Bunny": [
+    { key: "squad-atk", label: "Squad ATK", stat: "ATK%", field: "atkPercent", values: [10, 11.5, 13, 14.5, 16], scope: "squad", always: true },
+    { key: "squad-crit-dmg", label: "Squad CRIT DMG (Ether Veil)", stat: "Crit DMG", field: "critDamage", values: [30, 34.5, 39, 43.5, 48], scope: "squad" },
+  ],
+};
 function parseEnginePassiveEffects(description: string, refinement: string): ParsedEnginePassiveEffect[] {
   const rankIndex = Number(normalizeEngineRefinement(refinement).slice(1)) - 1;
   const statPattern = "ATK|DEF|HP|CRIT Rate|CRIT DMG|Anomaly Proficiency|Anomaly Mastery|Impact|Physical DMG|Ice DMG|Fire DMG|Electric DMG|Ether DMG|Wind DMG|DMG dealt|DMG";
@@ -517,9 +586,7 @@ function parseEnginePassiveEffects(description: string, refinement: string): Par
       if (!rawStat || !Number.isFinite(value)) continue;
       const statKey = rawStat.toLowerCase();
       const stat = statKey === "atk" ? "ATK%" : statKey === "def" ? "DEF%" : statKey === "hp" ? "HP%" : statKey === "crit rate" ? "Crit Rate" : statKey === "crit dmg" ? "Crit DMG" : statKey === "dmg" || statKey === "dmg dealt" ? "DMG%" : rawStat;
-      const sentenceStart = Math.max(description.lastIndexOf(".", match.index), description.lastIndexOf(";", match.index)) + 1;
-      const sentence = description.slice(sentenceStart, match.index);
-      const conditional = /\b(when|whenever|while|upon|after|if|once|for every|at \d+ stacks?)\b/i.test(sentence);
+      const conditional = isConditionalEnginePassive(description, match.index ?? 0);
       const uniqueKey = `${stat}:${value}:${conditional}`;
       if (!seen.has(uniqueKey)) effects.push({ stat, value, conditional });
       seen.add(uniqueKey);
@@ -530,9 +597,7 @@ function parseEnginePassiveEffects(description: string, refinement: string): Par
     const values = match[1].split("/").map(Number);
     const value = values[Math.min(rankIndex, values.length - 1)];
     if (!Number.isFinite(value)) continue;
-    const sentenceStart = Math.max(description.lastIndexOf(".", match.index), description.lastIndexOf(";", match.index)) + 1;
-    const sentence = description.slice(sentenceStart, match.index);
-    const conditional = /\b(when|whenever|while|upon|after|if|once|for every|at \d+ stacks?)\b/i.test(sentence);
+    const conditional = isConditionalEnginePassive(description, match.index ?? 0);
     const uniqueKey = `Target DEF Reduction%:${value}:${conditional}`;
     if (!seen.has(uniqueKey)) effects.push({ stat: "Target DEF Reduction%", value, conditional });
     seen.add(uniqueKey);
@@ -594,7 +659,8 @@ function scaleMoveMultiplier(value: string, fromLevel: number, toLevel: number) 
 function newRotationStep(
   ability: string,
   agentName = "",
-  maxLevel = 12
+  maxLevel = 12,
+  engineBuffs?: string[]
 ): RotationStep {
   const level12 = level12AbilityDamage(agentName, ability);
 
@@ -617,7 +683,8 @@ function newRotationStep(
 
     // New rotation buff properties
     buffIds: [],
-    timeSeconds: "0"
+    timeSeconds: "0",
+    ...(engineBuffs?.length ? { engineBuffs: [...engineBuffs] } : {})
   };
 }
 
@@ -1322,6 +1389,8 @@ export default function Home() {
   const [agentElementFilter, setAgentElementFilter] = useState("All");
   const [agentFeatureFilter, setAgentFeatureFilter] = useState<"All" | "Ether Veil" | "Aftershock" | "Custom">("All");
   const [agentReleaseSort, setAgentReleaseSort] = useState<"newest" | "oldest">("newest");
+  const [agentFavoritesOnly, setAgentFavoritesOnly] = useState(false);
+  const [agentFavoritesFirst, setAgentFavoritesFirst] = useState(true);
   const [team, setTeam] = useState(["", "", ""]);
   const [teamBangboo, setTeamBangboo] = useState("");
   const [bangbooCore, setBangbooCore] = useState(5);
@@ -1336,6 +1405,7 @@ export default function Home() {
   const [currentSavedBuildId, setCurrentSavedBuildId] = useState("");
   const [showcaseImportInput, setShowcaseImportInput] = useState("");
   const [showcaseImportStatus, setShowcaseImportStatus] = useState("");
+  const [showcaseImportSource, setShowcaseImportSource] = useState<"enka" | "fae">("enka");
   const [showcaseImportLoading, setShowcaseImportLoading] = useState(false);
   const [showcaseImportConflicts, setShowcaseImportConflicts] = useState<Array<{ incoming: SavedCharacterBuild; existing: SavedCharacterBuild }>>([]);
   const [showcaseImportConflictIndex, setShowcaseImportConflictIndex] = useState(0);
@@ -1381,6 +1451,8 @@ export default function Home() {
   const [engineExclusiveAgent, setEngineExclusiveAgent] = useState("All");
   const [engineMainStat, setEngineMainStat] = useState("All");
   const [engineReleaseSort, setEngineReleaseSort] = useState<"newest" | "oldest">("newest");
+  const [engineFavoritesOnly, setEngineFavoritesOnly] = useState(false);
+  const [engineFavoritesFirst, setEngineFavoritesFirst] = useState(true);
   const [customWEngines, setCustomWEngines] = useState<WEngine[]>([]);
   const [pendingDeleteCustomWEngine, setPendingDeleteCustomWEngine] = useState<WEngine | null>(null);
   const [customCatalogsReady, setCustomCatalogsReady] = useState(false);
@@ -1405,6 +1477,8 @@ export default function Home() {
   const [discCategory, setDiscCategory] = useState("All");
   const [discOriginFilter, setDiscOriginFilter] = useState<"All" | "Built-in" | "Custom">("All");
   const [discReleaseSort, setDiscReleaseSort] = useState<"newest" | "oldest">("newest");
+  const [discFavoritesOnly, setDiscFavoritesOnly] = useState(false);
+  const [discFavoritesFirst, setDiscFavoritesFirst] = useState(true);
   const [customDiscDrives, setCustomDiscDrives] = useState<DiscDriveSet[]>([]);
   const [pendingDeleteCustomDiscDrive, setPendingDeleteCustomDiscDrive] = useState<DiscDriveSet | null>(null);
   const [showCustomDiscDriveForm, setShowCustomDiscDriveForm] = useState(false);
@@ -1415,6 +1489,8 @@ export default function Home() {
   const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
   const [rotationBuildSelections, setRotationBuildSelections] = useState<Record<string, string>>({});
   const [rotationEngineEffects, setRotationEngineEffects] = useState<Record<string, boolean>>({});
+  // Last W-Engine buff selection made for each agent; new actions start with it.
+  const [engineBuffMemory, setEngineBuffMemory] = useState<Record<string, string[]>>({});
   const [chosenRotationAgent, setChosenRotationAgent] = useState("");
   const [rotationSavedSelections, setRotationSavedSelections] = useState<Record<string, string>>({});
   const [rotationBuffOptions, setRotationBuffOptions] = useState<RotationBuff[]>([]);
@@ -2002,6 +2078,7 @@ export default function Home() {
 
   const visibleAgents = allAgents.filter(
     (agent) =>
+      (!agentFavoritesOnly || favoriteEntries.some((favorite) => favorite.type === "agent" && favorite.id === agent.id)) &&
       (!agentDatabaseSearch.trim() || `${agent.name} ${agent.element} ${agent.specialty} ${agent.faction}`.toLowerCase().includes(agentDatabaseSearch.trim().toLowerCase())) &&
       (agentDatabaseGroup === "All" || agent.group === agentDatabaseGroup) &&
       (selectedClass === "All" || agent.specialty === selectedClass) &&
@@ -2011,6 +2088,7 @@ export default function Home() {
       (agentRankFilter === "All" || (agentRankFilter === "Unranked" ? !agent.rank : agent.rank === agentRankFilter))
   ).sort((left, right) => {
     if (Boolean(left.isCustom) !== Boolean(right.isCustom)) return left.isCustom ? -1 : 1;
+    if (agentFavoritesFirst) { const isFav = (agent: Agent) => favoriteEntries.some((favorite) => favorite.type === "agent" && favorite.id === agent.id); const diff = Number(isFav(right)) - Number(isFav(left)); if (diff) return diff; }
     const releaseId = (agent: Agent) => Number(agentMoveCatalog[agent.id]?.source.match(/\/agents\/(\d+)\//)?.[1]) || 0;
     const releaseOrder = agentReleaseSort === "newest" ? releaseId(right) - releaseId(left) : releaseId(left) - releaseId(right);
     if (releaseOrder) return releaseOrder;
@@ -2340,6 +2418,9 @@ export default function Home() {
   const cloudcleaveResIgnore = selectedWEngine?.name === "Cloudcleave Radiance" ? 20 : 0;
   const targetResReduction = (enabledTeamBuffTotals["Target RES Reduction%"] ?? 0) + matchingElementResReduction + cloudcleaveResIgnore;
   const resistanceMultiplier = Math.max(0, 1 - ((Number(enemyResistance) || 0) - targetResReduction) / 100);
+  // Same as the two multipliers above, with an action's own DEF ignore / RES ignore (from W-Engine buffs) added on top.
+  const defenseMultiplierWithIgnore = (extraIgnore: number) => extraIgnore ? attackerLevelCoefficient / (attackerLevelCoefficient + Math.max(0, (Number(enemyDefense) || 0) * (1 - Math.min(100, Math.max(0, (enabledTeamBuffTotals["Target DEF Reduction%"] ?? 0) + yeShunguangUnityDefenseIgnore + extraIgnore)) / 100) * (1 - penRatio) - penFlat)) : defenseMultiplier;
+  const resistanceMultiplierWithIgnore = (extraIgnore: number) => extraIgnore ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - (targetResReduction + extraIgnore)) / 100) : resistanceMultiplier;
   const usesStunMultiplier = enemyState === "Stunned" || (currentAgent.name === "Ye Shunguang" && yeEnlightenedMindActive);
   const targetStunDamageFactor = usesStunMultiplier ? (Math.max(0, Number(stunDamageMultiplier) || 0) + (enabledTeamBuffTotals["Stun DMG Multiplier%"] ?? 0)) / 100 : 1 + unstunnedStunDamageBonus / 100;
   const targetDamageTakenMultiplier = targetStunDamageFactor * (1 + (enabledTeamBuffTotals["DMG Taken%"] ?? 0) / 100) * (damageElement !== "Ice" ? 1 + (enabledTeamBuffTotals["Other Attribute DMG Taken%"] ?? 0) / 100 : 1);
@@ -2477,7 +2558,15 @@ export default function Home() {
       if (name === "Energy Regen") return preCombat * (1 + ((Number(build.buffs?.[name] ?? 0) || 0) + (buildTeamTotals[name] ?? 0)) / 100);
       return preCombat + flatBuff + yeCritRate + buildWhiteWaterPhysicalDamage;
     };
+    const engineMoveCache = new Map<string, ReturnType<typeof computeEngineMoveBuffs>>();
     const engineMoveBuffsFor = (ownerName: string) => {
+      const cached = engineMoveCache.get(ownerName);
+      if (cached) return cached;
+      const computed = computeEngineMoveBuffs(ownerName);
+      engineMoveCache.set(ownerName, computed);
+      return computed;
+    };
+    function computeEngineMoveBuffs(ownerName: string) {
       const owner = allAgents.find((item) => item.name === ownerName);
       const isActive = ownerName === currentAgent.name;
       const slot = team.indexOf(ownerName);
@@ -2486,17 +2575,50 @@ export default function Home() {
       const engine = engineName ? allWEngines.find((item) => item.name === engineName) : undefined;
       const refinement = isActive ? engineRefinement : normalizeEngineRefinement(build?.engineRefinement ?? (slot >= 0 ? teamEngineRefinements[slot] : undefined));
       const conditionOn = isActive ? engineEffectEnabled : (rotationEngineEffects[ownerName] ?? true);
-      const teamPassives: Array<{ stat: string; value: number }> = engine && owner && engine.specialty === owner.specialty ? (wEngineTeamPassives[engine.name] ?? []).map((passive) => ({ stat: passive.stat, value: Number(passive.refinementValues?.[refinementIndex(refinement)] ?? passive.value) })) : [];
-      const none = { engineName: engine?.name ?? "", effects: [] as Array<{ stat: string; value: number; field: EngineMoveBuffField }>, summary: "", conditionOn, teamPassives };
-      if (!engine || !owner || engine.specialty !== owner.specialty || wEngineTeamPassives[engine.name] || engine.name === "Cloudcleave Radiance") return none;
+      const tablePassives = engine ? wEngineTeamPassives[engine.name] : undefined;
+      const matchesSpecialty = Boolean(engine && owner && engine.specialty === owner.specialty);
+      const allTeamPassives: Array<{ stat: string; value: number }> = engine && matchesSpecialty && tablePassives ? tablePassives.map((passive) => ({ stat: passive.stat, value: Number(passive.refinementValues?.[refinementIndex(refinement)] ?? passive.value) })) : [];
+      const effects: EngineActionEffect[] = [];
+      const squadEffects: EngineActionEffect[] = [];
+      const alwaysEffects: Array<EngineActionEffect & { scope: "self" | "squad" }> = [];
+      const none = { engineName: engine?.name ?? "", effects, squadEffects, alwaysEffects, summary: "", conditionOn, teamPassives: allTeamPassives };
+      if (!engine || !owner || !matchesSpecialty || engine.name === "Cloudcleave Radiance") return none;
       const element = baseElementForAttribute(owner.element);
-      const effects = parseEnginePassiveEffects(wEnginePassiveDescriptions[engine.name] ?? "", refinement).flatMap((effect) => {
-        if (!effect.conditional) return [];
-        const field: EngineMoveBuffField | undefined = effect.stat === "ATK%" ? "atkPercent" : effect.stat === "Crit Rate" ? "critRate" : effect.stat === "Crit DMG" ? "critDamage" : effect.stat === "DMG%" || (element && effect.stat.toLowerCase() === `${element} dmg`.toLowerCase()) ? "damageBonus" : undefined;
-        return field ? [{ stat: effect.stat, value: effect.value, field }] : [];
-      });
-      return { engineName: engine.name, effects, summary: effects.map((effect) => `+${effect.value}% ${effect.stat.replace(/%$/, "")}`).join(" · "), conditionOn, teamPassives };
-    };
+      const rank = refinementIndex(refinement);
+      const fieldForStat = (stat: string): EngineMoveBuffField | undefined =>
+        stat === "ATK%" ? "atkPercent" : stat === "Crit Rate" ? "critRate" : stat === "Crit DMG" ? "critDamage" : stat === "Anomaly Proficiency" ? "anomalyProficiency" : stat === "Target DEF Reduction%" ? "defIgnore"
+        : stat === "DMG%" || (element && stat.toLowerCase() === `${element} dmg`.toLowerCase()) ? "damageBonus" : undefined;
+      const usedKeys = new Set<string>();
+      const uniqueKey = (base: string) => { let key = base; for (let n = 2; usedKeys.has(key); n++) key = `${base}#${n}`; usedKeys.add(key); return key; };
+      const description = wEnginePassiveDescriptions[engine.name] ?? "";
+      const selectableTableIndexes = new Set<number>();
+      if (!tablePassives) {
+        // Bonuses read straight from the passive text. These are the wearer's own.
+        for (const effect of parseEnginePassiveEffects(description, refinement)) {
+          if (!effect.conditional) continue;
+          const field = fieldForStat(effect.stat);
+          if (field) effects.push({ key: uniqueKey(effect.stat), stat: effect.stat, label: field === "defIgnore" ? "ignore target DEF" : effect.stat.replace(/%$/, ""), value: effect.value, field, viaTotals: true });
+        }
+      } else if (hasConditionalEnginePassive(description)) {
+        // Hand-modelled squad bonuses: let each action opt in when the engine's condition is not applied to the whole rotation.
+        tablePassives.forEach((passive, passiveIndex) => {
+          const field = fieldForStat(passive.stat);
+          if (!field) return;
+          selectableTableIndexes.add(passiveIndex);
+          squadEffects.push({ key: uniqueKey(`table-${passiveIndex}`), stat: passive.stat, label: passive.label.replace(/^Passive:\s*/, ""), value: Number(passive.refinementValues?.[rank] ?? passive.value), field, viaTotals: true });
+        });
+      }
+      for (const extra of wEngineActionExtras[engine.name] ?? []) {
+        if (extra.element && extra.element.toLowerCase() !== String(element).toLowerCase()) continue;
+        const value = Math.round((extra.values[Math.min(rank, extra.values.length - 1)] ?? 0) * (extra.stacks ?? 1) * 100) / 100;
+        const entry: EngineActionEffect = { key: uniqueKey(extra.key), stat: extra.stat, label: extra.label, value, field: extra.field, viaTotals: false };
+        const scope = extra.scope === "squad" ? "squad" : "self";
+        if (extra.always) alwaysEffects.push({ ...entry, scope });
+        else (scope === "squad" ? squadEffects : effects).push(entry);
+      }
+      const teamPassives = allTeamPassives.filter((_, passiveIndex) => !selectableTableIndexes.has(passiveIndex));
+      return { engineName: engine.name, effects, squadEffects, alwaysEffects, summary: effects.map((effect) => `+${effect.value}${engineBuffUnit(effect.field)} ${effect.label}`).join(" · "), conditionOn, teamPassives };
+    }
     const getActionBuffTotals = (step: RotationStep, ownerName: string = currentAgent.name) => {
   const selectedBuffs = rotationBuffOptions.filter((buff) =>
     (step.buffIds ?? []).includes(buff.id)
@@ -2514,10 +2636,21 @@ export default function Home() {
     critDamage: getTotal("Crit DMG"),
     damageBonus: getTotal("DMG%"),
     anomalyProficiency: getTotal("Anomaly Proficiency"),
+    defIgnore: 0,
+    resIgnore: 0,
   };
-  if (step.engineBuffs?.length) {
-    const engineMove = engineMoveBuffsFor(ownerName);
-    if (!engineMove.conditionOn) for (const effect of engineMove.effects) if (step.engineBuffs.includes(effect.stat)) totals[effect.field] += effect.value;
+  // W-Engine bonuses: the wearer's own, plus squad bonuses from every engine on the team.
+  const selectedEngineBuffs = step.engineBuffs ?? [];
+  for (const member of [...new Set([currentAgent.name, ...team, ...orderedRotationAgents, ownerName])].filter(Boolean)) {
+    const engineMove = engineMoveBuffsFor(member);
+    if (!engineMove.engineName) continue;
+    const isOwner = member === ownerName;
+    for (const effect of engineMove.alwaysEffects) if (isOwner || effect.scope === "squad") totals[effect.field] += effect.value;
+    const addIfActive = (effect: EngineActionEffect, selectionKey: string) => {
+      if (engineMove.conditionOn ? !effect.viaTotals : selectedEngineBuffs.includes(selectionKey)) totals[effect.field] += effect.value;
+    };
+    if (isOwner) for (const effect of engineMove.effects) addIfActive(effect, effect.key);
+    for (const effect of engineMove.squadEffects) addIfActive(effect, `${member}::${effect.key}`);
   }
   return totals;
 };
@@ -2525,6 +2658,9 @@ export default function Home() {
     const fangedMultiplier = teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1;
     const calculateBaseDamage = () => {
       const actionBuffs = getActionBuffTotals(step);
+      const stepDefenseMultiplier = defenseMultiplierWithIgnore(actionBuffs.defIgnore);
+      const stepResistanceMultiplier = resistanceMultiplierWithIgnore(actionBuffs.resIgnore);
+      const stepApMultiplier = Math.max(0, (Number(getFinalStatTotal("Anomaly Proficiency")) || 0) + actionBuffs.anomalyProficiency) / 100;
       const actionDamageMultiplier = 1 + actionBuffs.damageBonus / 100;
 
 const actionAttack =
@@ -2561,7 +2697,7 @@ const actionCritMultiplier =
       const providerCritDamage = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit DMG")) || 0 : (providerBuild ? buildFinalStat(providerBuild, provider, "Crit DMG") : 0) || provider.baseStats.critDamage;
       const providerCritRate = providerName === currentAgent.name ? Number(getFinalStatTotal("Crit Rate")) || 0 : (providerBuild ? buildFinalStat(providerBuild, provider, "Crit Rate") : 0) || provider.baseStats.critRate;
       const providerCrit = critMode === "Expected" ? 1 + Math.min(100, providerCritRate) / 100 * providerCritDamage / 100 : critMode === "Critical" ? 1 + providerCritDamage / 100 : 1;
-      return providerAtk * multiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * providerCrit;
+      return providerAtk * multiplier * hits * rotationDamageBonusMultiplier(step) * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step) * providerCrit;
     }
     if (step.ability === "Cat’s Gaze") {
       if (!sunnaCatGazeEligible || (currentAgent.specialty !== "Attack" && currentAgent.specialty !== "Anomaly")) return 0;
@@ -2571,36 +2707,36 @@ const actionCritMultiplier =
       const m2Bonus = sunnaMindscape >= 2 && isStepInEtherVeil(step) && stepEtherVeilProviders(step).includes("Sunna") ? (triggerType === "Attack" ? 200 : 300) : 0;
       const gazeMultiplier = ((triggerType === "Attack" ? 300 : 480) + m2Bonus) / 100;
       const gazeCrit = triggerType === "Anomaly" ? 1 + (Number(getFinalStatTotal("Crit DMG")) + 150) / 100 : critMultiplier;
-      return (Number(getFinalStatTotal("ATK")) || 0) * gazeMultiplier * hits * rotationDamageBonusMultiplier(step) * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * gazeCrit;
+      return (Number(getFinalStatTotal("ATK")) || 0) * gazeMultiplier * hits * rotationDamageBonusMultiplier(step) * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step) * gazeCrit;
     }
     if (step.anomalyProc) {
       const anomalyCritMultiplier = (step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : actionCritRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : actionCritDamage) : actionCritMultiplier) : 1;
       const attack = actionAttack;
-      const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+      const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
       if (step.anomalyType === "Polarity Disorder") {
         const originalDisorderShare = Math.max(0, Number(step.originalDisorderShare) || 0) / 100;
         const apMultiplier = Math.max(0, Number(step.apMultiplier) || 0) / 100;
-        return (attack * multiplier * originalDisorderShare + (Number(getFinalStatTotal("Anomaly Proficiency")) || 0) * apMultiplier) * procFactors;
+        return (attack * multiplier * originalDisorderShare + ((Number(getFinalStatTotal("Anomaly Proficiency")) || 0) + actionBuffs.anomalyProficiency) * apMultiplier) * procFactors;
       }
       if (step.anomalyType === "Abloom") {
-        const sourceAp = Math.max(0, step.sourceAnomalyAp === undefined || step.sourceAnomalyAp.trim() === "" ? Number(getFinalStatTotal("Anomaly Proficiency")) || 0 : Number(step.sourceAnomalyAp) || 0);
+        const sourceAp = Math.max(0, step.sourceAnomalyAp === undefined || step.sourceAnomalyAp.trim() === "" ? (Number(getFinalStatTotal("Anomaly Proficiency")) || 0) + actionBuffs.anomalyProficiency : Number(step.sourceAnomalyAp) || 0);
         const apRate = abloomApRates[step.sourceAnomalyElement ?? "Physical"] ?? 0;
         return attack * multiplier * sourceAp * apRate * procFactors;
       }
-      return attack * multiplier * hits * anomalyProficiencyMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+      return attack * multiplier * hits * stepApMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
     }
     const moveBase = isSharpDamage ? baseDamageStat : actionAttack;
    const moveCrit = isSharpDamage ? armorerLacerationMultiplier : actionCritMultiplier;
     const cissiaMindscapeLevel = currentAgent.name === "Cissia" ? Number(mindscape.replace("M", "")) || 0 : 0;
-    const cissiaCorrodeResMultiplier = cissiaMindscapeLevel >= 1 ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - targetResReduction - 10) / 100) : resistanceMultiplier;
+    const cissiaCorrodeResMultiplier = cissiaMindscapeLevel >= 1 ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - targetResReduction - 10) / 100) : stepResistanceMultiplier;
     const cissiaKissMultiplier = cissiaMindscapeLevel >= 2 && step.ability === "Basic Attack: Serpent's Kiss" ? 1.35 : 1;
-    const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * cissiaKissMultiplier * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * defenseMultiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeResMultiplier : resistanceMultiplier) * targetDamageMultiplierForRotationStep(step);
+    const main = moveBase * multiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeTriggers : hits) * cissiaKissMultiplier * rotationDamageBonusMultiplier(step) * (isSharpDamage ? sharpDamageMultiplier : 1) * moveCrit * stepDefenseMultiplier * (step.ability === "Corrode Bone" && currentAgent.name === "Cissia" ? cissiaCorrodeResMultiplier : stepResistanceMultiplier) * targetDamageMultiplierForRotationStep(step);
     const corrodeBoneMove = level12AbilityDamage("Cissia", "Corrode Bone");
     const corrodeBoneMultiplier = Math.max(0, Number(corrodeBoneMove?.multiplier) || 0) / 100 * (1 + multiplierGrowthPerLevel * ((Number(step.skillLevel) || 12) - 12));
-    const cissiaCashoutDamage = cissiaCashoutStacks * actionAttack * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * defenseMultiplier * cissiaCorrodeResMultiplier * targetDamageMultiplierForRotationStep(step);
+    const cissiaCashoutDamage = cissiaCashoutStacks * actionAttack * corrodeBoneMultiplier * rotationDamageBonusMultiplier(step) * critMultiplier * stepDefenseMultiplier * cissiaCorrodeResMultiplier * targetDamageMultiplierForRotationStep(step);
     const maimMultiplierForStep = Math.max(0, Number(step.maimMultiplier) || 0) / 100;
     const maimHits = Math.min(3, Math.max(0, Math.floor(Number(step.maimInstances) || 0)));
-    const maim = isSharpDamage && step.isMaimAction ? baseDamageStat * maimMultiplierForStep * rotationDamageBonusMultiplier(step) * sharpDamageMultiplier * armorerLacerationMultiplier * defenseMultiplier * resistanceMultiplier * targetDamageMultiplierForRotationStep(step) * maimHits : 0;
+    const maim = isSharpDamage && step.isMaimAction ? baseDamageStat * maimMultiplierForStep * rotationDamageBonusMultiplier(step) * sharpDamageMultiplier * armorerLacerationMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step) * maimHits : 0;
     return main + maim + cissiaCashoutDamage;
     };
     return calculateBaseDamage() * fangedMultiplier;
@@ -2638,7 +2774,12 @@ const actionCritMultiplier =
       const damage = stat("Crit DMG") + buffsForStep.critDamage;
       return critMode === "Expected" ? 1 + Math.min(100, rate) / 100 * damage / 100 : critMode === "Critical" ? 1 + damage / 100 : 1;
     };
-    const common = (step: RotationStep) => Math.max(0, 1 + (ownDamageBonus + getActionBuffTotals(step, agentName).damageBonus + (build.engine === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0)) / 100) * ownDefenseMultiplier * ownResistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element, ownTeamTotals, agentName === "Ye Shunguang" && yeEnlightenedMindActive) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
+    const common = (step: RotationStep) => {
+      const commonBuffs = getActionBuffTotals(step, agentName);
+      const stepDefenseMultiplier = commonBuffs.defIgnore ? attackerLevelCoefficient / (attackerLevelCoefficient + Math.max(0, (Number(enemyDefense) || 0) * (1 - Math.min(100, Math.max(0, (ownTeamTotals["Target DEF Reduction%"] ?? 0) + ownYeDefenseIgnore + commonBuffs.defIgnore)) / 100) * (1 - ownPenRatio) - ownPenFlat)) : ownDefenseMultiplier;
+      const stepResistanceMultiplier = commonBuffs.resIgnore ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - (ownResReduction + commonBuffs.resIgnore)) / 100) : ownResistanceMultiplier;
+      return Math.max(0, 1 + (ownDamageBonus + commonBuffs.damageBonus + (build.engine === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0)) / 100) * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step, agent.element, ownTeamTotals, agentName === "Ye Shunguang" && yeEnlightenedMindActive) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
+    };
     return steps.reduce((sum, step) => {
       const multiplier = Math.max(0, Number(step.multiplier) || 0) / 100;
       const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
@@ -2672,11 +2813,12 @@ const actionCritMultiplier =
       }
       if (step.anomalyProc) {
         const anomalyBuffs = getActionBuffTotals(step, agentName);
+        const stepAp = stat("Anomaly Proficiency") + anomalyBuffs.anomalyProficiency;
         const anomalyAtk = (atk + anomalyBuffs.flatAtk) * (1 + anomalyBuffs.atkPercent / 100);
         const anomalyExtras = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100) * ((step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : stat("Crit Rate") + anomalyBuffs.critRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : stat("Crit DMG") + anomalyBuffs.critDamage) : critFor(step)) : 1);
-        if (step.anomalyType === "Abloom") return sum + anomalyAtk * multiplier * ap * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
-        if (step.anomalyType === "Polarity Disorder") return sum + (anomalyAtk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stat("Anomaly Proficiency") * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
-        return sum + anomalyAtk * multiplier * hits * (stat("Anomaly Proficiency") / 100) * anomalyLevelFactor * common(step) * anomalyExtras;
+        if (step.anomalyType === "Abloom") return sum + anomalyAtk * multiplier * (step.sourceAnomalyAp?.trim() ? ap : stepAp) * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
+        if (step.anomalyType === "Polarity Disorder") return sum + (anomalyAtk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stepAp * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
+        return sum + anomalyAtk * multiplier * hits * (stepAp / 100) * anomalyLevelFactor * common(step) * anomalyExtras;
       }
       const stepBuffs = getActionBuffTotals(step, agentName);
       const stepAtk = (atk + stepBuffs.flatAtk) * (1 + stepBuffs.atkPercent / 100);
@@ -2749,11 +2891,13 @@ const actionCritMultiplier =
     const matchesSpecialty = engineSpecialty === "All" || item.specialty === engineSpecialty;
     const matchesExclusiveAgent = engineExclusiveAgent === "All" || (engineExclusiveAgent === "None" ? !item.exclusiveAgent : item.exclusiveAgent === engineExclusiveAgent);
     const matchesMainStat = engineMainStat === "All" || item.mainStat === engineMainStat;
-    return matchesSearch && matchesRank && matchesSpecialty && matchesExclusiveAgent && matchesMainStat;
+    const matchesFavorite = !engineFavoritesOnly || favoriteEntries.some((favorite) => favorite.type === "wengine" && favorite.id === item.id);
+    return matchesSearch && matchesRank && matchesSpecialty && matchesExclusiveAgent && matchesMainStat && matchesFavorite;
   }).sort((a, b) => {
     const aCustom = a.id.startsWith("custom-");
     const bCustom = b.id.startsWith("custom-");
     if (aCustom !== bCustom) return aCustom ? -1 : 1;
+    if (engineFavoritesFirst) { const isFav = (id: string) => favoriteEntries.some((favorite) => favorite.type === "wengine" && favorite.id === id); const diff = Number(isFav(b.id)) - Number(isFav(a.id)); if (diff) return diff; }
     const aIndex = wEngines.findIndex((item) => item.id === a.id);
     const bIndex = wEngines.findIndex((item) => item.id === b.id);
     return engineReleaseSort === "newest" ? aIndex - bIndex : bIndex - aIndex;
@@ -2762,11 +2906,13 @@ const actionCritMultiplier =
     const query = discSearch.trim().toLowerCase();
     const matchesSearch = !query || `${item.name} ${item.category} ${item.twoPieceBonus} ${item.fourPieceBonus}`.toLowerCase().includes(query);
     const matchesOrigin = discOriginFilter === "All" || (discOriginFilter === "Custom" ? item.id.startsWith("custom-") : !item.id.startsWith("custom-"));
-    return matchesSearch && matchesOrigin && (discCategory === "All" || item.category === discCategory);
+    const matchesFavorite = !discFavoritesOnly || favoriteEntries.some((favorite) => favorite.type === "disc" && favorite.id === item.id);
+    return matchesSearch && matchesOrigin && matchesFavorite && (discCategory === "All" || item.category === discCategory);
   }).sort((a, b) => {
     const aCustom = a.id.startsWith("custom-");
     const bCustom = b.id.startsWith("custom-");
     if (aCustom !== bCustom) return aCustom ? -1 : 1;
+    if (discFavoritesFirst) { const isFav = (id: string) => favoriteEntries.some((favorite) => favorite.type === "disc" && favorite.id === id); const diff = Number(isFav(b.id)) - Number(isFav(a.id)); if (diff) return diff; }
     const idOrder = (Number.parseInt(b.id, 10) || 0) - (Number.parseInt(a.id, 10) || 0);
     return discReleaseSort === "newest" ? idOrder : -idOrder;
   });
@@ -3216,9 +3362,24 @@ const actionCritMultiplier =
     setRotationAgentOrder(ordered);
   }
 
+  // The selection a new action for this agent starts with: whatever was chosen last, else what the agent's latest action has.
+  function rememberedEngineBuffs(agentName: string): string[] | undefined {
+    const remembered = engineBuffMemory[agentName] ?? (rotationStepsByAgent[agentName] ?? []).slice(-1)[0]?.engineBuffs;
+    return remembered?.length ? [...remembered] : undefined;
+  }
+
+  function rememberEngineBuffs(agentName: string, keys: string[]) {
+    setEngineBuffMemory((previous) => ({ ...previous, [agentName]: [...keys] }));
+  }
+
   function toggleStepEngineBuff(member: string, stepIndex: number) {
-    const allStats = [...new Set(engineMoveBuffsFor(member).effects.map((effect) => effect.stat))];
-    setRotationStepsByAgent((saved) => ({ ...saved, [member]: (saved[member] ?? []).map((item, index) => index === stepIndex ? { ...item, engineBuffs: item.engineBuffs?.length ? undefined : allStats } : item) }));
+    const ownKeys = [...new Set(engineMoveBuffsFor(member).effects.map((effect) => effect.key))];
+    const current = (rotationStepsByAgent[member] ?? [])[stepIndex]?.engineBuffs ?? [];
+    const ownSelected = current.some((key) => ownKeys.includes(key));
+    const kept = current.filter((key) => !ownKeys.includes(key));
+    const next = ownSelected ? kept : [...kept, ...ownKeys];
+    setRotationStepsByAgent((saved) => ({ ...saved, [member]: (saved[member] ?? []).map((item, index) => index === stepIndex ? { ...item, engineBuffs: next.length ? next : undefined } : item) }));
+    rememberEngineBuffs(member, next);
   }
 
   function setAgentEngineCondition(member: string, on: boolean) {
@@ -4160,7 +4321,7 @@ const teamRotationContributions = [
     setShowcaseImportLoading(true);
     setShowcaseImportStatus("");
     try {
-      const response = await fetch(`/api/enka?uid=${encodeURIComponent(uid)}`);
+      const response = await fetch(`/api/enka?uid=${encodeURIComponent(uid)}&source=${showcaseImportSource}`);
       const payload = await response.json() as Record<string, unknown>;
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Could not load that public showcase.");
 
@@ -4168,8 +4329,30 @@ const teamRotationContributions = [
       type EnkaEquipment = { Id?: number; Level?: number; Rarity?: number; MainStatList?: EnkaProperty[]; MainPropertyList?: EnkaProperty[]; RandomPropertyList?: EnkaProperty[] };
       type EnkaAvatar = { Id?: number; TalentLevel?: number; IsHidden?: boolean; Weapon?: { Id?: number; UpgradeLevel?: number }; EquippedList?: Array<{ Slot?: number; Equipment?: EnkaEquipment }> };
       const playerInfo = payload.PlayerInfo as { ShowcaseDetail?: { AvatarList?: EnkaAvatar[] }; SocialDetail?: { ProfileDetail?: { Nickname?: string } } } | undefined;
-      const avatarList = playerInfo?.ShowcaseDetail?.AvatarList;
-      if (!Array.isArray(avatarList) || !avatarList.length) throw new Error("No public agent showcase was found. Enable Agent Display in game and try again.");
+      const showcaseAvatars: EnkaAvatar[] = Array.isArray(playerInfo?.ShowcaseDetail?.AvatarList) ? playerInfo?.ShowcaseDetail?.AvatarList ?? [] : [];
+      // Agents beyond the in-game showcase come from the player's saved Enka builds (only present when the UID is linked to an Enka account).
+      // The live showcase wins when an agent is in both, because saved builds are snapshots.
+      type EnkaSavedBuild = { live?: boolean; avatar_id?: number | string; avatarId?: number | string; avatar_data?: EnkaAvatar; avatarData?: EnkaAvatar };
+      const savedBuildsPayload = payload.savedBuilds;
+      const savedBuildEntries = (Array.isArray(savedBuildsPayload) ? savedBuildsPayload : savedBuildsPayload && typeof savedBuildsPayload === "object" ? Object.values(savedBuildsPayload as Record<string, unknown>) : [])
+        .flatMap((entry) => (Array.isArray(entry) ? entry : [entry]))
+        .filter((entry): entry is EnkaSavedBuild => Boolean(entry) && typeof entry === "object");
+      const showcaseAvatarIds = new Set(showcaseAvatars.map((avatar) => String(avatar.Id ?? "")));
+      const bestSavedByAvatar = new Map<string, { avatar: EnkaAvatar; live: boolean }>();
+      for (const entry of savedBuildEntries) {
+        const data = entry.avatar_data ?? entry.avatarData;
+        if (!data || typeof data !== "object") continue;
+        const avatarId = String(data.Id ?? entry.avatar_id ?? entry.avatarId ?? "");
+        if (!avatarId || showcaseAvatarIds.has(avatarId)) continue;
+        const known = bestSavedByAvatar.get(avatarId);
+        if (!known || (Boolean(entry.live) && !known.live)) bestSavedByAvatar.set(avatarId, { avatar: { ...data, Id: Number(avatarId) }, live: Boolean(entry.live) });
+      }
+      const savedAvatars = [...bestSavedByAvatar.values()].map((item) => item.avatar);
+      const savedBuildsStatus = typeof payload.savedBuildsStatus === "string" ? payload.savedBuildsStatus : "";
+      const savedBuildsReasons: Record<string, string> = { "no-owner": "this UID isn't linked to a public Enka account, so only showcase agents were available", empty: "your Enka account has no saved builds", timeout: "Enka's saved-builds request timed out", "network-error": "Enka's saved-builds request failed" };
+      const savedBuildsNote = savedBuildsStatus && savedBuildsStatus !== "ok" ? ` Saved builds unavailable: ${savedBuildsReasons[savedBuildsStatus] ?? `Enka returned ${savedBuildsStatus.replace("http-", "error ")}`}.` : "";
+      const avatarList: EnkaAvatar[] = [...showcaseAvatars, ...savedAvatars];
+      if (!avatarList.length) throw new Error("No public agent showcase was found. Enable Agent Display in game and try again.");
       const owner = payload.owner as { username?: string } | undefined;
       const profileName = owner?.username?.trim() || playerInfo?.SocialDetail?.ProfileDetail?.Nickname?.trim() || `UID ${uid}`;
       const importedBuildLabel = `${profileName} | Enka: ${uid} · Showcase`;
@@ -4285,7 +4468,7 @@ const teamRotationContributions = [
       setShowcaseImportConflictIndex(0);
       setShowcaseImportChoice(null);
       setShowcaseImportReviewStage(conflicts.length ? "duplicate" : null);
-      setShowcaseImportStatus(`${newBuilds.length} new build${newBuilds.length === 1 ? "" : "s"}${conflicts.length ? ` · ${conflicts.length} duplicate agent${conflicts.length === 1 ? "" : "s"} need review` : ""}${unchanged ? ` · ${unchanged} unchanged build${unchanged === 1 ? "" : "s"} skipped` : ""}${skipped ? ` · ${skipped} unsupported agent${skipped === 1 ? "" : "s"} skipped` : ""}.`);
+      setShowcaseImportStatus(`${newBuilds.length} new build${newBuilds.length === 1 ? "" : "s"}${conflicts.length ? ` · ${conflicts.length} duplicate agent${conflicts.length === 1 ? "" : "s"} need review` : ""}${unchanged ? ` · ${unchanged} unchanged build${unchanged === 1 ? "" : "s"} skipped` : ""}${skipped ? ` · ${skipped} unsupported agent${skipped === 1 ? "" : "s"} skipped` : ""}${savedAvatars.length ? ` · ${savedAvatars.length} agent${savedAvatars.length === 1 ? "" : "s"} from saved Enka builds` : ""}.${savedBuildsNote}`);
     } catch (error) {
       setShowcaseImportStatus(error instanceof Error ? error.message : "Could not import that showcase.");
     } finally {
@@ -5571,6 +5754,8 @@ const teamRotationContributions = [
             <section className="panel">
               <div className="panel-heading"><div><div className="section-kicker">ENKA NETWORK</div><h3>Import from UID or profile link</h3></div></div>
               <div className="showcase-import-form">
+                <label htmlFor="showcase-import-source">IMPORT FROM</label>
+                <Select id="showcase-import-source" value={showcaseImportSource} onChange={(event) => setShowcaseImportSource(event.target.value === "fae" ? "fae" : "enka")}><option value="enka">Enka (showcase + saved builds)</option><option value="fae">Fae (saved profile)</option></Select>
                 <label htmlFor="showcase-import-uid">IN-GAME UID OR ENKA / FAE PROFILE LINK</label>
                 <div className="showcase-import-row"><input id="showcase-import-uid" inputMode="numeric" value={showcaseImportInput} onChange={(event) => setShowcaseImportInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void importShowcaseBuilds(); }} placeholder="Enter UID or paste a profile link" /><button type="button" className="green-button" disabled={showcaseImportLoading} onClick={() => void importShowcaseBuilds()}>{showcaseImportLoading ? "IMPORTING…" : "IMPORT SHOWCASE"}</button></div>
                 <small>Imports visible agents with their Mindscape, W-Engine, and Drive Discs. Keep Agent Display enabled in game. FAE links work when they include the in-game UID. Damage estimates use this calculator&apos;s stat and Drive Disc roll model.</small>
@@ -5826,7 +6011,7 @@ const teamRotationContributions = [
               <label>FILTER BY FACTION<Select value={agentFactionFilter} onChange={(event) => setAgentFactionFilter(event.target.value)}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{factionDisplayName(faction)}</option>)}</Select></label>
               <label>FILTER BY ELEMENT<Select value={agentElementFilter} onChange={(event) => setAgentElementFilter(event.target.value)}><option value="All">All elements</option>{Array.from(new Set(allAgents.map((agent) => agent.element))).sort().map((element) => <option key={element} value={element}>{element}</option>)}</Select></label>
               <label>FILTER BY FEATURE<Select value={agentFeatureFilter} onChange={(event) => setAgentFeatureFilter(event.target.value as typeof agentFeatureFilter)}><option value="All">All features</option><option value="Ether Veil">Ether Veil</option><option value="Aftershock">Aftershock</option><option value="Custom">Custom agents</option></Select></label>
-              <button type="button" className="outline-button engine-reset" onClick={() => { setAgentDatabaseSearch(""); setAgentDatabaseGroup("All"); setSelectedClass("All"); setAgentFactionFilter("All"); setAgentElementFilter("All"); setAgentFeatureFilter("All"); setAgentRankFilter("All"); }}>CLEAR FILTERS</button>
+              <button type="button" className="outline-button engine-reset" onClick={() => { setAgentDatabaseSearch(""); setAgentDatabaseGroup("All"); setSelectedClass("All"); setAgentFactionFilter("All"); setAgentElementFilter("All"); setAgentFeatureFilter("All"); setAgentRankFilter("All"); setAgentFavoritesOnly(false); }}>CLEAR FILTERS</button>
             </div>
 
             <div className="database-filter-actions"><label className="agent-rank-filter">FILTER BY RANK<Select value={agentRankFilter} onChange={(event) => setAgentRankFilter(event.target.value as "All" | "S" | "A" | "Unranked")}>
@@ -5834,7 +6019,7 @@ const teamRotationContributions = [
               <option value="S">S-Rank</option>
               <option value="A">A-Rank</option>
               <option value="Unranked">Unranked</option>
-            </Select></label><button type="button" className="outline-button engine-reset" onClick={() => setAgentReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{agentReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button></div>
+            </Select></label><button type="button" className="outline-button engine-reset" onClick={() => setAgentReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{agentReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button><button type="button" className={`outline-button engine-reset favorites-only-toggle ${agentFavoritesOnly ? "is-on" : ""}`} aria-pressed={agentFavoritesOnly} onClick={() => setAgentFavoritesOnly((value) => !value)}>★ FAVORITES ONLY</button><button type="button" className={`outline-button engine-reset favorites-only-toggle ${agentFavoritesFirst ? "is-on" : ""}`} aria-pressed={agentFavoritesFirst} onClick={() => setAgentFavoritesFirst((value) => !value)}>★ FAVORITES FIRST</button></div>
 
             {showCustomAgent && (
               <div className="custom-agent-box">
@@ -6117,7 +6302,9 @@ const teamRotationContributions = [
                 {["All", ...Array.from(new Set(allWEngines.map((item) => item.mainStat))).sort()].map((stat) => <option key={stat} value={stat}>{stat === "All" ? "All main stats" : stat}</option>)}
               </Select>
               <button type="button" className="outline-button engine-reset" onClick={() => setEngineReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{engineReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
-              <button type="button" className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); setEngineExclusiveAgent("All"); setEngineMainStat("All"); }}>
+              <button type="button" className={`outline-button engine-reset favorites-only-toggle ${engineFavoritesOnly ? "is-on" : ""}`} aria-pressed={engineFavoritesOnly} onClick={() => setEngineFavoritesOnly((value) => !value)}>★ FAVORITES ONLY</button>
+              <button type="button" className={`outline-button engine-reset favorites-only-toggle ${engineFavoritesFirst ? "is-on" : ""}`} aria-pressed={engineFavoritesFirst} onClick={() => setEngineFavoritesFirst((value) => !value)}>★ FAVORITES FIRST</button>
+              <button type="button" className="outline-button engine-reset" onClick={() => { setEngineSearch(""); setEngineRank("All"); setEngineSpecialty("All"); setEngineExclusiveAgent("All"); setEngineMainStat("All"); setEngineFavoritesOnly(false); }}>
                 CLEAR FILTERS
               </button>
             </div>
@@ -6187,7 +6374,9 @@ const teamRotationContributions = [
                 {Array.from({ length: discSetGroupCount }, (_, index) => <option key={index} value={index}>{discSetAssignmentMode === "Manual" ? `Slot ${index + 1}` : `${discSetMode === "4+2" && index === 0 ? "4-piece set" : "2-piece set"} ${index + 1}`}</option>)}
               </Select>
               <button type="button" className="outline-button engine-reset" onClick={() => setDiscReleaseSort((value) => value === "newest" ? "oldest" : "newest")}>{discReleaseSort === "newest" ? "NEWEST RELEASE ↓" : "OLDEST RELEASE ↑"}</button>
-              <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); setDiscOriginFilter("All"); }}>CLEAR FILTERS</button>
+              <button type="button" className={`outline-button engine-reset favorites-only-toggle ${discFavoritesOnly ? "is-on" : ""}`} aria-pressed={discFavoritesOnly} onClick={() => setDiscFavoritesOnly((value) => !value)}>★ FAVORITES ONLY</button>
+              <button type="button" className={`outline-button engine-reset favorites-only-toggle ${discFavoritesFirst ? "is-on" : ""}`} aria-pressed={discFavoritesFirst} onClick={() => setDiscFavoritesFirst((value) => !value)}>★ FAVORITES FIRST</button>
+              <button className="outline-button engine-reset" onClick={() => { setDiscSearch(""); setDiscCategory("All"); setDiscOriginFilter("All"); setDiscFavoritesOnly(false); }}>CLEAR FILTERS</button>
             </div>
 
             {visibleDiscDrives.length ? (
@@ -6233,12 +6422,12 @@ const teamRotationContributions = [
               </div>
               {teamRotationSummary.rows.length === 0 ? <p className="muted-note">Choose an agent or build a team in Team Builder to start a team rotation.</p> : <>
                 <div className="team-rotation-share-list">{teamRotationSummary.rows.map((row) => { const share = teamRotationSummary.totalDamage > 0 ? row.damage / teamRotationSummary.totalDamage * 100 : 0; return <div className="team-rotation-share-row" key={row.member}><strong>{row.member}{row.isCurrent ? " · editing" : ""}</strong><div className="team-rotation-share-bar"><span style={{ width: `${Math.min(100, share)}%` }} /></div><small>{Math.round(row.damage).toLocaleString()} · {share.toFixed(1)}%{row.hasBuild ? "" : " · no build assigned"}</small></div>; })}</div>
-                {teamRotationSummary.actions.length > 0 ? <ol className="team-rotation-sequence">{teamRotationSummary.actions.map((action, index) => { const hitsLabel = action.step.isMaimAction || action.step.isEmberburst ? "" : ` ×${Math.max(0, Math.floor(Number(action.step.hits) || 0))}`; const isActive = action.member === currentAgent.name; return <li key={`${action.member}-${action.step.id}-${action.stepIndex}`} className={isActive ? "is-active-agent" : ""}><span className="team-rotation-seq-index">{String(index + 1).padStart(2, "0")}</span><span className="team-rotation-seq-agent">{action.member}</span><span className="team-rotation-seq-ability">{action.step.ability}{action.step.anomalyProc && action.step.anomalyType ? ` · ${action.step.anomalyType}` : ""}{hitsLabel}</span><strong>{Math.round(action.damage).toLocaleString()}</strong><span className="team-rotation-seq-controls">{(() => { const engineMove = engineMoveBuffsFor(action.member); if (!engineMove.effects.length) return null; const label = `${engineMove.engineName}: ${engineMove.summary}`; return engineMove.conditionOn ? <button type="button" className="outline-button" title={`${label} — active on every move. Click to assign it to individual moves instead.`} onClick={() => setAgentEngineCondition(action.member, false)}>ENGINE · ALL</button> : <button type="button" className={action.step.engineBuffs?.length ? "green-button" : "outline-button"} aria-pressed={Boolean(action.step.engineBuffs?.length)} title={label} onClick={() => toggleStepEngineBuff(action.member, action.stepIndex)}>{action.step.engineBuffs?.length ? "ENGINE ✓" : "ENGINE"}</button>; })()}<button type="button" className="outline-button team-rotation-seq-move" aria-label={`Move action ${index + 1} earlier`} disabled={index === 0} onClick={() => moveTeamAction(index, -1)}>↑</button><button type="button" className="outline-button team-rotation-seq-move" aria-label={`Move action ${index + 1} later`} disabled={index === teamRotationSummary.actions.length - 1} onClick={() => moveTeamAction(index, 1)}>↓</button><button type="button" className="outline-button" disabled={isActive} onClick={() => openTeamRotationAgent(action.member)}>{isActive ? "EDITING" : "EDIT"}</button></span></li>; })}</ol> : <p className="muted-note">No actions yet. Add actions for each agent in the editor below, then switch agents with EDIT or CHOOSE.</p>}
+                {teamRotationSummary.actions.length > 0 ? <ol className="team-rotation-sequence">{teamRotationSummary.actions.map((action, index) => { const hitsLabel = action.step.isMaimAction || action.step.isEmberburst ? "" : ` ×${Math.max(0, Math.floor(Number(action.step.hits) || 0))}`; const isActive = action.member === currentAgent.name; return <li key={`${action.member}-${action.step.id}-${action.stepIndex}`} className={isActive ? "is-active-agent" : ""}><span className="team-rotation-seq-index">{String(index + 1).padStart(2, "0")}</span><span className="team-rotation-seq-agent">{action.member}</span><span className="team-rotation-seq-ability">{action.step.ability}{action.step.anomalyProc && action.step.anomalyType ? ` · ${action.step.anomalyType}` : ""}{hitsLabel}</span><strong>{Math.round(action.damage).toLocaleString()}</strong><span className="team-rotation-seq-controls">{(() => { const engineMove = engineMoveBuffsFor(action.member); if (!engineMove.effects.length) return null; const label = `${engineMove.engineName}: ${engineMove.summary}`; const ownOn = (action.step.engineBuffs ?? []).some((key) => engineMove.effects.some((effect) => effect.key === key)); return engineMove.conditionOn ? <button type="button" className="outline-button" title={`${label} — active on every move. Click to assign it to individual moves instead.`} onClick={() => setAgentEngineCondition(action.member, false)}>ENGINE · ALL</button> : <button type="button" className={ownOn ? "green-button" : "outline-button"} aria-pressed={ownOn} title={label} onClick={() => toggleStepEngineBuff(action.member, action.stepIndex)}>{ownOn ? "ENGINE ✓" : "ENGINE"}</button>; })()}<button type="button" className="outline-button team-rotation-seq-move" aria-label={`Move action ${index + 1} earlier`} disabled={index === 0} onClick={() => moveTeamAction(index, -1)}>↑</button><button type="button" className="outline-button team-rotation-seq-move" aria-label={`Move action ${index + 1} later`} disabled={index === teamRotationSummary.actions.length - 1} onClick={() => moveTeamAction(index, 1)}>↓</button><button type="button" className="outline-button" disabled={isActive} onClick={() => openTeamRotationAgent(action.member)}>{isActive ? "EDITING" : "EDIT"}</button></span></li>; })}</ol> : <p className="muted-note">No actions yet. Add actions for each agent in the editor below, then switch agents with EDIT or CHOOSE.</p>}
                 <p className="muted-note">Use ↑ ↓ to reorder the team sequence. Moving an action past another agent’s changes the team order; swapping two of the same agent’s actions also reorders that agent’s own rotation. Each agent’s damage uses their assigned build; a teammate with no build assigned counts as 0. W-engine conditional buffs can be assigned per action with ENGINE (click ENGINE · ALL first to switch an agent from every move to chosen moves).</p>
               </>}
             </section>}
             <section className="panel">
-              <div className="panel-heading"><div><div className="section-kicker">{currentAgent.isCustom ? "CUSTOM MOVES" : "GACHABASE MOVES"}</div><h3>{currentAgent.name}’s rotation</h3></div><div className="rotation-header-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}</div></div>
+              <div className="panel-heading"><div><div className="section-kicker">{currentAgent.isCustom ? "CUSTOM MOVES" : "GACHABASE MOVES"}</div><h3>{currentAgent.name}’s rotation</h3></div><div className="rotation-header-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}</div></div>
               <div className={`rotation-setup-grid ${currentAgent.isCustom ? "has-custom-moves" : selectedAgent ? "has-rotation-order" : ""}`}><div className="rotation-setup-agent">
               <div className="rotation-agent-picture-row"><div className="rotation-custom-agent-picture" aria-label={`${currentAgent.name} portrait`}>{currentAgent.portrait ? <img src={currentAgent.portrait} alt={currentAgent.name} style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span aria-hidden="true">{currentAgent.name.slice(0, 1).toUpperCase()}</span>}</div></div>
               <label className="rotation-agent-picker">AGENT<Select value={selectedAgent} onChange={(event) => {
@@ -6289,7 +6478,7 @@ const teamRotationContributions = [
               </div>
               {(currentAgent.isCustom || selectedAgent) && <div className="rotation-setup-right">
               {currentAgent.isCustom && <section className="custom-move-manager"><div className="custom-move-manager-heading"><div><div className="section-kicker">CUSTOM MOVE LIBRARY</div><h3>Manage {currentAgent.name}’s moves</h3></div><div className="custom-move-manager-actions">{showCustomMoveLibrary && <button className="outline-button" onClick={() => setShowCustomRotationMoveForm((open) => !open)}>{showCustomRotationMoveForm ? "CANCEL NEW MOVE" : "ADD NEW MOVE"}</button>}<button className="outline-button" aria-expanded={showCustomMoveLibrary} onClick={() => setShowCustomMoveLibrary((visible) => !visible)}>{showCustomMoveLibrary ? "HIDE CUSTOM MOVE LIBRARY" : "SHOW CUSTOM MOVE LIBRARY"}</button></div></div><div className="custom-move-library-content" hidden={!showCustomMoveLibrary}>{showCustomRotationMoveForm && <div className="custom-rotation-move-form"><label className="custom-rotation-move-input">TYPE<Select value={customRotationMoveType} onChange={(event) => setCustomRotationMoveType(event.target.value)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select></label><label className="custom-rotation-move-input">SKILL NAME<input value={customRotationMoveName} onChange={(event) => { setCustomRotationMoveName(event.target.value); }} placeholder="e.g. Quick Jab" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); } }} /></label><label className="custom-rotation-move-input">SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScaling} onChange={(event) => setCustomRotationMoveScaling(event.target.value)} /></label><button className="green-button" onClick={() => { const moveName = customRotationMoveName.trim(); if (!moveName) return; const ability = `${customRotationMoveType}: ${moveName}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: [...new Set([...(moves[currentAgent.name] ?? []), ability])] })); setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [ability]: customRotationMoveScaling } })); setCustomRotationMoveName(""); setShowCustomRotationMoveForm(false); }}>ADD MOVE</button></div>}
-{currentAgent.isCustom && (customRotationMovesByAgent[currentAgent.name] ?? []).length > 0 && <div className="custom-rotation-move-presets"><strong>SAVED MOVE PRESETS</strong>{(customRotationMovesByAgent[currentAgent.name] ?? []).map((move) => { const separator = move.indexOf(":"); const savedType = separator >= 0 ? move.slice(0, separator) : "Basic atk"; const savedName = separator >= 0 ? move.slice(separator + 1).trim() : move; const updatePreset = (type: string, name: string) => { const nextMove = `${type}: ${name}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).map((item) => item === move ? nextMove : item) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; if (agentScalings[move] !== undefined) { agentScalings[nextMove] = agentScalings[move]; delete agentScalings[move]; } return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((stepsByAgent) => ({ ...stepsByAgent, [currentAgent.name]: (stepsByAgent[currentAgent.name] ?? []).map((step) => step.ability === move ? { ...step, ability: nextMove } : step) })); }; return <div className="custom-rotation-preset-row" key={move}><label>TYPE<Select value={savedType} onChange={(event) => updatePreset(event.target.value, savedName)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select></label><label>SKILL NAME<input value={savedName} onChange={(event) => updatePreset(savedType, event.target.value)} /></label><label>SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"} onChange={(event) => setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [move]: event.target.value } }))} /></label><button className="outline-button" onClick={() => { const step = newRotationStep(move, currentAgent.name, skillLevelCap(mindscape)); step.multiplier = customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD TO ROTATION</button><button className="danger-button" onClick={() => { setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).filter((item) => item !== move) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; delete agentScalings[move]; return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((steps) => ({ ...steps, [currentAgent.name]: (steps[currentAgent.name] ?? []).filter((step) => step.ability !== move) })); }}>DELETE MOVE</button></div>; })}</div>}
+{currentAgent.isCustom && (customRotationMovesByAgent[currentAgent.name] ?? []).length > 0 && <div className="custom-rotation-move-presets"><strong>SAVED MOVE PRESETS</strong>{(customRotationMovesByAgent[currentAgent.name] ?? []).map((move) => { const separator = move.indexOf(":"); const savedType = separator >= 0 ? move.slice(0, separator) : "Basic atk"; const savedName = separator >= 0 ? move.slice(separator + 1).trim() : move; const updatePreset = (type: string, name: string) => { const nextMove = `${type}: ${name}`; setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).map((item) => item === move ? nextMove : item) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; if (agentScalings[move] !== undefined) { agentScalings[nextMove] = agentScalings[move]; delete agentScalings[move]; } return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((stepsByAgent) => ({ ...stepsByAgent, [currentAgent.name]: (stepsByAgent[currentAgent.name] ?? []).map((step) => step.ability === move ? { ...step, ability: nextMove } : step) })); }; return <div className="custom-rotation-preset-row" key={move}><label>TYPE<Select value={savedType} onChange={(event) => updatePreset(event.target.value, savedName)}>{["Basic atk", "Dodge counter", "Dash attack", "Quick assist", "Assist follow-up", "Special atk", "EX Special atk", "Chain atk", "Ultimate"].map((type) => <option key={type}>{type}</option>)}</Select></label><label>SKILL NAME<input value={savedName} onChange={(event) => updatePreset(savedType, event.target.value)} /></label><label>SCALING (%)<input type="number" min="0" step="0.1" value={customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"} onChange={(event) => setCustomRotationMoveScalings((scalings) => ({ ...scalings, [currentAgent.name]: { ...(scalings[currentAgent.name] ?? {}), [move]: event.target.value } }))} /></label><button className="outline-button" onClick={() => { const step = newRotationStep(move, currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)); step.multiplier = customRotationMoveScalings[currentAgent.name]?.[move] ?? "0"; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD TO ROTATION</button><button className="danger-button" onClick={() => { setCustomRotationMovesByAgent((moves) => ({ ...moves, [currentAgent.name]: (moves[currentAgent.name] ?? []).filter((item) => item !== move) })); setCustomRotationMoveScalings((scalings) => { const agentScalings = { ...(scalings[currentAgent.name] ?? {}) }; delete agentScalings[move]; return { ...scalings, [currentAgent.name]: agentScalings }; }); setRotationStepsByAgent((steps) => ({ ...steps, [currentAgent.name]: (steps[currentAgent.name] ?? []).filter((step) => step.ability !== move) })); }}>DELETE MOVE</button></div>; })}</div>}
 {currentAgent.isCustom && !(customRotationMovesByAgent[currentAgent.name] ?? []).length && <p className="muted-note custom-move-empty">No saved move presets yet. Add a custom move to start a library for this character.</p>}
 
               </div></section>}
@@ -6443,8 +6632,8 @@ const teamRotationContributions = [
     </button>
   </div>
 )}</article>; })}</div><p className="muted-note">Set the order the characters take their turns in. Teammate rotations are included in the team damage total when you capture a comparison build; assign saved builds to use their build stats.</p></>}</section>}
-              {currentAgent.name === "Sunbringer" && <div className="rotation-header-actions sunbringer-embermark-controls"><label>EMBERMARK TO DETONATE<NumberStepper type="number" min="0" step="1" value={sunbringerEmbermark} onChange={(event) => setSunbringerEmbermark(event.target.value)} /></label><button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Emberburst", currentAgent.name, skillLevelCap(mindscape)), isEmberburst: true, embermark: sunbringerEmbermark, multiplier: "0", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD EMBERBURST</button><small>Emberburst uses the entered Embermark amount as direct HP damage.</small></div>}
-              {selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <div className="rotation-header-actions rotation-maim-actions"><button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button></div>}
+              {currentAgent.name === "Sunbringer" && <div className="rotation-header-actions sunbringer-embermark-controls"><label>EMBERMARK TO DETONATE<NumberStepper type="number" min="0" step="1" value={sunbringerEmbermark} onChange={(event) => setSunbringerEmbermark(event.target.value)} /></label><button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Emberburst", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), isEmberburst: true, embermark: sunbringerEmbermark, multiplier: "0", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD EMBERBURST</button><small>Emberburst uses the entered Embermark amount as direct HP damage.</small></div>}
+              {selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <div className="rotation-header-actions rotation-maim-actions"><button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button></div>}
               </div>}
 </div>
               <div className="rotation-save-controls">
@@ -6650,11 +6839,29 @@ const teamRotationContributions = [
   </details>
   {(() => {
     const engineMove = engineMoveBuffsFor(currentAgent.name);
-    const selected = (step.engineBuffs ?? []).filter((stat) => engineMove.effects.some((effect) => effect.stat === stat));
+    const selectedKeys = step.engineBuffs ?? [];
+    const selected = selectedKeys.filter((key) => engineMove.effects.some((effect) => effect.key === key));
     const teammateEngines = orderedRotationAgents
       .filter((name) => name !== currentAgent.name)
       .map((name) => ({ name, move: engineMoveBuffsFor(name) }));
+    // Squad bonuses from any engine on the team (including the one being edited) can be applied to this action.
+    const squadSources = [...new Set([currentAgent.name, ...orderedRotationAgents])]
+      .map((name) => ({ name, move: engineMoveBuffsFor(name) }))
+      .filter(({ move }) => move.squadEffects.length > 0 || move.alwaysEffects.some((effect) => effect.scope === "squad"));
+    const selectedSquadCount = squadSources.reduce((count, { name, move }) => count + move.squadEffects.filter((effect) => selectedKeys.includes(`${name}::${effect.key}`)).length, 0);
     const statLabel = (stat: string) => stat.replace(/%$/, "");
+    const buffText = (effect: EngineActionEffect) => `+${effect.value}${engineBuffUnit(effect.field)} ${effect.label}`;
+    // Saves this action's selection and remembers it so the next action added for this agent starts the same way.
+    const setSelection = (next: string[]) => {
+      saveSteps(steps.map((item) => item.id === step.id ? { ...item, engineBuffs: next.length ? next : undefined } : item));
+      rememberEngineBuffs(currentAgent.name, next);
+    };
+    const toggleKey = (key: string, checked: boolean) => {
+      const next = new Set(selectedKeys);
+      if (checked) next.add(key); else next.delete(key);
+      setSelection(Array.from(next));
+    };
+    const hasAnyBuff = (move: ReturnType<typeof engineMoveBuffsFor>) => move.effects.length > 0 || move.squadEffects.length > 0 || move.alwaysEffects.length > 0 || move.teamPassives.length > 0;
     const emptyMessage = (move: ReturnType<typeof engineMoveBuffsFor>) => move.engineName === "Cloudcleave Radiance" ? "Cloudcleave Radiance’s bonuses are applied automatically while an Ether Veil is active." : move.engineName ? `${move.engineName} has no conditional buffs that can be assigned to a move.` : "No W-Engine equipped. Equip one or assign a saved build in Team Builder.";
     const squadPassives = (name: string, move: ReturnType<typeof engineMoveBuffsFor>) => {
       if (!move.teamPassives.length) return null;
@@ -6666,20 +6873,37 @@ const teamRotationContributions = [
       </div>;
     };
     return <details className="rotation-buff-dropdown">
-      <summary className="rotation-buff-title">W-ENGINE BUFFS ({selected.length} selected{teammateEngines.length ? ` · ${teammateEngines.length} teammate${teammateEngines.length === 1 ? "" : "s"}` : ""})</summary>
+      <summary className="rotation-buff-title">W-ENGINE BUFFS ({selected.length + selectedSquadCount} selected{teammateEngines.length ? ` · ${teammateEngines.length} teammate${teammateEngines.length === 1 ? "" : "s"}` : ""})</summary>
       <small className="form-hint" style={{ display: "block", marginBottom: 6 }}><b>{currentAgent.name} (editing)</b>{engineMove.engineName ? ` · ${engineMove.engineName}` : ""}</small>
-      {!engineMove.effects.length ? (!engineMove.teamPassives.length && <small className="form-hint" style={{ display: "block" }}>{emptyMessage(engineMove)}</small>) : <>
-        {engineMove.conditionOn && <div className="engine-move-buff"><small className="form-hint">The engine’s condition is active for every move, so these are already applied. Turn it off to choose moves.</small><button type="button" className="outline-button" onClick={() => setEngineEffectEnabled(false)}>APPLY PER MOVE INSTEAD</button></div>}
-        <div className="rotation-buff-options">{engineMove.effects.map((effect) => <label key={effect.stat} className="rotation-buff-check"><input type="checkbox" disabled={engineMove.conditionOn} checked={engineMove.conditionOn || selected.includes(effect.stat)} onChange={(event) => { const next = new Set(step.engineBuffs ?? []); if (event.target.checked) next.add(effect.stat); else next.delete(effect.stat); saveSteps(steps.map((item) => item.id === step.id ? { ...item, engineBuffs: Array.from(next) } : item)); }} /><span>{engineMove.engineName}: +{effect.value}% {statLabel(effect.stat)}</span></label>)}</div>
+      {!engineMove.effects.length && !engineMove.alwaysEffects.some((effect) => effect.scope === "self") ? (!hasAnyBuff(engineMove) && <small className="form-hint" style={{ display: "block" }}>{emptyMessage(engineMove)}</small>) : <>
+        {engineMove.effects.length > 0 && engineMove.conditionOn && <div className="engine-move-buff"><small className="form-hint">The engine’s condition is active for every move, so these are already applied. Turn it off to choose moves.</small><button type="button" className="outline-button" onClick={() => setEngineEffectEnabled(false)}>APPLY PER MOVE INSTEAD</button></div>}
+        <div className="rotation-buff-options">
+          {engineMove.alwaysEffects.filter((effect) => effect.scope === "self").map((effect) => <label key={`always-${effect.key}`} className="rotation-buff-check"><input type="checkbox" disabled readOnly checked /><span>{engineMove.engineName}: {buffText(effect)} (always on)</span></label>)}
+          {engineMove.effects.map((effect) => <label key={effect.key} className="rotation-buff-check"><input type="checkbox" disabled={engineMove.conditionOn} checked={engineMove.conditionOn || selectedKeys.includes(effect.key)} onChange={(event) => toggleKey(effect.key, event.target.checked)} /><span>{engineMove.engineName}: {buffText(effect)}</span></label>)}
+        </div>
       </>}
       {squadPassives(currentAgent.name, engineMove)}
+      {squadSources.length > 0 && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--user-border, #294b32)" }}>
+        <small className="form-hint" style={{ display: "block", marginBottom: 6 }}><b>Squad buffs from W-Engines</b> · apply to this action, whoever performs it</small>
+        {squadSources.map(({ name, move }) => <div key={`squad-${name}`} style={{ marginBottom: 6 }}>
+          <small className="form-hint" style={{ display: "block", marginBottom: 4 }}>{name} · {move.engineName}</small>
+          <div className="rotation-buff-options">
+            {move.alwaysEffects.filter((effect) => effect.scope === "squad").map((effect) => <label key={`always-${effect.key}`} className="rotation-buff-check"><input type="checkbox" disabled readOnly checked /><span>{buffText(effect)} (always on)</span></label>)}
+            {move.squadEffects.map((effect) => { const selectionKey = `${name}::${effect.key}`; return <label key={selectionKey} className="rotation-buff-check"><input type="checkbox" disabled={move.conditionOn} checked={move.conditionOn || selectedKeys.includes(selectionKey)} onChange={(event) => toggleKey(selectionKey, event.target.checked)} /><span>{buffText(effect)}</span></label>; })}
+          </div>
+          {move.squadEffects.length > 0 && <div className="engine-move-buff">
+            <small className="form-hint">{move.conditionOn ? "Applied to every action. Turn it off to choose actions." : "Choose the actions this applies to."}</small>
+            <button type="button" className="outline-button" onClick={() => setAgentEngineCondition(name, !move.conditionOn)}>{move.conditionOn ? "APPLY PER MOVE INSTEAD" : "APPLY TO ALL MOVES"}</button>
+          </div>}
+        </div>)}
+      </div>}
       {teammateEngines.map(({ name, move }) => {
         const memberSteps = rotationStepsByAgent[name] ?? [];
-        const assigned = memberSteps.filter((item) => item.engineBuffs?.length).length;
+        const assigned = memberSteps.filter((item) => (item.engineBuffs ?? []).some((key) => move.effects.some((effect) => effect.key === key))).length;
         return <div key={name} style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--user-border, #294b32)" }}>
           <small className="form-hint" style={{ display: "block", marginBottom: 6 }}><b>{name}</b> · {move.engineName || "No W-Engine equipped"}</small>
-          {!move.effects.length ? (!move.teamPassives.length && <small className="form-hint" style={{ display: "block" }}>{emptyMessage(move)}</small>) : <>
-            <div className="rotation-buff-options">{move.effects.map((effect) => <label key={effect.stat} className="rotation-buff-check"><input type="checkbox" disabled readOnly checked={move.conditionOn || memberSteps.some((item) => item.engineBuffs?.includes(effect.stat))} /><span>+{effect.value}% {statLabel(effect.stat)}</span></label>)}</div>
+          {!move.effects.length ? (!hasAnyBuff(move) && <small className="form-hint" style={{ display: "block" }}>{emptyMessage(move)}</small>) : <>
+            <div className="rotation-buff-options">{move.effects.map((effect) => <label key={effect.key} className="rotation-buff-check"><input type="checkbox" disabled readOnly checked={move.conditionOn || memberSteps.some((item) => item.engineBuffs?.includes(effect.key))} /><span>{buffText(effect)}</span></label>)}</div>
             <div className="engine-move-buff">
               <small className="form-hint">{move.conditionOn ? "Active on every move." : `Assigned to ${assigned} of ${memberSteps.length} move${memberSteps.length === 1 ? "" : "s"}.`}</small>
               <button type="button" className="outline-button" onClick={() => setAgentEngineCondition(name, !move.conditionOn)}>{move.conditionOn ? "SWITCH TO PER MOVE" : "APPLY TO ALL MOVES"}</button>
@@ -6691,7 +6915,7 @@ const teamRotationContributions = [
       })}
     </details>;
   })()}
-</div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div>{steps.length > 0 && <div className="rotation-header-actions rotation-bottom-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}{selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button>}</div>}<div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
+</div>{isSharpDamage && step.isMaimAction && <><label>Maim multiplier (%)<NumberStepper type="number" min="0" step="0.1" value={step.maimMultiplier} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimMultiplier: event.target.value } : item))} /></label><label>Maim instances (0–3)<NumberStepper type="number" min="0" max="3" step="1" value={step.maimInstances} onChange={(event) => saveSteps(steps.map((item) => item.id === step.id ? { ...item, maimInstances: event.target.value } : item))} /></label></>}</div>{step.anomalyProc && <small className="form-hint">Standard types use ATK × AP/100. Polarity Disorder adds its AP-scaled term; Abloom uses the selected source element and source AP. Enter the original Disorder share or source AP for your rotation.</small>}</><div className="rotation-step-total">Estimated step damage <strong>{Math.round(stepDamage(step)).toLocaleString()}</strong></div></article>) : <div className="empty-database"><span>↻</span><h3>No actions yet</h3><p>Add a move, then enter the multiplier and number of hits shown on Gachabase.</p></div>}</div>{steps.length > 0 && <div className="rotation-header-actions rotation-bottom-actions"><button className="green-button" onClick={() => { const defaultMove = rotationAbilityOptions(currentAgent.name)[0]; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), newRotationStep(defaultMove, currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name))] })); }}>ADD ACTION</button><button className="outline-button" onClick={() => { const type = defaultAnomalyType(currentAgent.element); const anomalyStep = configureAnomalyProcStep(newRotationStep("Anomaly Proc", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), type, currentAgent.element, currentAgent.name, mindscape); setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), anomalyStep] })); }}>ADD ANOMALY PROC</button>{sunnaCatGazeEligible && <button className="outline-button" onClick={() => { const trigger = currentAgent.specialty as "Attack" | "Anomaly"; const step: RotationStep = { ...newRotationStep("Cat’s Gaze", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), sunnasCatGaze: trigger, multiplier: trigger === "Anomaly" ? "480" : "300", hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD CAT’S GAZE</button>}{aftershockEligible && <button className="outline-button" onClick={() => { const step: RotationStep = { ...newRotationStep("Aftershock", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), isAftershock: true, aftershockProvider: teamAftershockProviders[0], skillLevel: String(aftershockSkillCap(teamAftershockProviders[0])), multiplier: aftershockStepMultiplier(teamAftershockProviders[0]), hits: "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), step] })); }}>ADD AFTERSHOCK</button>}{selectedAgent && currentAgent.specialty === "Armorer" && isSharpDamage && <button className="outline-button" onClick={() => { const maimStep = { ...newRotationStep("Maim", currentAgent.name, skillLevelCap(mindscape), rememberedEngineBuffs(currentAgent.name)), isMaimAction: true, multiplier: "0", maimMultiplier: maimMultiplier || "0", maimInstances: Number(maimInstances) > 0 ? maimInstances : "1" }; setRotationStepsByAgent((saved) => ({ ...saved, [currentAgent.name]: [...(saved[currentAgent.name] ?? []), maimStep] })); }}>ADD MAIM</button>}</div>}<div className="rotation-total"><span>ESTIMATED ROTATION DAMAGE</span><strong>{Math.round(total).toLocaleString()}</strong><small>Uses current build, target defense/resistance, crit mode, and damage type.</small></div></>; })()}
             </section>
             <section className="panel"><div className="panel-heading"><div><div className="section-kicker">SOURCE</div><h3>Level 12 move data</h3></div></div><p className="muted-note">Move names and Lv. 12 multipliers are sourced from Gachabase for {currentAgent.name}. <a href={currentAgentMoveData?.source ?? "https://zzz.gachabase.net/agents/release/3.4.0?lang=en-US"} target="_blank" rel="noreferrer">Open agent source ↗</a> Multi-hit rows are summed for each complete move. Zero values are retained for moves with no direct damage multiplier.</p></section>
           
@@ -7102,6 +7326,7 @@ const teamRotationContributions = [
         .imported-filter-chip { padding: 8px 12px; border: 1px solid #31583b; border-radius: 6px; color: #b9cdbd; background: #101811; font-size: 11px; font-weight: 800; letter-spacing: .04em; cursor: pointer; }
         .imported-filter-chip:hover { border-color: #39ed70; }
         .imported-filter-chip.is-on { color: #ffd52e; border-color: #b18b32; background: #29230f; }
+        .outline-button.favorites-only-toggle.is-on { color: #ffd52e; border-color: #b18b32; background: #29230f; }
         .imported-build-star { position: absolute; top: 8px; right: 8px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #31583b; border-radius: 6px; background: #101811; color: #000000; -webkit-text-stroke: 1px #c9d8cc; font-size: 19px; line-height: 1; cursor: pointer; }
         .imported-build-star:hover { border-color: #b18b32; }
         .imported-build-star.is-favorite { color: #ffd52e; -webkit-text-stroke: 0; border-color: #b18b32; background: #29230f; }
