@@ -8219,6 +8219,31 @@ const teamRotationContributions = [
         .action-toast { position: fixed; z-index: 4000; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 15px; border: 1px solid var(--user-accent, #39ed70); border-radius: 7px; color: var(--user-text, #e8eee9); background: var(--user-control, #101811); box-shadow: 0 8px 28px #000a; font-size:calc(12px + var(--user-font-size-delta, 0px)); font-weight: 700; animation: action-toast-in .18s ease-out; pointer-events: none; }
         @keyframes action-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 650px) { .comparison-preview-backdrop { padding: 8px; } .comparison-preview-dialog { max-height: 96vh; padding: 12px; } .comparison-preview-actions { grid-template-columns: 1fr; } }
+        /* Mobile polish: readable inputs, bigger tap targets, compact filter rows. */
+        @media (max-width: 650px) {
+          .app-shell button, .app-shell input, .app-shell select, .app-shell textarea, .app-shell [role="button"] { touch-action: manipulation; }
+          .app-shell input, .app-shell select, .app-shell textarea, .app-shell .searchable-select input { font-size: 16px !important; }
+          .app-shell button, .app-shell select, .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), .app-shell .searchable-select input { min-height: 44px; }
+          .database-agent > .favorite-star, .favorite-toggle { width: 44px; height: 44px; }
+          .engine-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .engine-filter-row > :not(button) { grid-column: 1 / -1; }
+          .engine-filter-row > button { min-width: 0; padding-inline: 8px; white-space: normal; line-height: 1.2; }
+          .agent-database-filters { gap: 10px; }
+          .agent-database-filters label { min-width: 0; flex: 1 1 100%; }
+          .agent-database-filters input { width: 100%; }
+          .agent-database-filters > button { flex: 1 1 100%; }
+          .database-filter-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .database-filter-actions > label { grid-column: 1 / -1; }
+          .database-filter-actions > button { min-width: 0; padding-inline: 8px; white-space: normal; line-height: 1.2; }
+          .imported-build-filters select, .imported-build-filters .searchable-select input, .imported-account-filter select, .imported-account-filter .searchable-select input, .imported-account-filter .searchable-select { width: 100%; }
+          .imported-filter-chip { min-height: 44px; }
+          .showcase-import-form { width: 100%; }
+          .showcase-import-row { grid-template-columns: minmax(0, 1fr); }
+          .showcase-import-modal-backdrop { padding: 10px; align-items: end; }
+          .showcase-import-modal { max-height: 92dvh; overflow-y: auto; padding: 16px; }
+          .showcase-import-modal-actions { display: grid; grid-template-columns: 1fr; }
+          .action-toast { left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); max-width: none; text-align: center; }
+        }
       `}</style>
       {actionToast && <div className="action-toast" role="status" aria-live="polite">{actionToast}</div>}
     </main>
