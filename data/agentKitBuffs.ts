@@ -182,7 +182,10 @@ export const kitBuffPresets: Record<string, KitBuffPreset[]> = {
     b("M1 Insulation Breakdown: CRIT Rate +20% (Flash Connect)", "Crit Rate", 20, M(1, true)),
     b("M6 Eight Meridians: target Attribute RES -20%", "Target RES Reduction%", 20, M(6)),
   ],
-  Remielle: [b("Core Passive: squad ATK +1,600 (max, 3 Anomaly agents; 6%/12%/40% of her ATK for 1/2/3)", "ATK", 1600)],
+  Remielle: [
+    b("Core Passive: squad ATK +1,600 (max, 3 Anomaly agents; 6%/12%/40% of her ATK for 1/2/3)", "ATK", 1600),
+    b("M2 Fall Into the Noise: Anomaly agents ignore 15% DEF vs Prismatic targets", "Target DEF Reduction%", 15, M(2)),
+  ],
   Rina: [
     b("M2 Master's Paragon: DMG +15% on switch-in", "DMG%", 15, M(2, true)),
     b("M6 Stormy Night's Fright: squad Electric DMG +15%", "Electric DMG", 15, M(6)),
