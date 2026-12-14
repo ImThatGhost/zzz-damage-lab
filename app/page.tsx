@@ -1406,6 +1406,7 @@ export default function Home() {
   const [showcaseImportInput, setShowcaseImportInput] = useState("");
   const [showcaseImportStatus, setShowcaseImportStatus] = useState("");
   const [showcaseImportSource, setShowcaseImportSource] = useState<"enka" | "fae">("enka");
+  const [teamAgentDestination, setTeamAgentDestination] = useState<string | null>(null);
   const [showcaseImportLoading, setShowcaseImportLoading] = useState(false);
   const [showcaseImportConflicts, setShowcaseImportConflicts] = useState<Array<{ incoming: SavedCharacterBuild; existing: SavedCharacterBuild }>>([]);
   const [showcaseImportConflictIndex, setShowcaseImportConflictIndex] = useState(0);
@@ -5853,7 +5854,7 @@ const teamRotationContributions = [
                       <div><div className="section-kicker">TEAM SLOT 0{index + 1}</div><h3>{teamAgent?.name ?? "Choose an Agent"}</h3></div>
                       {teamAgent && <div className="team-slot-build-context"><strong>{teamAgent.name} · {selectedTeamBuild?.name ?? "Current Build"}</strong><span>Investment {teamMindscapes[index]}</span></div>}
                       {teamAgent && <span className="tag">{teamAgent.specialty}</span>}
-                      {teamAgent && <button type="button" className="outline-button team-builder-select-agent" onClick={() => { selectMainTeamAgentForCalculator(index); setActivePage(navigation[0].name); }}>SELECT AGENT</button>}
+                      {teamAgent && <button type="button" className="outline-button team-builder-select-agent" onClick={() => { selectMainTeamAgentForCalculator(index); setTeamAgentDestination(teamAgent.name); }}>SELECT AGENT</button>}
                     </div>
                     <div className="team-builder-portrait" style={{ width: "100%", minHeight: "130px", overflow: "hidden" }}>
                       {teamAgent?.portrait ? <img src={teamAgent.portrait} alt={teamAgent.name + " icon"} loading="lazy" style={{ display: "block", width: "100%", height: "auto", maxWidth: "100%", objectFit: "contain", objectPosition: "center" }} /> : <span>{teamAgent ? "✦" : "+"}</span>}
@@ -6503,6 +6504,15 @@ const teamRotationContributions = [
   >
     ↓
   </button>
+
+  {!isCurrent && team.includes(member) && (
+    <button
+      className="outline-button"
+      onClick={() => selectMainTeamAgentForCalculator(team.indexOf(member))}
+    >
+      EDIT
+    </button>
+  )}
 
   <button
     className="outline-button"
@@ -8259,6 +8269,17 @@ const teamRotationContributions = [
           .action-toast { left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); max-width: none; text-align: center; }
         }
       `}</style>
+      {teamAgentDestination && <div className="showcase-import-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setTeamAgentDestination(null); }} onKeyDown={(event) => { if (event.key === "Escape") setTeamAgentDestination(null); }}>
+        <section className="showcase-import-modal" role="dialog" aria-modal="true" aria-labelledby="team-agent-destination-title">
+          <h2 id="team-agent-destination-title">{teamAgentDestination} selected</h2>
+          <p>Where would you like to go next?</p>
+          <div className="showcase-import-modal-actions">
+            <button type="button" className="outline-button" onClick={() => setTeamAgentDestination(null)}>STAY HERE</button>
+            <button type="button" className="outline-button" autoFocus onClick={() => { setTeamAgentDestination(null); setActivePage("Rotations"); }}>GO TO ROTATION</button>
+            <button type="button" className="green-button" onClick={() => { setTeamAgentDestination(null); setActivePage(navigation[0].name); }}>GO TO CALCULATOR</button>
+          </div>
+        </section>
+      </div>}
       {actionToast && <div className="action-toast" role="status" aria-live="polite">{actionToast}</div>}
     </main>
   );
