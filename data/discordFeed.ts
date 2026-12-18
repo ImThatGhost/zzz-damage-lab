@@ -1,0 +1,75 @@
+// Turns messages posted in one Discord channel into website announcements.
+// Server-side only. It just reads the channel over Discord's REST API, so it works on serverless hosts (no always-on bot needed).
+//
+// Environment variables:
+//   DISCORD_BOT_TOKEN                bot token (never NEXT_PUBLIC_*)
+//   DISCORD_ANNOUNCE_CHANNEL_ID      channel to read
+//   DISCORD_ANNOUNCE_USER_IDS        optional, comma-separated Discord user IDs allowed to publish (strongly recommended)
+//   DISCORD_ANNOUNCE_MAX_AGE_DAYS    optional, ignore older messages (default 30)
+
+export type FeedAnnouncement = { id: string; title: string; message: string; date: string; type: "info" | "update" | "warning" };
+
+type DiscordMessage = { id: string; type: number; content: string; timestamp: string; author: { id: string; bot?: boolean } };
+
+const titles = { info: "Announcement", update: "Update", warning: "Notice" } as const;
+let cache: { at: number; items: FeedAnnouncement[] } | null = null;
+const CACHE_MS = 60_000; // one Discord request per minute, however many visitors there are
+
+export function discordFeedConfigured(): boolean {
+  return Boolean(process.env.DISCORD_BOT_TOKEN && /^\d{15,25}$/.test(process.env.DISCORD_ANNOUNCE_CHANNEL_ID ?? ""));
+}
+
+// Readable plain text: no pings, channel links or custom-emoji markup.
+function clean(raw: string) {
+  return raw
+    .replace(/<@[!&]?\d+>|<#\d+>/g, "")
+    .replace(/<a?:(\w+):\d+>/g, ":$1:")
+    .replace(/@(everyone|here)/g, "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+}
+
+// Message format in Discord (both parts optional):
+//   [update] or [notice] on the first line picks the color/label (default is a normal announcement)
+//   "# Title" on the first line (after the tag) becomes the title; everything else is the body.
+export function parseDiscordMessage(raw: string): Pick<FeedAnnouncement, "title" | "message" | "type"> {
+  let text = clean(raw);
+  let type: FeedAnnouncement["type"] = "info";
+  const tag = /^\[(info|announcement|update|notice|warning)\]\s*/i.exec(text);
+  if (tag) {
+    const name = tag[1].toLowerCase();
+    type = name === "update" ? "update" : name === "notice" || name === "warning" ? "warning" : "info";
+    text = text.slice(tag[0].length);
+  }
+  let title: string = titles[type];
+  const heading = /^#{1,3}\s+(.+?)\s*(?:\n|$)/.exec(text);
+  if (heading) { title = heading[1].slice(0, 120); text = text.slice(heading[0].length).trim(); }
+  return { title, message: text.slice(0, 2000), type };
+}
+
+export async function fetchDiscordAnnouncements(): Promise<FeedAnnouncement[]> {
+  if (!discordFeedConfigured()) return [];
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.items;
+  try {
+    const response = await fetch(`https://discord.com/api/v10/channels/${process.env.DISCORD_ANNOUNCE_CHANNEL_ID}/messages?limit=30`, {
+      headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const messages = (await response.json()) as DiscordMessage[];
+    const allowed = (process.env.DISCORD_ANNOUNCE_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+    const maxAgeMs = (Number(process.env.DISCORD_ANNOUNCE_MAX_AGE_DAYS) || 30) * 86_400_000;
+    const items = messages
+      .filter((message) => (message.type === 0 || message.type === 19) && Date.now() - Date.parse(message.timestamp) <= maxAgeMs)
+      .filter((message) => (allowed.length ? allowed.includes(message.author.id) : !message.author.bot))
+      .map((message) => ({ id: `discord-${message.id}`, date: message.timestamp.slice(0, 10), ...parseDiscordMessage(message.content) }))
+      .filter((item) => item.message.length > 0);
+    cache = { at: Date.now(), items };
+    return items;
+  } catch {
+    // Discord being unreachable must never break the Announcements page: keep showing the last good result.
+    if (cache) cache.at = Date.now() - CACHE_MS + 10_000;
+    return cache?.items ?? [];
+  }
+}
