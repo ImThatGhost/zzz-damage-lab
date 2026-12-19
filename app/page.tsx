@@ -27,11 +27,13 @@ const announcementTypeLabel = { info: "ANNOUNCEMENT", update: "UPDATE", warning:
 function useAnnouncements() {
   const [items, setItems] = useState<Announcement[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [admin, setAdmin] = useState(false);
   const refresh = useCallback(async () => {
     try {
       const response = await fetch("/api/announcements", { cache: "no-store" });
-      const data = (await response.json()) as { announcements?: Announcement[] };
+      const data = (await response.json()) as { announcements?: Announcement[]; admin?: boolean };
       setItems(Array.isArray(data.announcements) ? data.announcements : []);
+      setAdmin(Boolean(data.admin));
     } catch { /* keep what we already have */ }
     setLoaded(true);
   }, []);
@@ -42,12 +44,76 @@ function useAnnouncements() {
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 60000);
     return () => { document.removeEventListener("visibilitychange", onVisible); window.clearInterval(timer); };
   }, [refresh]);
-  return { items, loaded, refresh };
+  return { items, loaded, admin, refresh };
 }
 
 // 16px text keeps iOS from zooming into fields; 44px minimum height keeps buttons easy to tap.
 const announcementField: CSSProperties = { width: "100%", boxSizing: "border-box", fontSize: 16, minHeight: 44, padding: "10px 12px" };
 const announcementTapButton: CSSProperties = { minHeight: 44, padding: "0 18px" };
+
+// Sends bug reports and feedback to the server, which posts them into a Discord channel.
+// Panel mode (default) has an open/close toggle; modal mode is always open and is used by the header Feedback button.
+function FeedbackForm({ modal = false, onClose }: { modal?: boolean; onClose?: () => void }) {
+  const [open, setOpen] = useState(modal);
+  const [category, setCategory] = useState("bug");
+  const [message, setMessage] = useState("");
+  const [contact, setContact] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot, stays empty for real visitors
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+
+  const send = async () => {
+    if (message.trim().length < 5) { setStatus({ kind: "error", text: "Please write a little more." }); return; }
+    setBusy(true);
+    setStatus(null);
+    try {
+      const response = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category, message, contact, website }) });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) { setStatus({ kind: "error", text: data.error ?? "Something went wrong." }); return; }
+      setMessage("");
+      setContact("");
+      setStatus({ kind: "ok", text: "Thanks! Your message was sent." });
+    } catch { setStatus({ kind: "error", text: "Couldn’t reach the server." }); } finally { setBusy(false); }
+  };
+
+  const fields = open && <div style={{ display: "grid", gap: 10 }}>
+    <label style={{ display: "grid", gap: 4 }}>TYPE
+      <select style={announcementField} value={category} onChange={(event) => setCategory(event.target.value)}><option value="bug">Bug report</option><option value="suggestion">Suggestion</option><option value="other">Other feedback</option></select>
+    </label>
+    <textarea autoFocus={modal} style={{ ...announcementField, minHeight: 120, resize: "vertical" }} maxLength={1500} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={category === "bug" ? "What happened? What did you expect? Which agent/build were you using?" : "What would you like to tell us?"} aria-label="Message" />
+    <input style={announcementField} maxLength={100} value={contact} onChange={(event) => setContact(event.target.value)} placeholder="Discord name or email (optional, only if you want a reply)" aria-label="Contact" />
+    <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(event) => setWebsite(event.target.value)} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
+    <small>{message.length}/1500</small>
+    <button type="button" className="green-button" style={announcementTapButton} onClick={send} disabled={busy || message.trim().length < 5}>{busy ? "SENDING…" : "SEND"}</button>
+  </div>;
+  const statusLine = status && <p role="status" style={{ margin: 0, color: status.kind === "error" ? "#ff6b6b" : "var(--user-accent, #34ff7a)" }}>{status.text}</p>;
+
+  if (modal) return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>Send feedback</h2>
+        <button type="button" className="outline-button" style={announcementTapButton} onClick={onClose}>CLOSE</button>
+      </div>
+      <small>Found a bug or have an idea? Tell us.</small>
+      {fields}
+      {statusLine}
+    </div>
+  );
+
+  return (
+    <div style={{ display: "grid", gap: 10, padding: 14, border: "1px solid var(--user-border, #2a3a2f)", borderRadius: 8 }}>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        <div>
+          <div className="section-kicker">FEEDBACK</div>
+          <strong>Report a bug or send feedback</strong>
+        </div>
+        <button type="button" className="outline-button" style={announcementTapButton} onClick={() => setOpen((value) => !value)} aria-expanded={open}>{open ? "CLOSE" : "SEND FEEDBACK"}</button>
+      </div>
+      {fields}
+      {statusLine}
+    </div>
+  );
+}
 
 function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; loaded: boolean; refresh: () => Promise<void> }) {
   const [admin, setAdmin] = useState(false);
@@ -80,9 +146,9 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
 
   const signIn = async () => {
     if (!password) return;
-    if (await request("/api/announcements", { method: "POST", body: JSON.stringify({ action: "login", password }) })) { setAdmin(true); setShowLogin(false); setPassword(""); }
+    if (await request("/api/announcements", { method: "POST", body: JSON.stringify({ action: "login", password }) })) { setAdmin(true); setShowLogin(false); setPassword(""); void refresh(); }
   };
-  const signOut = async () => { await request("/api/announcements", { method: "POST", body: JSON.stringify({ action: "logout" }) }); setAdmin(false); };
+  const signOut = async () => { await request("/api/announcements", { method: "POST", body: JSON.stringify({ action: "logout" }) }); setAdmin(false); void refresh(); };
   const post = async () => {
     if (!draft.message.trim()) return;
     if (await request("/api/announcements", { method: "POST", body: JSON.stringify(draft) })) {
@@ -149,6 +215,7 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
           {admin && !item.id.startsWith("discord-") && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
         </article>; })}
       </div>
+      <FeedbackForm />
     </section>
   );
 }
@@ -2198,6 +2265,7 @@ export default function Home() {
   const [manualStatDrafts, setManualStatDrafts] = useState<Record<string, string>>({});
   const [personalAnnouncements, setPersonalAnnouncements] = useState<Announcement[]>([]);
   const [announcementFormOpen, setAnnouncementFormOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [announcementDraft, setAnnouncementDraft] = useState({ title: "", message: "", type: "info" as NonNullable<Announcement["type"]>, expires: "" });
   const savePersonalAnnouncements = (next: Announcement[]) => {
     setPersonalAnnouncements(next);
@@ -5774,7 +5842,9 @@ const teamRotationContributions = [
               <span className="status-dot" /> LOCAL WORKSPACE
             </span>
             <button type="button" className="outline-button" aria-haspopup="dialog" aria-expanded={tutorialOpen} onClick={openTutorial}>? Tutorial</button>
-            <button type="button" className="outline-button" aria-expanded={announcementFormOpen} onClick={() => setAnnouncementFormOpen((open) => !open)}>+ Announcement</button>
+            {serverAnnouncements.admin
+              ? <button type="button" className="outline-button" aria-expanded={announcementFormOpen} onClick={() => setAnnouncementFormOpen((open) => !open)}>+ Announcement</button>
+              : serverAnnouncements.loaded && <button type="button" className="outline-button" aria-haspopup="dialog" aria-expanded={feedbackOpen} onClick={() => setFeedbackOpen(true)}>Feedback</button>}
             <button
               className="outline-button"
               onClick={() => setBuildName("New Build")}
@@ -9308,6 +9378,11 @@ const teamRotationContributions = [
             <button type="button" className="outline-button" autoFocus onClick={() => { setTeamAgentDestination(null); setActivePage("Rotations"); }}>GO TO ROTATION</button>
             <button type="button" className="green-button" onClick={() => { setTeamAgentDestination(null); setActivePage(navigation[0].name); }}>GO TO CALCULATOR</button>
           </div>
+        </section>
+      </div>}
+      {feedbackOpen && <div className="showcase-import-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setFeedbackOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") setFeedbackOpen(false); }}>
+        <section className="showcase-import-modal" role="dialog" aria-modal="true" aria-label="Send feedback" style={{ maxHeight: "90vh", overflowY: "auto" }}>
+          <FeedbackForm modal onClose={() => setFeedbackOpen(false)} />
         </section>
       </div>}
       {tutorialOpen && <TutorialGuide step={tutorialStep} onStep={setTutorialStep} onClose={closeTutorial} onGo={(page) => { setActivePage(page); setWorkspaceMenuOpen(false); }} activePage={activePage} />}
