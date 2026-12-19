@@ -157,6 +157,9 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
       await refresh();
     }
   };
+  const togglePin = async (id: string, pinned: boolean) => {
+    if (await request("/api/announcements/pin", { method: "POST", body: JSON.stringify({ id, pinned }) })) await refresh();
+  };
   const remove = async (id: string) => {
     if (!window.confirm("Delete this announcement for everyone?")) return;
     if (await request(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" })) await refresh();
@@ -212,7 +215,10 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
               <span style={{ color, fontSize: 12, letterSpacing: 1 }}>OPEN LINK ↗</span>
             </a>}
           </div>
-          {admin && !item.id.startsWith("discord-") && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
+          {admin && <div style={{ display: "grid", gap: 6 }}>
+            <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`${item.pinned ? "Unpin" : "Pin"} announcement: ${item.title}`} onClick={() => void togglePin(item.id, !item.pinned)} disabled={busy}>{item.pinned ? "UNPIN" : "PIN"}</button>
+            {!item.id.startsWith("discord-") && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
+          </div>}
         </article>; })}
       </div>
       <FeedbackForm />

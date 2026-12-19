@@ -1,5 +1,6 @@
 import { addAnnouncement, adminConfigured, clearedSessionCookie, createSessionToken, isAdminRequest, loginThrottled, passwordMatches, readAnnouncements, recordLoginAttempt, removeAnnouncement, sameOrigin, sessionCookie, usingRedis } from "../../../lib/announcementStore";
 import { fetchDiscordAnnouncements } from "../../../lib/discordFeed";
+import { readPinOverrides } from "../../../lib/pinnedStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,13 +10,15 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 // Public: everyone can read announcements. The response also says whether this visitor is signed in as admin.
 export async function GET(request: Request) {
   const session = { admin: isAdminRequest(request), configured: adminConfigured(), persistent: usingRedis() };
+  const overrides = await readPinOverrides(); // pins/unpins the admin made on the website
   const [local, discord] = await Promise.all([
     readAnnouncements().catch(() => null),
-    fetchDiscordAnnouncements(), // never throws; returns [] if Discord isn't configured or is down
+    fetchDiscordAnnouncements(overrides), // never throws; returns [] if Discord isn't configured or is down
   ]);
+  const localMarked = (local ?? []).map((item) => (overrides.has(item.id) ? { ...item, pinned: overrides.get(item.id) } : item));
   if (local === null && !discord.length) return json({ announcements: [], error: "Announcements are unavailable right now.", ...session });
   const isPinned = (item: object) => "pinned" in item && item.pinned === true;
-  const announcements = [...discord, ...(local ?? [])].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)) || b.date.localeCompare(a.date)); // pinned first, then newest
+  const announcements = [...discord, ...localMarked].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)) || b.date.localeCompare(a.date)); // pinned first, then newest
   return json({ announcements, ...session });
 }
 
