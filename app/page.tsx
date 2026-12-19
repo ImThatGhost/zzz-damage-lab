@@ -142,7 +142,7 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
             <strong>{item.title}</strong>
             <p style={{ margin: "4px 0 0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{item.message}</p>
           </div>
-          {admin && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
+          {admin && !item.id.startsWith("discord-") && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
         </article>; })}
       </div>
     </section>
