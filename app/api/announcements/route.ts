@@ -14,7 +14,8 @@ export async function GET(request: Request) {
     fetchDiscordAnnouncements(), // never throws; returns [] if Discord isn't configured or is down
   ]);
   if (local === null && !discord.length) return json({ announcements: [], error: "Announcements are unavailable right now.", ...session });
-  const announcements = [...discord, ...(local ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const isPinned = (item: object) => "pinned" in item && item.pinned === true;
+  const announcements = [...discord, ...(local ?? [])].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)) || b.date.localeCompare(a.date)); // pinned first, then newest
   return json({ announcements, ...session });
 }
 

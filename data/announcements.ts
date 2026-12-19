@@ -11,6 +11,7 @@ export type Announcement = {
   expires?: string;
   url?: string; // optional link (for example a video); shown as a card
   image?: string; // optional thumbnail for that link
+  pinned?: boolean; // pinned announcements stay at the top of the Announcements page
 };
 
 export const announcements: Announcement[] = [

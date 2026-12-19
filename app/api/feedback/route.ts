@@ -28,6 +28,27 @@ function limited(ip: string) {
   return false;
 }
 
+// Turns the long user-agent string into something readable, like "Opera 141 on Windows".
+function describeBrowser(ua: string): string {
+  if (!ua) return "";
+  const browsers: [string, RegExp][] = [
+    ["Edge", /Edg(?:e|A|iOS)?\/(\d+)/],
+    ["Opera", /OPR\/(\d+)/],
+    ["Samsung Internet", /SamsungBrowser\/(\d+)/],
+    ["Firefox", /(?:Firefox|FxiOS)\/(\d+)/],
+    ["Chrome", /(?:Chrome|CriOS)\/(\d+)/],
+    ["Safari", /Version\/(\d+)[\d.]* .*Safari/],
+  ];
+  let browser = "Unknown browser";
+  for (const [name, pattern] of browsers) {
+    const match = pattern.exec(ua);
+    if (match) { browser = `${name} ${match[1]}`; break; }
+  }
+  const system = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "";
+  const mobile = /Mobi|Android|iPhone|iPad/.test(ua) ? " (mobile)" : "";
+  return `${browser}${system ? ` on ${system}` : ""}${mobile}`.slice(0, 100);
+}
+
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return json({ error: "Forbidden" }, 403);
 
@@ -43,7 +64,7 @@ export async function POST(request: Request) {
   const category = typeof body.category === "string" && body.category in categories ? (body.category as keyof typeof categories) : "other";
   const message = typeof body.message === "string" ? body.message.trim().slice(0, 1500) : "";
   const contact = typeof body.contact === "string" ? body.contact.trim().slice(0, 100) : "";
-  if (message.length < 5) return json({ error: "Please write a little more." }, 400);
+  if (message.length < 3) return json({ error: "Please write a little more." }, 400);
 
   const ip = (request.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
   if (limited(ip)) return json({ error: "You've sent a few already. Try again in a few minutes." }, 429);
@@ -51,7 +72,7 @@ export async function POST(request: Request) {
   const ping = process.env.DISCORD_FEEDBACK_PING_USER_ID ?? "";
   const pingId = /^\d{15,25}$/.test(ping) ? ping : "";
   const { label, color } = categories[category];
-  const browser = (request.headers.get("user-agent") ?? "").slice(0, 200);
+  const browser = describeBrowser(request.headers.get("user-agent") ?? "");
 
   try {
     const response = await fetch(`https://discord.com/api/v10/channels/${channel}/messages`, {

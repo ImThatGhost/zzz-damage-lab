@@ -63,7 +63,7 @@ function FeedbackForm({ modal = false, onClose }: { modal?: boolean; onClose?: (
   const [status, setStatus] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
   const send = async () => {
-    if (message.trim().length < 5) { setStatus({ kind: "error", text: "Please write a little more." }); return; }
+    if (message.trim().length < 3) { setStatus({ kind: "error", text: "Please write a little more." }); return; }
     setBusy(true);
     setStatus(null);
     try {
@@ -84,7 +84,7 @@ function FeedbackForm({ modal = false, onClose }: { modal?: boolean; onClose?: (
     <input style={announcementField} maxLength={100} value={contact} onChange={(event) => setContact(event.target.value)} placeholder="Discord name or email (optional, only if you want a reply)" aria-label="Contact" />
     <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(event) => setWebsite(event.target.value)} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
     <small>{message.length}/1500</small>
-    <button type="button" className="green-button" style={announcementTapButton} onClick={send} disabled={busy || message.trim().length < 5}>{busy ? "SENDING…" : "SEND"}</button>
+    <button type="button" className="green-button" style={announcementTapButton} onClick={send} disabled={busy}>{busy ? "SENDING…" : "SEND"}</button>
   </div>;
   const statusLine = status && <p role="status" style={{ margin: 0, color: status.kind === "error" ? "#ff6b6b" : "var(--user-accent, #34ff7a)" }}>{status.text}</p>;
 
@@ -204,7 +204,7 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
         {loaded && !items.length && <p className="muted-note">No announcements yet.</p>}
         {items.map((item) => { const color = announcementTint[item.type ?? "info"]; return <article key={item.id} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 14px", border: `1px solid ${color}`, borderLeft: `4px solid ${color}`, borderRadius: 8, background: "var(--user-card, rgba(255,255,255,0.04))" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1, color }}>{announcementTypeLabel[item.type ?? "info"]} · {item.date}</div>
+            <div style={{ fontSize: 11, letterSpacing: 1, color }}>{item.pinned ? "📌 PINNED · " : ""}{announcementTypeLabel[item.type ?? "info"]} · {item.date}</div>
             <strong>{item.title}</strong>
             <p style={{ margin: "4px 0 0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{item.message}</p>
             {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ display: "grid", gap: 8, marginTop: 10, maxWidth: 420, textDecoration: "none", color: "inherit" }}>
