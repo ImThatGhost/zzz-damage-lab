@@ -5816,7 +5816,14 @@ const teamRotationContributions = [
               </div>
             </div>}
             {active.map((item) => { const color = tint[item.type ?? "info"]; const personal = personalIds.has(item.id); return <div key={item.id} role="status" style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 14px", border: `1px solid ${color}`, borderLeft: `4px solid ${color}`, borderRadius: 8, background: "var(--user-card, rgba(255,255,255,0.04))" }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                role={personal ? undefined : "button"}
+                tabIndex={personal ? undefined : 0}
+                title={personal ? undefined : "Open the Announcements page"}
+                onClick={personal ? undefined : () => { setActivePage("Announcements"); window.scrollTo({ top: 0 }); }}
+                onKeyDown={personal ? undefined : (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActivePage("Announcements"); window.scrollTo({ top: 0 }); } }}
+                style={{ flex: 1, minWidth: 0, cursor: personal ? undefined : "pointer" }}
+              >
                 <div style={{ fontSize: 11, letterSpacing: 1, color, textTransform: "uppercase" }}>{item.type === "warning" ? "NOTICE" : item.type === "update" ? "UPDATE" : "ANNOUNCEMENT"} · {item.date}{personal ? " · PERSONAL" : ""}</div>
                 <strong>{item.title}</strong>
                 <p style={{ margin: "4px 0 0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{item.message}</p>
