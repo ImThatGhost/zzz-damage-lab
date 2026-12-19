@@ -19,6 +19,7 @@ import { discDrives, type DiscDriveSet } from "../data/discDrives";
 import { kitBuffPresets } from "../data/agentKitBuffs";
 import { discSetBuffPresets } from "../data/discSetBuffs";
 import { type Announcement } from "../data/announcements";
+import { monsterPresets } from "../data/monsters";
 
 const announcementTint = { info: "var(--user-accent, #34ff7a)", update: "#5ab0ff", warning: "#ffb340" } as const;
 const announcementTypeLabel = { info: "ANNOUNCEMENT", update: "UPDATE", warning: "NOTICE" } as const;
@@ -244,12 +245,12 @@ const pageGroups: Array<{ name: string; pages: string[] }> = [{ name: "Database"
 const pageTabIcons: Record<string, string> = { "Agent Database": "▦", "W-Engines": "⚔", "Disc Drives": "◉", Enemies: "☠", Rotations: "↻", "Fight Simulator": "⏱", "Build Comparison": "⇄" };
 const databasePageLabels: Record<string, string> = { "Agent Database": "Agents", "W-Engines": "W-Engines", "Disc Drives": "Disc Drives", Enemies: "Enemies", Rotations: "Rotations", "Fight Simulator": "Fight Simulator", "Build Comparison": "Build Comparison" };
 
-type EnemyPreset = { id: string; name: string; level: number; defense: number; resistances: Record<string, number>; notes: string; faction?: string; rank?: string; hp?: number; atk?: number; impact?: number; stunMultiplier?: number; stunDuration?: number; weaknesses?: string[]; anomalyResistances?: Record<string, number>; dazeResistances?: Record<string, number>; maxAnomalyBuildup?: Record<string, number> };
+type EnemyPreset = { id: string; name: string; level: number; defense: number; resistances: Record<string, number>; notes: string; faction?: string; rank?: string; hp?: number; atk?: number; impact?: number; stunMultiplier?: number; stunDuration?: number; weaknesses?: string[]; anomalyResistances?: Record<string, number>; dazeResistances?: Record<string, number>; maxAnomalyBuildup?: Record<string, number>; image?: string };
 const ENEMY_PRESETS_KEY = "zzz-damage-lab-custom-enemies";
 const enemyElementOptions = ["Physical", "Fire", "Ice", "Electric", "Ether", "Wind"];
 const zeroResistances = () => Object.fromEntries(enemyElementOptions.map((element) => [element, 0])) as Record<string, number>;
 const defaultEnemyPreset: EnemyPreset = { id: "default-lv60", name: "Standard Lv. 60 target", level: 60, defense: 952.8, resistances: zeroResistances(), notes: "The calculator's default target." };
-const deadEndButcherPreset: EnemyPreset = { id: "builtin-dead-end-butcher", name: "Dead End Butcher", level: 70, defense: 952, notes: "ID 30007. Stats at Lv. 70.", faction: "Ether Mutants", rank: "S", hp: 545249, atk: 1109, impact: 10004, stunMultiplier: 150, stunDuration: 12, weaknesses: ["Ice", "Ether"], resistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, anomalyResistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, dazeResistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, maxAnomalyBuildup: { Ice: 3000, Fire: 3000, Electric: 3000, Ether: 3000, Physical: 3600, Wind: 1500 } };
+const deadEndButcherPreset: EnemyPreset = { id: "builtin-dead-end-butcher", name: "Dead End Butcher", image: "/monsters/Monster_CottusGrey.webp", level: 70, defense: 952, notes: "ID 30007. Stats at Lv. 70.", faction: "Ether Mutants", rank: "S", hp: 545249, atk: 1109, impact: 10004, stunMultiplier: 150, stunDuration: 12, weaknesses: ["Ice", "Ether"], resistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, anomalyResistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, dazeResistances: { ...zeroResistances(), Ice: -20, Ether: -20 }, maxAnomalyBuildup: { Ice: 3000, Fire: 3000, Electric: 3000, Ether: 3000, Physical: 3600, Wind: 1500 } };
 const recordFromUnknown = (raw: unknown) => {
   if (!raw || typeof raw !== "object") return undefined;
   const out: Record<string, number> = {};
@@ -261,7 +262,7 @@ const recordFromInputs = (source: Record<string, string | undefined>) => {
   enemyElementOptions.forEach((element) => { const value = optionalNumber(source[element]); if (value !== undefined) out[element] = value; });
   return Object.keys(out).length ? out : undefined;
 };
-const builtinEnemyPresets: EnemyPreset[] = [defaultEnemyPreset, deadEndButcherPreset];
+const builtinEnemyPresets: EnemyPreset[] = [defaultEnemyPreset, deadEndButcherPreset, ...monsterPresets];
 const optionalNumber = (value: unknown) => (value === undefined || value === null || value === "" || !Number.isFinite(Number(value)) ? undefined : Number(value));
 const enemyStatLine = (item: EnemyPreset) => [`Lv. ${item.level}`, `DEF ${item.defense}`, item.hp !== undefined ? `HP ${item.hp.toLocaleString("en-US")}` : "", item.atk !== undefined ? `ATK ${item.atk.toLocaleString("en-US")}` : "", item.impact !== undefined ? `Impact ${item.impact.toLocaleString("en-US")}` : "", item.stunMultiplier !== undefined ? `Stun DMG ${item.stunMultiplier}%` : "", item.stunDuration !== undefined ? `Stun ${item.stunDuration}s` : ""].filter(Boolean).join(" · ");
 
@@ -279,10 +280,46 @@ function normalizeEnemyPreset(raw: unknown): EnemyPreset | null {
   return { id: item.id, name: item.name, level: Number(item.level) || 0, defense: Number(item.defense) || 0, resistances, notes: typeof item.notes === "string" ? item.notes : "", faction: typeof item.faction === "string" && item.faction ? item.faction : undefined, rank: typeof item.rank === "string" && item.rank ? item.rank : undefined, hp: optionalNumber(item.hp), atk: optionalNumber(item.atk), impact: optionalNumber(item.impact), stunMultiplier: optionalNumber(item.stunMultiplier), stunDuration: optionalNumber(item.stunDuration), weaknesses: Array.isArray(item.weaknesses) ? item.weaknesses.filter((entry): entry is string => typeof entry === "string" && enemyElementOptions.includes(entry)) : undefined, anomalyResistances: recordFromUnknown(item.anomalyResistances), dazeResistances: recordFromUnknown(item.dazeResistances), maxAnomalyBuildup: recordFromUnknown(item.maxAnomalyBuildup) };
 }
 
+const enemySortOptions: [string, string][] = [["default", "Default (S rank first)"], ["release-new", "Release order (newest first)"], ["release-old", "Release order (oldest first)"], ["name-asc", "Name (A–Z)"], ["name-desc", "Name (Z–A)"], ["hp-desc", "HP (high to low)"], ["hp-asc", "HP (low to high)"], ["def-desc", "Defense (high to low)"], ["def-asc", "Defense (low to high)"], ["atk-desc", "ATK (high to low)"], ["impact-desc", "Impact (high to low)"], ["faction", "Faction (A–Z)"], ["custom", "Custom enemies first"]];
+const enemyRankOrder = (item: EnemyPreset) => { const index = ["S", "A", "B"].indexOf((item.rank ?? "").trim().toUpperCase()); return index < 0 ? 3 : index; };
+function sortEnemies(list: EnemyPreset[], mode: string, builtinIds: Set<string>): EnemyPreset[] {
+  const sorted = sortEnemiesBy(list, mode, builtinIds);
+  return mode === "default" ? sorted.sort((a, b) => enemyRankOrder(a) - enemyRankOrder(b)) : sorted; // default order: S rank first, then A, B, the rest
+}
+function sortEnemiesBy(list: EnemyPreset[], mode: string, builtinIds: Set<string>): EnemyPreset[] {
+  const items = [...list];
+  const byNumber = (get: (item: EnemyPreset) => number | undefined, direction: 1 | -1) => items.sort((a, b) => { const x = get(a); const y = get(b); if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1; return (x - y) * direction; });
+  switch (mode) {
+    case "release-new":
+    case "release-old": { // the game's own enemy ID grows with each release; enemies you added yourself count as the newest
+      const position = new Map(items.map((item, index) => [item.id, index]));
+      const key = (item: EnemyPreset) => builtinIds.has(item.id) ? (Number(item.notes.match(/ID (\d+)/)?.[1] ?? item.id.match(/(\d+)$/)?.[1]) || -1) : 1e9 + (position.get(item.id) ?? 0);
+      return items.sort((a, b) => (key(a) - key(b)) * (mode === "release-new" ? -1 : 1));
+    }
+    case "name-asc": return items.sort((a, b) => a.name.localeCompare(b.name));
+    case "name-desc": return items.sort((a, b) => b.name.localeCompare(a.name));
+    case "hp-desc": return byNumber((item) => item.hp, -1);
+    case "hp-asc": return byNumber((item) => item.hp, 1);
+    case "def-desc": return byNumber((item) => item.defense, -1);
+    case "def-asc": return byNumber((item) => item.defense, 1);
+    case "atk-desc": return byNumber((item) => item.atk, -1);
+    case "impact-desc": return byNumber((item) => item.impact, -1);
+    case "faction": return items.sort((a, b) => (a.faction ? 0 : 1) - (b.faction ? 0 : 1) || (a.faction ?? "").localeCompare(b.faction ?? "") || a.name.localeCompare(b.name));
+    case "custom": return items.sort((a, b) => Number(builtinIds.has(a.id)) - Number(builtinIds.has(b.id)));
+    default: return items;
+  }
+}
 function EnemiesPage({ current, onUse }: { current: { level: string; element: string; defense: string; resistance: string }; onUse: (enemy: EnemyPreset, element: string) => void }) {
   const [custom, setCustom] = useState<EnemyPreset[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [sort, setSort] = useState("default");
+  const [rankFilter, setRankFilter] = useState("All");
+  const [factionFilter, setFactionFilter] = useState("All");
+  const [weakFilter, setWeakFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState("All");
+  const [shown, setShown] = useState(40); // the built-in list is long, so show it a page at a time
   const blank = { name: "", level: "60", defense: "952.8", notes: "", faction: "", rank: "", hp: "", atk: "", impact: "", stunMultiplier: "", stunDuration: "", weaknesses: [] as string[], anomaly: Object.fromEntries(enemyElementOptions.map((element) => [element, "0"])) as Record<string, string>, daze: Object.fromEntries(enemyElementOptions.map((element) => [element, "0"])) as Record<string, string>, maxAnomaly: Object.fromEntries(enemyElementOptions.map((element) => [element, ""])) as Record<string, string>, resistances: Object.fromEntries(enemyElementOptions.map((element) => [element, "0"])) as Record<string, string> };
   const [draft, setDraft] = useState(blank);
   const [useElement, setUseElement] = useState(enemyElementOptions.includes(current.element) ? current.element : "Physical");
@@ -307,9 +344,21 @@ function EnemiesPage({ current, onUse }: { current: { level: string; element: st
     const entry: EnemyPreset = { id: "enemy-" + Date.now().toString(36), name, level: Number(draft.level) || 0, defense: Number(draft.defense) || 0, resistances, notes: draft.notes.trim(), faction: draft.faction.trim() || undefined, rank: draft.rank.trim() || undefined, hp: optionalNumber(draft.hp), atk: optionalNumber(draft.atk), impact: optionalNumber(draft.impact), stunMultiplier: optionalNumber(draft.stunMultiplier), stunDuration: optionalNumber(draft.stunDuration), weaknesses: draft.weaknesses.length ? draft.weaknesses : undefined, anomalyResistances: recordFromInputs(draft.anomaly), dazeResistances: recordFromInputs(draft.daze), maxAnomalyBuildup: recordFromInputs(draft.maxAnomaly) };
     setCustom((list) => [...list, entry]);
     setDraft(blank);
+    setShowForm(false);
   };
   const copyCalculatorTarget = () => setDraft({ ...draft, level: current.level, defense: current.defense, resistances: { ...draft.resistances, ...(enemyElementOptions.includes(current.element) ? { [current.element]: current.resistance } : {}) } });
-  const all = [...builtinEnemyPresets, ...custom].filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const builtinIds = new Set(builtinEnemyPresets.map((entry) => entry.id));
+  const pool = [...builtinEnemyPresets, ...custom];
+  const rankKey = (item: EnemyPreset) => (item.rank ?? "").trim().toUpperCase();
+  const rankOptions = Array.from(new Set(pool.map(rankKey).filter(Boolean))).sort((a, b) => { const x = ["S", "A", "B"].indexOf(a); const y = ["S", "A", "B"].indexOf(b); return (x < 0 ? 9 : x) - (y < 0 ? 9 : y) || a.localeCompare(b); });
+  const factionOptions = Array.from(new Set(pool.map((item) => item.faction?.trim() ?? "").filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const filtersActive = rankFilter !== "All" || factionFilter !== "All" || weakFilter !== "All" || sourceFilter !== "All";
+  const clearFilters = () => { setRankFilter("All"); setFactionFilter("All"); setWeakFilter("All"); setSourceFilter("All"); setQuery(""); setShown(40); };
+  const all = sortEnemies(pool.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase())
+    && (rankFilter === "All" || (rankFilter === "Unranked" ? !rankKey(item) : rankKey(item) === rankFilter))
+    && (factionFilter === "All" || item.faction?.trim() === factionFilter)
+    && (weakFilter === "All" || (item.weaknesses ?? []).includes(weakFilter))
+    && (sourceFilter === "All" || (sourceFilter === "Built-in") === builtinIds.has(item.id))), sort, builtinIds);
 
   return (
     <section className="panel database-page">
@@ -319,8 +368,10 @@ function EnemiesPage({ current, onUse }: { current: { level: string; element: st
           <h2>Enemies</h2>
           <p>Save enemy presets with a resistance for every element, then load them into the Damage Calculator in one click.</p>
         </div>
+        <div className="database-heading-actions"><button type="button" className="outline-button" onClick={() => { setShowForm((open) => !open); setDraft(blank); }}>{showForm ? "CANCEL CUSTOM ENEMY" : "+ CUSTOM ENEMY"}</button></div>
       </div>
 
+      {showForm && <div className="enemy-form">
       <div className="config-group-title" style={{ marginTop: 18 }}>ADD AN ENEMY</div>
       <div className="form-grid">
         <div><label>NAME</label><input type="text" value={draft.name} placeholder="e.g. Boss name" onChange={(event: ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, name: event.target.value })} /></div>
@@ -364,32 +415,54 @@ function EnemiesPage({ current, onUse }: { current: { level: string; element: st
       <div className="enemies-actions">
         <button type="button" className="green-button" disabled={!draft.name.trim()} onClick={add}>SAVE ENEMY</button>
         <button type="button" className="outline-button" onClick={copyCalculatorTarget}>COPY CALCULATOR TARGET</button>
+        <button type="button" className="outline-button" onClick={() => { setShowForm(false); setDraft(blank); }}>CANCEL</button>
       </div>
+      </div>}
 
       <div className="database-filter-heading"><span>SAVED ENEMIES</span><span>{all.length}</span></div>
       <div className="enemies-toolbar">
-        <input type="search" className="enemies-search" value={query} placeholder="Search enemies…" aria-label="Search enemies" onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)} />
+        <input type="search" className="enemies-search" value={query} placeholder="Search enemies…" aria-label="Search enemies" onChange={(event: ChangeEvent<HTMLInputElement>) => { setQuery(event.target.value); setShown(40); }} />
+        <label className="enemies-use-element">SORT BY
+          <Select value={sort} onChange={(event) => { setSort(event.target.value); setShown(40); }}>{enemySortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
+        </label>
         <label className="enemies-use-element">USE RESISTANCE FOR
           <Select value={useElement} onChange={(event) => setUseElement(event.target.value)}>{enemyElementOptions.map((element) => <option key={element}>{element}</option>)}</Select>
         </label>
       </div>
+      <div className="enemies-toolbar">
+        <label className="enemies-use-element">RANK
+          <Select value={rankFilter} onChange={(event) => { setRankFilter(event.target.value); setShown(40); }}><option value="All">All ranks</option>{rankOptions.map((rank) => <option key={rank} value={rank}>Rank {rank}</option>)}<option value="Unranked">Unranked</option></Select>
+        </label>
+        <label className="enemies-use-element">FACTION
+          <Select value={factionFilter} onChange={(event) => { setFactionFilter(event.target.value); setShown(40); }}><option value="All">All factions</option>{factionOptions.map((faction) => <option key={faction} value={faction}>{faction}</option>)}</Select>
+        </label>
+        <label className="enemies-use-element">WEAK TO
+          <Select value={weakFilter} onChange={(event) => { setWeakFilter(event.target.value); setShown(40); }}><option value="All">Any element</option>{enemyElementOptions.map((element) => <option key={element} value={element}>{element}</option>)}</Select>
+        </label>
+        <label className="enemies-use-element">SOURCE
+          <Select value={sourceFilter} onChange={(event) => { setSourceFilter(event.target.value); setShown(40); }}><option value="All">All enemies</option><option value="Built-in">Built-in</option><option value="Custom">My custom enemies</option></Select>
+        </label>
+        <button type="button" className="outline-button" disabled={!filtersActive && !query} onClick={clearFilters}>CLEAR FILTERS</button>
+      </div>
       <div className="enemies-list">
         {all.length === 0 && <p>No enemies match your search.</p>}
-        {all.map((item) => (
+        {all.slice(0, shown).map((item) => (
           <article className="enemy-card" key={item.id}>
-            <div>
-              <strong>{item.name}</strong>
-              {(item.faction || item.rank) && <small>{[item.faction, item.rank ? `Rank ${item.rank}` : ""].filter(Boolean).join(" · ")}</small>}<small>{enemyStatLine(item)}</small>{item.weaknesses && item.weaknesses.length > 0 && <div className="enemy-resistances"><span className="has-value">Weak to: {item.weaknesses.join(", ")}</span></div>}
-              <div className="enemy-resistances">{enemyElementOptions.map((element) => <span key={element} className={item.resistances[element] ? "has-value" : ""}>{element} {item.resistances[element] ?? 0}%</span>)}</div>
-              {(item.anomalyResistances || item.dazeResistances || item.maxAnomalyBuildup) && <details className="enemy-details"><summary>ANOMALY &amp; DAZE DETAILS</summary><div className="enemies-resist-wrap"><table className="enemies-resist-table"><thead><tr><th>TYPE</th><th>DAMAGE</th><th>ANOMALY</th><th>DAZE</th><th>MAX ANOMALY</th></tr></thead><tbody>{enemyElementOptions.map((element) => <tr key={element}><th scope="row">{element}</th><td>{item.resistances[element] ?? 0}%</td><td>{item.anomalyResistances?.[element] ?? 0}%</td><td>{item.dazeResistances?.[element] ?? 0}%</td><td>{item.maxAnomalyBuildup?.[element]?.toLocaleString("en-US") ?? "—"}</td></tr>)}</tbody></table></div></details>}
-              {item.notes && <small>{item.notes}</small>}
-            </div>
+            <span className="enemy-portrait">{item.image ? <img src={item.image} alt={`${item.name} portrait`} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span aria-hidden="true">✦</span>}</span>
+            <strong>{item.name}</strong>
+            {(item.faction || item.rank) && <small>{[item.faction, item.rank ? `Rank ${item.rank}` : ""].filter(Boolean).join(" · ")}</small>}
+            <small>{enemyStatLine(item)}</small>
+            {item.weaknesses && item.weaknesses.length > 0 && <div className="enemy-resistances"><span className="has-value">Weak to: {item.weaknesses.join(", ")}</span></div>}
+            <div className="enemy-resistances">{enemyElementOptions.map((element) => <span key={element} className={item.resistances[element] ? "has-value" : ""}>{element} {item.resistances[element] ?? 0}%</span>)}</div>
+            {(item.anomalyResistances || item.dazeResistances || item.maxAnomalyBuildup) && <details className="enemy-details"><summary>ANOMALY &amp; DAZE DETAILS</summary><div className="enemies-resist-wrap"><table className="enemies-resist-table"><thead><tr><th>TYPE</th><th>DAMAGE</th><th>ANOMALY</th><th>DAZE</th><th>MAX ANOMALY</th></tr></thead><tbody>{enemyElementOptions.map((element) => <tr key={element}><th scope="row">{element}</th><td>{item.resistances[element] ?? 0}%</td><td>{item.anomalyResistances?.[element] ?? 0}%</td><td>{item.dazeResistances?.[element] ?? 0}%</td><td>{item.maxAnomalyBuildup?.[element]?.toLocaleString("en-US") ?? "—"}</td></tr>)}</tbody></table></div></details>}
+            {item.notes && <small>{item.notes}</small>}
             <div className="enemy-card-actions">
               <button type="button" className="green-button" onClick={() => onUse(item, useElement)}>USE IN CALCULATOR</button>
               {!builtinEnemyPresets.some((entry) => entry.id === item.id) && <button type="button" className="outline-button" aria-label={`Delete ${item.name}`} title="Delete" onClick={() => setCustom((list) => list.filter((entry) => entry.id !== item.id))}>×</button>}
             </div>
           </article>
         ))}
+        {all.length > shown && <button type="button" className="outline-button" onClick={() => setShown((value) => value + 40)}>SHOW MORE ({all.length - shown} MORE)</button>}
       </div>
     </section>
   );
@@ -1932,7 +2005,11 @@ export default function Home() {
         setDriveAccessToken(response.access_token);
         setSaveSyncStatus("Google Drive connected for this browser session. Choose upload or restore below.");
       },
-      error_callback: () => setSaveSyncStatus("The Google sign-in window could not open. Allow pop-ups and try again."),
+      error_callback: (error) => setSaveSyncStatus(
+        error?.type === "popup_failed_to_open" ? "Your browser blocked the Google sign-in window. Allow pop-ups for this site (look for an icon in the address bar), then try again."
+          : error?.type === "popup_closed" ? "The Google sign-in window was closed before it finished. If it showed an error message, that message says what to fix; otherwise just try again."
+          : "Google sign-in couldn’t start. Try again, or use a save file instead.",
+      ),
     });
     driveTokenClient.current.requestAccessToken({ prompt: "" });
   };
@@ -8880,12 +8957,16 @@ const teamRotationContributions = [
         .enemy-resistances { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
         .enemy-resistances span { padding: 2px 7px; border: 1px solid var(--user-border, #29432f); border-radius: 4px; color: var(--user-muted-text, #91a997); font-size: 11px; }
         .enemy-resistances span.has-value { color: var(--user-text, #e8eee9); border-color: var(--user-accent, #39ed70); }
-        .enemies-list { display: grid; gap: 8px; margin-top: 10px; }
-        .enemy-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--user-border, #29432f); border-radius: 8px; background: var(--user-card, #101811); }
-        .enemy-card > div:first-child { display: grid; gap: 3px; min-width: 0; }
-        .enemy-card small { color: var(--user-muted-text, #91a997); overflow-wrap: anywhere; }
-        .enemy-card-actions { display: flex; flex: 0 0 auto; gap: 6px; }
-        @media (max-width: 650px) { .enemy-card { flex-direction: column; align-items: stretch; } .enemy-card-actions > button:first-child { flex: 1; } }
+        .enemies-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; margin-top: 10px; align-items: stretch; }
+        .enemy-card { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 15px 12px; border: 1px solid var(--user-border, #29432f); border-radius: 8px; background: var(--user-card, #101811); text-align: center; }
+        .enemy-card > strong { max-width: 100%; font-size: calc(13px + var(--user-font-size-delta, 0px)); overflow-wrap: anywhere; }
+        .enemy-card small { align-self: stretch; min-width: 0; color: var(--user-muted-text, #91a997); font-size: calc(10px + var(--user-font-size-delta, 0px)); line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+        .enemy-portrait { display: grid; place-items: center; align-self: center; width: 110px; height: 110px; overflow: hidden; border: 1px solid var(--user-border, #31583b); border-radius: 8px; background: radial-gradient(circle, var(--user-slot-center, #1b3824), var(--user-slot-edge, #101811)); }
+        .enemy-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        .enemy-card .enemy-resistances { justify-content: center; }
+        .enemy-card .enemy-details { align-self: stretch; text-align: left; }
+        .enemy-card-actions { display: flex; justify-content: center; gap: 6px; width: 100%; margin-top: auto; }
+        .enemy-card-actions > button:first-child { flex: 1; }
         .database-filter-heading { display: flex; justify-content: space-between; margin-top: 18px; color: var(--user-muted-text, #76917c); font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: 1px; }
         .database-filter-heading span:last-child { color: var(--user-muted-text, #4b8057); }
         .class-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
