@@ -75,7 +75,7 @@ export async function fetchDiscordAnnouncements(): Promise<FeedAnnouncement[]> {
       .filter((message) => (message.type === 0 || message.type === 19) && Date.now() - Date.parse(message.timestamp) <= maxAgeMs)
       .filter((message) => (allowed.length ? allowed.includes(message.author.id) : !message.author.bot))
       .map((message) => ({ id: `discord-${message.id}`, date: message.timestamp.slice(0, 10), ...parseDiscordMessage(message.content) }))
-      .filter((item) => item.message.length > 0)
+      .filter((item) => item.message.length > 0 || item.title !== titles[item.type]) // keep title-only posts
       .sort((a, b) => b.date.localeCompare(a.date));
     cache = { at: Date.now(), items };
     return items;
