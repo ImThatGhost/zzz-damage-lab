@@ -1,4 +1,4 @@
-import { sameOrigin } from "../../../../lib/announcementStore";
+import { sameOrigin } from "../../../lib/announcementStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
