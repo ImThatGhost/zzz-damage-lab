@@ -1,4 +1,5 @@
 import { addAnnouncement, adminConfigured, clearedSessionCookie, createSessionToken, isAdminRequest, loginThrottled, passwordMatches, readAnnouncements, recordLoginAttempt, removeAnnouncement, sameOrigin, sessionCookie, usingRedis } from "../../../lib/announcementStore";
+import { fetchDiscordAnnouncements } from "../../../lib/discordFeed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,7 +9,13 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 // Public: everyone can read announcements. The response also says whether this visitor is signed in as admin.
 export async function GET(request: Request) {
   const session = { admin: isAdminRequest(request), configured: adminConfigured(), persistent: usingRedis() };
-  try { return json({ announcements: await readAnnouncements(), ...session }); } catch { return json({ announcements: [], error: "Announcements are unavailable right now.", ...session }); }
+  const [local, discord] = await Promise.all([
+    readAnnouncements().catch(() => null),
+    fetchDiscordAnnouncements(), // never throws; returns [] if Discord isn't configured or is down
+  ]);
+  if (local === null && !discord.length) return json({ announcements: [], error: "Announcements are unavailable right now.", ...session });
+  const announcements = [...discord, ...(local ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  return json({ announcements, ...session });
 }
 
 // POST { action: "login", password } signs in, { action: "logout" } signs out, anything else (admin only) posts an announcement.
@@ -38,5 +45,6 @@ export async function DELETE(request: Request) {
   if (!isAdminRequest(request)) return json({ error: "Not signed in as admin." }, 401);
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return json({ error: "Missing id." }, 400);
+  if (id.startsWith("discord-")) return json({ error: "Delete this one in Discord." }, 400);
   try { return (await removeAnnouncement(id)) ? json({ ok: true }) : json({ error: "Not found." }, 404); } catch { return json({ error: "Could not delete the announcement." }, 500); }
 }

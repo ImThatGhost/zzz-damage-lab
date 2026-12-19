@@ -3,7 +3,7 @@
 //
 // Environment variables:
 //   DISCORD_BOT_TOKEN                bot token (never NEXT_PUBLIC_*)
-//   DISCORD_ANNOUNCE_CHANNEL_ID      channel to read
+//   DISCORD_ANNOUNCE_CHANNEL_ID      channel to read (several allowed, comma-separated)
 //   DISCORD_ANNOUNCE_USER_IDS        optional, comma-separated Discord user IDs allowed to publish (strongly recommended)
 //   DISCORD_ANNOUNCE_MAX_AGE_DAYS    optional, ignore older messages (default 30)
 
@@ -15,8 +15,13 @@ const titles = { info: "Announcement", update: "Update", warning: "Notice" } as 
 let cache: { at: number; items: FeedAnnouncement[] } | null = null;
 const CACHE_MS = 60_000; // one Discord request per minute, however many visitors there are
 
+// DISCORD_ANNOUNCE_CHANNEL_ID can hold one channel ID or several separated by commas.
+function channelIds(): string[] {
+  return (process.env.DISCORD_ANNOUNCE_CHANNEL_ID ?? "").split(",").map((id) => id.trim()).filter((id) => /^\d{15,25}$/.test(id));
+}
+
 export function discordFeedConfigured(): boolean {
-  return Boolean(process.env.DISCORD_BOT_TOKEN && /^\d{15,25}$/.test(process.env.DISCORD_ANNOUNCE_CHANNEL_ID ?? ""));
+  return Boolean(process.env.DISCORD_BOT_TOKEN && channelIds().length);
 }
 
 // Readable plain text: no pings, channel links or custom-emoji markup.
@@ -51,20 +56,27 @@ export async function fetchDiscordAnnouncements(): Promise<FeedAnnouncement[]> {
   if (!discordFeedConfigured()) return [];
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.items;
   try {
-    const response = await fetch(`https://discord.com/api/v10/channels/${process.env.DISCORD_ANNOUNCE_CHANNEL_ID}/messages?limit=30`, {
-      headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw new Error(String(response.status));
-    const messages = (await response.json()) as DiscordMessage[];
+    // One request per channel, in parallel. A channel that fails (wrong ID, no access) is skipped as long as at least one works.
+    const results = await Promise.allSettled(channelIds().map(async (channelId) => {
+      const response = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages?limit=30`, {
+        headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      return (await response.json()) as DiscordMessage[];
+    }));
+    const worked = results.filter((result): result is PromiseFulfilledResult<DiscordMessage[]> => result.status === "fulfilled");
+    if (!worked.length) throw new Error("all channels failed");
+    const messages = worked.flatMap((result) => result.value);
     const allowed = (process.env.DISCORD_ANNOUNCE_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
     const maxAgeMs = (Number(process.env.DISCORD_ANNOUNCE_MAX_AGE_DAYS) || 30) * 86_400_000;
     const items = messages
       .filter((message) => (message.type === 0 || message.type === 19) && Date.now() - Date.parse(message.timestamp) <= maxAgeMs)
       .filter((message) => (allowed.length ? allowed.includes(message.author.id) : !message.author.bot))
       .map((message) => ({ id: `discord-${message.id}`, date: message.timestamp.slice(0, 10), ...parseDiscordMessage(message.content) }))
-      .filter((item) => item.message.length > 0);
+      .filter((item) => item.message.length > 0)
+      .sort((a, b) => b.date.localeCompare(a.date));
     cache = { at: Date.now(), items };
     return items;
   } catch {
