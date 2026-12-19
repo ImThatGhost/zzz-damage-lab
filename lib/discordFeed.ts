@@ -7,9 +7,10 @@
 //   DISCORD_ANNOUNCE_USER_IDS        optional, comma-separated Discord user IDs allowed to publish (strongly recommended)
 //   DISCORD_ANNOUNCE_MAX_AGE_DAYS    optional, ignore older messages (default 30)
 
-export type FeedAnnouncement = { id: string; title: string; message: string; date: string; type: "info" | "update" | "warning" };
+export type FeedAnnouncement = { id: string; title: string; message: string; date: string; type: "info" | "update" | "warning"; url?: string; image?: string };
 
-type DiscordMessage = { id: string; type: number; content: string; timestamp: string; author: { id: string; bot?: boolean } };
+type DiscordEmbed = { type?: string; title?: string; description?: string; url?: string; thumbnail?: { url?: string }; image?: { url?: string }; fields?: { name: string; value: string }[] };
+type DiscordMessage = { id: string; type: number; content: string; embeds?: DiscordEmbed[]; timestamp: string; author: { id: string; bot?: boolean } };
 
 const titles = { info: "Announcement", update: "Update", warning: "Notice" } as const;
 let cache: { at: number; items: FeedAnnouncement[] } | null = null;
@@ -35,21 +36,55 @@ function clean(raw: string) {
 }
 
 // Message format in Discord (both parts optional):
-//   [update] or [notice] on the first line picks the color/label (default is a normal announcement)
+//   [update] or [notice] on the first line (of the text, or in an embed title) picks the color/label (default is a normal announcement)
 //   "# Title" on the first line (after the tag) becomes the title; everything else is the body.
 export function parseDiscordMessage(raw: string): Pick<FeedAnnouncement, "title" | "message" | "type"> {
   let text = clean(raw);
   let type: FeedAnnouncement["type"] = "info";
-  const tag = /^\[(info|announcement|update|notice|warning)\]\s*/i.exec(text);
+  const tag = /^(#{1,3}\s+)?\[(info|announcement|update|notice|warning)\]\s*/i.exec(text);
   if (tag) {
-    const name = tag[1].toLowerCase();
+    const name = tag[2].toLowerCase();
     type = name === "update" ? "update" : name === "notice" || name === "warning" ? "warning" : "info";
-    text = text.slice(tag[0].length);
+    text = (tag[1] ?? "") + text.slice(tag[0].length);
   }
   let title: string = titles[type];
   const heading = /^#{1,3}\s+(.+?)\s*(?:\n|$)/.exec(text);
   if (heading) { title = heading[1].slice(0, 120); text = text.slice(heading[0].length).trim(); }
   return { title, message: text.slice(0, 2000), type };
+}
+
+// Message text plus any embeds (bots and webhooks usually post embeds with no plain text).
+// Only "rich" embeds count; the link previews Discord generates for pasted URLs are ignored.
+// With no plain text, the first embed's title becomes the announcement title.
+function messageText(message: DiscordMessage): string {
+  const hasContent = Boolean(message.content?.trim());
+  const embeds = (message.embeds ?? []).filter((embed) => embed.type === undefined || embed.type === "rich");
+  const parts = embeds.map((embed, index) => [
+    embed.title ? `${!hasContent && index === 0 ? "# " : ""}${embed.title}` : "",
+    embed.description ?? "",
+    ...(embed.fields ?? []).map((field) => `${field.name}: ${field.value}`),
+  ].filter(Boolean).join("\n"));
+  return [message.content, ...parts].filter((part) => part && part.trim()).join("\n\n");
+}
+
+const safeUrl = (value?: string) => (value && /^https:\/\//i.test(value) ? value : undefined);
+
+// One Discord message -> one announcement. A pasted link (YouTube, etc.) or an embed with a link becomes a card with a thumbnail and a button.
+function toAnnouncement(message: DiscordMessage): FeedAnnouncement {
+  const preview = (message.embeds ?? []).find((embed) => safeUrl(embed.url));
+  const autoPreview = Boolean(preview && preview.type !== "rich"); // the preview Discord made for a pasted URL
+  let text = messageText(message);
+  if (autoPreview) text = text.replace(/https?:\/\/\S+/, "").trim(); // the pasted link itself is replaced by the card
+  const parsed = parseDiscordMessage(text);
+  const title = autoPreview && parsed.title === titles[parsed.type] && preview?.title ? preview.title.slice(0, 120) : parsed.title;
+  return {
+    id: `discord-${message.id}`,
+    date: message.timestamp.slice(0, 10),
+    ...parsed,
+    title,
+    url: safeUrl(preview?.url),
+    image: safeUrl(preview?.image?.url) ?? safeUrl(preview?.thumbnail?.url),
+  };
 }
 
 export async function fetchDiscordAnnouncements(): Promise<FeedAnnouncement[]> {
@@ -74,8 +109,8 @@ export async function fetchDiscordAnnouncements(): Promise<FeedAnnouncement[]> {
     const items = messages
       .filter((message) => (message.type === 0 || message.type === 19) && Date.now() - Date.parse(message.timestamp) <= maxAgeMs)
       .filter((message) => (allowed.length ? allowed.includes(message.author.id) : !message.author.bot))
-      .map((message) => ({ id: `discord-${message.id}`, date: message.timestamp.slice(0, 10), ...parseDiscordMessage(message.content) }))
-      .filter((item) => item.message.length > 0 || item.title !== titles[item.type]) // keep title-only posts
+      .map(toAnnouncement)
+      .filter((item) => item.message.length > 0 || item.title !== titles[item.type] || item.url) // keep title-only and link posts
       .sort((a, b) => b.date.localeCompare(a.date));
     cache = { at: Date.now(), items };
     return items;

@@ -9,6 +9,8 @@ export type Announcement = {
   date: string; // "YYYY-MM-DD"
   type?: "info" | "update" | "warning";
   expires?: string;
+  url?: string; // optional link (for example a video); shown as a card
+  image?: string; // optional thumbnail for that link
 };
 
 export const announcements: Announcement[] = [

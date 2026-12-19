@@ -141,6 +141,10 @@ function AnnouncementsPage({ items, loaded, refresh }: { items: Announcement[]; 
             <div style={{ fontSize: 11, letterSpacing: 1, color }}>{announcementTypeLabel[item.type ?? "info"]} · {item.date}</div>
             <strong>{item.title}</strong>
             <p style={{ margin: "4px 0 0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{item.message}</p>
+            {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ display: "grid", gap: 8, marginTop: 10, maxWidth: 420, textDecoration: "none", color: "inherit" }}>
+              {item.image && <img src={item.image} alt="" loading="lazy" style={{ width: "100%", borderRadius: 6, display: "block" }} />}
+              <span style={{ color, fontSize: 12, letterSpacing: 1 }}>OPEN LINK ↗</span>
+            </a>}
           </div>
           {admin && !item.id.startsWith("discord-") && <button type="button" className="outline-button" style={{ minWidth: 44, minHeight: 44 }} aria-label={`Delete announcement: ${item.title}`} onClick={() => void remove(item.id)} disabled={busy}>×</button>}
         </article>; })}
