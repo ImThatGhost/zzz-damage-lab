@@ -1121,6 +1121,11 @@ function parseEnginePassiveEffects(description: string, refinement: string): Par
   return effects;
 }
 const agentMoveCatalogByName = new Map(Object.values(agentMoveCatalog).map((entry) => [entry.name, entry]));
+const customAgentBaseStatFields = [["hp", "HP", "1"], ["atk", "ATK", "1"], ["def", "DEF", "1"], ["impact", "IMPACT", "1"], ["critRate", "CRIT RATE", "0.1"], ["critDamage", "CRIT DMG", "0.1"], ["anomalyProficiency", "ANOMALY PROFICIENCY", "1"], ["anomalyMastery", "ANOMALY MASTERY", "1"]] as const;
+const blankCustomAgentBaseStats = (): Record<string, string> => Object.fromEntries(customAgentBaseStatFields.map(([key]) => [key, ""]));
+// Always-on buffs for a custom agent (no team requirement).
+type BaseBuff = CustomAbilityBuff & { selfOnly: boolean };
+type AgentWithBaseBuffs = Agent & { baseBuffs?: BaseBuff[] };
 const emptyAgentSelection: Agent = { ...agents[0], id: "", name: "Choose an Agent", element: "", faction: "", specialty: "Attack", group: "DPS", specialtyStats: undefined, baseStats: { hp: 0, atk: 0, def: 0, impact: 0, critRate: 0, critDamage: 0, anomalyProficiency: 0, anomalyMastery: 0 }, portrait: "", corePassive: "", mindscapes: ["M0", "M1", "M2", "M3", "M4", "M5", "M6"] };
 const gachabaseSkillSections = ["Basic Attack", "Dodge Counter", "Dash Attack", "Quick Assist", "Assist Follow-Up", "Special Attack", "EX Special Attack", "Chain Attack", "Ultimate"];
 const aftershockMoveByAgent: Record<string, string> = {
@@ -1804,11 +1809,27 @@ function statUnit(stat: string): string {
 
 const FIGHT_LENGTH_SECONDS = 180; // one Deadly Assault boss fight
 const FIGHT_RUNS_KEY = "zzz-damage-lab-fight-runs";
-type FightRun = { id: string; name: string; teamDamage: number; teamDps: number; loopSeconds: number };
+type FightTarget = { bossName: string; defense: number; resistance: number; element: string };
+type FightRun = { id: string; name: string; teamDamage: number; teamDps: number; loopSeconds: number; target?: FightTarget & { defShare: number; parts?: Array<{ element: string; resistance: number; share: number; ignoresDef: boolean }> }; rotation?: Record<string, RotationStep[]>; teamId?: string };
+const fightDefMultiplier = (defense: number) => 794 / (794 + Math.max(0, defense));
+const fightResMultiplier = (resistance: number) => Math.max(0, 1 - resistance / 100);
 
-function FightSimulator({ rows, loopSeconds, onLoopSecondsChange, defaultName }: { rows: Array<{ member: string; damage: number; hasBuild: boolean; steps: unknown[] }>; loopSeconds: string; onLoopSecondsChange: (value: string) => void; defaultName: string }) {
+type FightBoss = { id: string; resistances: Record<string, number>; values: Record<string, string> };
+const fightBossFields = [["hp", "HP"], ["level", "Level"], ["defense", "DEF"], ["atk", "ATK"], ["impact", "Impact"], ["stunMultiplier", "Stun DMG %"], ["stunDuration", "Stun time (s)"]] as const;
+const toFightBoss = (enemy: EnemyPreset): FightBoss => ({ id: enemy.id, resistances: enemy.resistances, values: Object.fromEntries(fightBossFields.map(([key]) => [key, enemy[key] === undefined ? "" : String(enemy[key])])) });
+
+function FightSimulator({ activeRotationId, onUseRun, teams, teamId, onTeamChange, target, ruptureMembers, fightBoss, onBossChange, rows, loopSeconds, onLoopSecondsChange, defaultName }: { activeRotationId: string; onUseRun: (run: FightRun | null) => void; teams: Array<{ id: string; name: string; team: string[] }>; teamId: string; onTeamChange: (id: string) => void; target: FightTarget; ruptureMembers: string[]; fightBoss: FightBoss | null; onBossChange: (boss: FightBoss | null) => void; rows: Array<{ member: string; damage: number; hasBuild: boolean; steps: RotationStep[]; element: string }>; loopSeconds: string; onLoopSecondsChange: (value: string) => void; defaultName: string }) {
   const [runs, setRuns] = useState<FightRun[]>([]);
   const [runName, setRunName] = useState("");
+  const [customBosses, setCustomBosses] = useState<EnemyPreset[]>([]);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(ENEMY_PRESETS_KEY) ?? "[]");
+      if (Array.isArray(saved)) setCustomBosses(saved.map(normalizeEnemyPreset).filter((item): item is EnemyPreset => item !== null));
+    } catch { /* Only built-in bosses are listed. */ }
+  }, []);
+  const bosses = [...customBosses, ...builtinEnemyPresets.filter((item) => item.rank?.trim().toUpperCase() === "S")];
+  const boss = bosses.find((item) => item.id === fightBoss?.id);
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(FIGHT_RUNS_KEY) ?? "[]");
@@ -1825,13 +1846,41 @@ function FightSimulator({ rows, loopSeconds, onLoopSecondsChange, defaultName }:
   const agentRows = rows.map((row) => ({ ...row, fightDamage: row.damage * loops, dps: loop > 0 ? row.damage / loop : 0 }));
   const teamDamage = agentRows.reduce((sum, row) => sum + row.fightDamage, 0);
   const teamDps = teamDamage / FIGHT_LENGTH_SECONDS;
-  const bestDps = Math.max(0, ...runs.map((run) => run.teamDps));
-  const baseline = runs[0]?.teamDps ?? 0;
+  const [compareBy, setCompareBy] = useState<"current" | "saved">("current");
+  // Sheer damage ignores DEF, so only the rest of the team's damage is rescaled for it.
+  const defShare = teamDamage > 0 ? agentRows.reduce((sum, row) => sum + (ruptureMembers.includes(row.member) ? 0 : row.fightDamage), 0) / teamDamage : 1;
+  const resistanceFor = (element: string) => fightBoss ? Number(fightBoss.resistances[element]) || 0 : target.resistance;
+  const resFactor = (element: string, savedResistance: number) => fightResMultiplier(savedResistance) > 0 ? fightResMultiplier(resistanceFor(element)) / fightResMultiplier(savedResistance) : 1;
+  // Estimate a saved result against the current boss by swapping its DEF and RES multipliers.
+  const shownRuns = runs.map((run) => {
+    const saved = run.target;
+    if (compareBy === "saved" || !saved) return { ...run, estimated: false };
+    const defRatio = fightDefMultiplier(target.defense) / fightDefMultiplier(saved.defense);
+    const factor = saved.parts
+      ? saved.parts.reduce((sum, part) => sum + part.share * (part.ignoresDef ? 1 : defRatio) * resFactor(part.element, part.resistance), 0)
+      : (saved.defShare * defRatio + 1 - saved.defShare) * resFactor(saved.element, saved.resistance); // results saved before per-agent elements
+    return { ...run, teamDamage: run.teamDamage * factor, teamDps: run.teamDps * factor, estimated: Math.abs(factor - 1) > 0.00001 };
+  });
+  const bestDps = Math.max(0, ...shownRuns.map((run) => run.teamDps));
+  const baseline = shownRuns[0]?.teamDps ?? 0;
   const format = (value: number) => Math.round(value).toLocaleString();
 
   return <div className="rotation-page">
     <section className="welcome-row">
       <div><h2>Deadly Assault fight</h2><p>Your current team rotation, repeated for {FIGHT_LENGTH_SECONDS} seconds.</p></div>
+    </section>
+
+    <section className="panel">
+      <div className="fight-boss-row">
+        <span className="enemy-portrait">{boss?.image ? <img key={boss.id} src={boss.image} alt={`${boss.name} icon`} onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span aria-hidden="true">✦</span>}</span>
+        <label className="fight-boss-picker">Boss<SearchableSelect ariaLabel="Boss" value={boss?.id ?? ""} onChange={(value) => { const next = bosses.find((item) => item.id === value); onBossChange(next ? toFightBoss(next) : null); }} placeholder="Choose a boss" options={bosses.map((item) => ({ value: item.id, label: `${item.name} (Lv. ${item.level})`, icon: item.image }))} /></label>
+      </div>
+      {fightBoss && <h3 className="fight-boss-heading">Boss stats</h3>}
+      {fightBoss && <div className="form-grid fight-boss-stats">{fightBossFields.map(([key, label]) => <label key={key}>{label}<NumberStepper type="number" min="0" step="1" value={fightBoss.values[key] ?? ""} onChange={(event) => onBossChange({ ...fightBoss, values: { ...fightBoss.values, [key]: event.target.value } })} /></label>)}</div>}
+      {fightBoss && <>
+        <p className="muted-note">Changes here only affect this fight page.{boss?.weaknesses?.length ? ` Weak to ${boss.weaknesses.join(", ")}.` : ""}</p>
+        {boss && <button type="button" className="outline-button" onClick={() => onBossChange(toFightBoss(boss))}>Reset boss stats</button>}
+      </>}
     </section>
 
     <section className="panel">
@@ -1859,15 +1908,18 @@ function FightSimulator({ rows, loopSeconds, onLoopSecondsChange, defaultName }:
 
     <section className="panel">
       <div className="panel-heading"><h3>DPS comparison</h3></div>
+      <label className="fight-team-picker">Team<SearchableSelect ariaLabel="Team" value={teamId} onChange={onTeamChange} placeholder={teams.length ? "Choose a saved team" : "Save a team in Team Builder first"} options={teams.map((item) => ({ value: item.id, label: `${item.name}: ${item.team.filter(Boolean).join(", ")}` }))} /></label>
       <div className="fight-save-row">
         <input aria-label="Name for this result" value={runName} onChange={(event) => setRunName(event.target.value)} placeholder={defaultName} />
-        <button type="button" className="green-button" disabled={teamDamage <= 0} onClick={() => { storeRuns([...runs, { id: `${Date.now()}`, name: runName.trim() || defaultName, teamDamage, teamDps, loopSeconds: loop }]); setRunName(""); }}>Save this result</button>
+        <button type="button" className="green-button" disabled={teamDamage <= 0} onClick={() => { storeRuns([...runs, { id: `${Date.now()}`, name: runName.trim() || defaultName, teamDamage, teamDps, loopSeconds: loop, target: { ...target, defShare, parts: agentRows.map((row) => ({ element: row.element, resistance: resistanceFor(row.element), share: row.fightDamage / teamDamage, ignoresDef: ruptureMembers.includes(row.member) })) }, teamId: teamId || undefined, rotation: Object.fromEntries(rows.map((row) => [row.member, row.steps.map((step) => ({ ...step }))])) }]); setRunName(""); }}>Save this result</button>
       </div>
+      {runs.length > 0 && <label className="fight-boss-picker">Compare saved results against<Select value={compareBy} onChange={(event) => setCompareBy(event.target.value === "saved" ? "saved" : "current")}><option value="current">The boss chosen now</option><option value="saved">The boss each was saved with</option></Select></label>}
+      {activeRotationId && <p className="muted-note">This page is using the rotation saved with “{runs.find((run) => run.id === activeRotationId)?.name ?? "a removed result"}”. <button type="button" className="outline-button" onClick={() => onUseRun(null)}>Back to current rotation</button></p>}
       {runs.length === 0 ? <p className="muted-note">Save a result, change your team, mindscape or build, then save again. The first one saved counts as 100%.</p>
-        : <ul className="fight-run-list">{runs.map((run) => <li key={run.id}>
+        : <ul className="fight-run-list">{shownRuns.map((run) => <li key={run.id}>
           <div className="fight-run-head"><strong>{run.name}</strong><span>{baseline > 0 ? (run.teamDps / baseline * 100).toFixed(2) : "0.00"}%</span></div>
           <div className="team-rotation-share-bar"><span style={{ width: `${bestDps > 0 ? run.teamDps / bestDps * 100 : 0}%` }} /></div>
-          <div className="fight-run-head"><small>{format(run.teamDps)} DPS, {format(run.teamDamage)} damage, {run.loopSeconds}s rotation</small><button type="button" className="outline-button" aria-label={`Remove ${run.name}`} onClick={() => storeRuns(runs.filter((item) => item.id !== run.id))}>Remove</button></div>
+          <div className="fight-run-head"><small>{run.estimated ? "≈ " : ""}{format(run.teamDps)} DPS, {format(run.teamDamage)} damage, {run.loopSeconds}s rotation. {run.target ? `Saved against ${run.target.bossName}` : "Saved before bosses were recorded, so it isn’t adjusted"}</small>{run.rotation && <button type="button" className="outline-button" disabled={activeRotationId === run.id} onClick={() => onUseRun(runs.find((item) => item.id === run.id) ?? null)}>{activeRotationId === run.id ? "Using this rotation" : "Use this rotation"}</button>}<button type="button" className="outline-button" aria-label={`Remove ${run.name}`} onClick={() => storeRuns(runs.filter((item) => item.id !== run.id))}>Remove</button></div>
         </li>)}</ul>}
     </section>
   </div>;
@@ -2287,7 +2339,10 @@ export default function Home() {
   const [editingCustomDiscDriveId, setEditingCustomDiscDriveId] = useState<string | null>(null);
   const [buildName, setBuildName] = useState("My Build");
   const [characterBuildName, setCharacterBuildName] = useState("Character Build");
-  const [rotationStepsByAgent, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
+  const [storedRotationSteps, setRotationStepsByAgent] = useState<Record<string, RotationStep[]>>({});
+  // A saved fight result's rotation replaces the current one on the fight page only.
+  const [fightRotation, setFightRotation] = useState<FightRun | null>(null);
+  const rotationStepsByAgent = activePage === "Fight Simulator" && fightRotation?.rotation ? { ...storedRotationSteps, ...fightRotation.rotation } : storedRotationSteps;
   const [rotationBuildSelections, setRotationBuildSelections] = useState<Record<string, string>>({});
   const [rotationEngineEffects, setRotationEngineEffects] = useState<Record<string, boolean>>({});
   // Last W-Engine buff selection made for each agent; new actions start with it.
@@ -2370,14 +2425,21 @@ export default function Home() {
   const [buffs, setBuffs] = useState<Record<string, string>>({});
   const [teamBuffSettings, setTeamBuffSettings] = useState<TeamBuffToggleState>({});
   const [customTeamBuffRows, setCustomTeamBuffRows] = useState<Record<string, string[]>>({});
-  const [enemyLevel, setEnemyLevel] = useState("60");
+  const [calculatorEnemyLevel, setEnemyLevel] = useState("60");
   const [enemyElement, setEnemyElement] = useState("Physical");
-  const [enemyResistance, setEnemyResistance] = useState("0");
-  const [enemyDefense, setEnemyDefense] = useState("952.8");
+  const [calculatorEnemyResistance, setEnemyResistance] = useState("0");
+  const [calculatorEnemyDefense, setEnemyDefense] = useState("952.8");
   const [skillMultiplier, setSkillMultiplier] = useState("100");
   const [attackType, setAttackType] = useState("Basic Attack");
   const [extraDamageBonus, setExtraDamageBonus] = useState("0");
-  const [stunDamageMultiplier, setStunDamageMultiplier] = useState("150");
+  const [calculatorStunDamageMultiplier, setStunDamageMultiplier] = useState("150");
+  // Boss stats edited on the fight page replace the calculator's target there only.
+  const [fightBoss, setFightBoss] = useState<FightBoss | null>(null);
+  const activeBoss = activePage === "Fight Simulator" ? fightBoss : null;
+  const fightValue = (key: string, fallback: string) => activeBoss?.values[key]?.trim() ? activeBoss.values[key] : fallback;
+  const enemyLevel = fightValue("level", calculatorEnemyLevel);
+  const enemyDefense = fightValue("defense", calculatorEnemyDefense);
+  const stunDamageMultiplier = fightValue("stunMultiplier", calculatorStunDamageMultiplier);
   const [damageBasis, setDamageBasis] = useState<"ATK" | "Sheer Force" | "Anomaly" | "Sharp">("Anomaly");
   const [sharpDamageBonus, setSharpDamageBonus] = useState("0");
   const [maimMultiplier, setMaimMultiplier] = useState("");
@@ -2401,6 +2463,8 @@ export default function Home() {
   const [customAgentAbilityBuffs, setCustomAgentAbilityBuffs] = useState<CustomAbilityBuff[]>(() => [newCustomAbilityBuff()]);
   const [customAgentAbilitySelfOnly, setCustomAgentAbilitySelfOnly] = useState(true);
   const [customAgentRank, setCustomAgentRank] = useState<"S" | "A">("S");
+  const [customAgentBaseStats, setCustomAgentBaseStats] = useState<Record<string, string>>(blankCustomAgentBaseStats);
+  const [customAgentBaseBuffs, setCustomAgentBaseBuffs] = useState<BaseBuff[]>([]);
   const [customAgentPortrait, setCustomAgentPortrait] = useState("");
   const [customAgentHasAftershock, setCustomAgentHasAftershock] = useState(false);
   const [customAgentHasEtherVeil, setCustomAgentHasEtherVeil] = useState(false);
@@ -2810,11 +2874,11 @@ export default function Home() {
   useEffect(() => {
     if (!rotationDataReady) return;
     try {
-      window.localStorage.setItem("zzz-damage-lab-rotations", JSON.stringify(rotationStepsByAgent));
+      window.localStorage.setItem("zzz-damage-lab-rotations", JSON.stringify(storedRotationSteps));
     } catch {
       // The rotation editor remains usable when browser storage is unavailable.
     }
-  }, [rotationDataReady, rotationStepsByAgent]);
+  }, [rotationDataReady, storedRotationSteps]);
 
   useEffect(() => {
     try {
@@ -2912,6 +2976,7 @@ export default function Home() {
 
   const currentAgent =
     allAgents.find((agent) => agent.name === selectedAgent) ?? emptyAgentSelection;
+  const enemyResistance = activeBoss ? String(activeBoss.resistances[baseElementForAttribute(currentAgent.element)] ?? 0) : calculatorEnemyResistance;
   const rotationOrderCandidates = [...new Set([currentAgent.name, ...team.filter(Boolean)].filter((name) => name && name !== "Choose an Agent"))];
   const orderedRotationAgents = [
     ...rotationAgentOrder.filter((name) => rotationOrderCandidates.includes(name)),
@@ -3021,6 +3086,7 @@ export default function Home() {
         conditionMet: computed.conditionMet,
       };
     });
+    base.push(...((owner as AgentWithBaseBuffs | undefined)?.baseBuffs ?? []).map((buff, index) => ({ label: `Base buff: ${buff.name || buff.stat} (${index + 1})`, stat: buff.stat, value: buff.value, source: "", selfOnly: buff.selfOnly })));
     if (!custom) return [...base, ...veilBuffs];
     const customBuffs = custom.buffs ?? (custom.stat ? [{ id: "legacy-additional-buff", name: "", stat: custom.stat, value: custom.value ?? "", ifThen: custom.ifThen }] : []);
     return [...base, ...veilBuffs, ...customBuffs.map((buff, index) => {
@@ -3407,6 +3473,7 @@ export default function Home() {
         const percentBuff = (Number(build.buffs?.[`${name}%`] ?? 0) || 0) + (buildTeamTotals[`${name}%`] ?? 0);
         return (preCombat + flatBuff) * (1 + percentBuff / 100);
       }
+      if (name === "Anomaly Mastery" || name === "Impact") return (preCombat + flatBuff) * (1 + ((Number(build.buffs?.[`${name}%`] ?? 0) || 0) + (buildTeamTotals[`${name}%`] ?? 0)) / 100);
       if (name === "Energy Regen") return preCombat * (1 + ((Number(build.buffs?.[name] ?? 0) || 0) + (buildTeamTotals[name] ?? 0)) / 100);
       return preCombat + flatBuff + yeCritRate + buildWhiteWaterPhysicalDamage;
     };
@@ -3617,7 +3684,8 @@ const actionCritMultiplier =
     const ownEffectiveDefense = Math.max(0, (Number(enemyDefense) || 0) * (1 - ownDefenseReduction) * (1 - ownPenRatio) - ownPenFlat);
     const ownDefenseMultiplier = attackerLevelCoefficient / (attackerLevelCoefficient + ownEffectiveDefense);
     const ownResReduction = (ownTeamTotals["Target RES Reduction%"] ?? 0) + (ownTeamTotals[`${ownElement} RES Reduction%`] ?? 0) + (build.engine === "Cloudcleave Radiance" ? 20 : 0);
-    const ownResistanceMultiplier = Math.max(0, 1 - ((Number(enemyResistance) || 0) - ownResReduction) / 100);
+    const ownEnemyResistance = activeBoss ? Number(activeBoss.resistances[ownElement]) || 0 : Number(calculatorEnemyResistance) || 0;
+    const ownResistanceMultiplier = Math.max(0, 1 - (ownEnemyResistance - ownResReduction) / 100);
     const steps = (overrideSteps ?? rotationStepsByAgent[agentName] ?? []).filter((step, stepIndex) => (onlyStepIndex === undefined || stepIndex === onlyStepIndex) && (catGazeMode === "all" || (catGazeMode === "only" ? step.ability === "Cat’s Gaze" : step.ability !== "Cat’s Gaze")) && (!excludeAftershock || !step.isAftershock) && (!aftershockProvider || (step.isAftershock && step.aftershockProvider === aftershockProvider)));
     const crit = critMode === "Expected" ? 1 + Math.min(100, stat("Crit Rate")) / 100 * stat("Crit DMG") / 100 : critMode === "Critical" ? 1 + stat("Crit DMG") / 100 : 1;
     const critFor = (step: RotationStep) => {
@@ -3629,7 +3697,7 @@ const actionCritMultiplier =
     const common = (step: RotationStep) => {
       const commonBuffs = getActionBuffTotals(step, agentName);
       const stepDefenseMultiplier = commonBuffs.defIgnore ? attackerLevelCoefficient / (attackerLevelCoefficient + Math.max(0, (Number(enemyDefense) || 0) * (1 - Math.min(100, Math.max(0, (ownTeamTotals["Target DEF Reduction%"] ?? 0) + ownYeDefenseIgnore + commonBuffs.defIgnore)) / 100) * (1 - ownPenRatio) - ownPenFlat)) : ownDefenseMultiplier;
-      const stepResistanceMultiplier = commonBuffs.resIgnore ? Math.max(0, 1 - ((Number(enemyResistance) || 0) - (ownResReduction + commonBuffs.resIgnore)) / 100) : ownResistanceMultiplier;
+      const stepResistanceMultiplier = commonBuffs.resIgnore ? Math.max(0, 1 - (ownEnemyResistance - (ownResReduction + commonBuffs.resIgnore)) / 100) : ownResistanceMultiplier;
       return Math.max(0, 1 + (ownDamageBonus + commonBuffs.damageBonus + (build.engine === "Cloudcleave Radiance" && isStepInEtherVeil(step) ? 25 : 0)) / 100) * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step, agentName === "Remielle" ? ownElement : agent.element, ownTeamTotals, agentName === "Ye Shunguang" && yeEnlightenedMindActive) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1);
     };
     return steps.reduce((sum, step) => {
@@ -3637,7 +3705,7 @@ const actionCritMultiplier =
       const hits = Math.max(0, Math.floor(Number(step.hits) || 0));
       const atk = stat("ATK");
       const ap = step.sourceAnomalyAp?.trim() ? Number(step.sourceAnomalyAp) || 0 : stat("Anomaly Proficiency");
-      if (step.isLuminize) return agentName === "Remielle" ? sum + luminizeStepDamage(step, stat("Anomaly Proficiency") + getActionBuffTotals(step, agentName).anomalyProficiency, ownMindscape, (Number(enemyResistance) || 0) - ownResReduction) : sum;
+      if (step.isLuminize) return agentName === "Remielle" ? sum + luminizeStepDamage(step, stat("Anomaly Proficiency") + getActionBuffTotals(step, agentName).anomalyProficiency, ownMindscape, ownEnemyResistance - ownResReduction) : sum;
       if (step.isEmberburst || step.ability === "Emberburst") return agentName === "Sunbringer" ? sum + Math.max(0, Number(step.embermark) || 0) * (teamHasFangedMetalFourPiece && step.fangedMetalActive ? 1.35 : 1) : sum;
       if (step.isMaimAction) return sum + stat("DEF") * Math.max(0, Number(step.maimMultiplier) || 0) / 100 * Math.min(3, Math.max(0, Number(step.maimInstances) || 0)) * common(step);
       if (step.ability === "Cat’s Gaze") {
@@ -3761,7 +3829,9 @@ const actionCritMultiplier =
       const hasBuild = isCurrent || savedCharacterBuilds.some((build) => build.agent === member && (build.id === rotationBuildSelections[member] || teamBuildSelections.includes(build.id)));
       const stepDamages = steps.map((step, stepIndex) => isCurrent ? calculateRotationStepDamage(step) : calculateTeammateRotationDamage(member, "all", false, undefined, stepIndex));
       const damage = stepDamages.reduce((sum, value) => sum + value, 0);
-      return { member, isCurrent, hasBuild, steps, stepDamages, damage };
+      const memberAgent = allAgents.find((agent) => agent.name === member);
+      const element = (member === "Remielle" ? remielleFluxElement() : null) ?? baseElementForAttribute(memberAgent?.element ?? "");
+      return { member, isCurrent, hasBuild, steps, stepDamages, damage, element };
     });
     const totalDamage = rows.reduce((sum, row) => sum + row.damage, 0);
     const stepCounts = new Map(rows.map((row) => [row.member, row.steps.length]));
@@ -4073,11 +4143,42 @@ const actionCritMultiplier =
       const percentBuff = (Number(buffs[`${name}%`] ?? 0) || 0) + (enabledTeamBuffTotals[`${name}%`] ?? 0) + whiteWaterAttack;
       return formatStatValue((preCombatValue + flatBuff) * (1 + percentBuff / 100));
     }
+    if (name === "Anomaly Mastery" || name === "Impact") {
+      const percentBuff = (Number(buffs[`${name}%`] ?? 0) || 0) + (enabledTeamBuffTotals[`${name}%`] ?? 0);
+      return formatStatValue((preCombatValue + flatBuff) * (1 + percentBuff / 100));
+    }
     if (name === "Energy Regen") {
       const percentBuff = (Number(buffs[name] ?? 0) || 0) + (enabledTeamBuffTotals[name] ?? 0);
       return formatEnergyRegen(preCombatValue * (1 + percentBuff / 100));
     }
     return formatStatValue(preCombatValue + flatBuff + whiteWaterCritRate + yeShunguangUnityCritRate + whiteWaterPhysicalDamage + cloudcleaveCritDamage);
+  }
+
+  // Flat and percentage bonuses on top of the agent's own stat, shown beside each Final Stats card.
+  function getStatBonusLines(name: string): string[] {
+    if (name === "Sheer Force" || name === "Overcrit") return []; // converted from other stats
+    const round = (value: number) => Number(value.toFixed(name === "Energy Regen" ? 2 : 1));
+    if (!["HP", "ATK", "DEF", "Impact", "Anomaly Mastery", "Energy Regen"].includes(name)) {
+      // Nothing scales these, so the bonus is simply what was added to the agent's value.
+      const added = round((Number(getFinalStatTotal(name)) || 0) - (Number(stats[name]) || 0));
+      const isPercent = percentageDriveSubstats.has(name) || ["PEN Ratio", "Laceration DMG", elementDamageStat].includes(name);
+      return [`${added >= 0 ? "+" : ""}${added}${isPercent ? "%" : " flat"}`];
+    }
+    const sources = [getDiscSubstatBonus(name), getDiscMainStatBonus(name), getCustomDiscSetBonus(name)];
+    let flat = sources.reduce((total, item) => total + item.flat, selectedWEngine?.mainStat === name ? Number(selectedWEngine.mainLv60) || 0 : 0);
+    let percent = sources.reduce((total, item) => total + item.percent, selectedWEngine?.subStat === name ? Number.parseFloat(selectedWEngine.subLv60) || 0 : 0);
+    // Combat buffs, matching how getFinalStatTotal applies them.
+    const buffed = (stat: string) => (Number(buffs[stat] ?? 0) || 0) + (enabledTeamBuffTotals[stat] ?? 0);
+    if (name === "Energy Regen") percent += buffed(name);
+    else flat += elementDamageStatAliases(name).reduce((total, stat) => total + buffed(stat), 0);
+    if (["HP", "ATK", "DEF"].includes(name)) percent += buffed(`${name}%`);
+    if (name === "Anomaly Mastery" || name === "Impact") percent += buffed(`${name}%`);
+    if (name === "ATK" && whiteWaterBalladPieces >= 4 && etherVeilActive && currentAgent.specialty === "Attack") percent += 10;
+    return [`${flat >= 0 ? "+" : ""}${round(flat)} flat`, `${percent >= 0 ? "+" : ""}${round(percent)}%`];
+  }
+
+  function applyEnemy(enemy: EnemyPreset, element: string) {
+    setEnemyLevel(String(enemy.level)); setEnemyElement(element); setEnemyDefense(String(enemy.defense)); setEnemyResistance(String(enemy.resistances[element] ?? 0)); if (enemy.stunMultiplier !== undefined) setStunDamageMultiplier(String(enemy.stunMultiplier));
   }
 
   function getAgentStatFromPreCombatTotal(name: string, requestedTotal: number) {
@@ -4228,6 +4329,25 @@ const actionCritMultiplier =
       setEngineRefinement(normalizeEngineRefinement(activeBuild?.engineRefinement ?? preset.engineRefinements[activeSlot] ?? "W1"));
       setMindscape(activeBuild?.mindscape ?? preset.mindscapes[activeSlot] ?? "M0");
     }
+  }
+
+  // Loads a saved team from the fight page, making sure the active agent is one of its members.
+  function chooseFightTeam(presetId: string) {
+    const preset = savedTeamPresets.find((item) => item.id === presetId);
+    if (!preset) return;
+    const slot = preset.team.findIndex(Boolean);
+    if (slot < 0 || preset.team.includes(currentAgent.name)) { loadTeamPreset(presetId); return; }
+    const lead = preset.team[slot];
+    const build = savedCharacterBuilds.find((item) => item.id === preset.buildSelections[slot] && item.agent === lead);
+    if (build) loadSavedCharacterBuild(build.id);
+    else {
+      selectAgent(lead);
+      const savedEngine = preset.engineSelections[slot];
+      if (savedEngine && savedEngine !== "None") setEngine(savedEngine);
+      setEngineRefinement(normalizeEngineRefinement(preset.engineRefinements[slot] ?? "W1"));
+      setMindscape(preset.mindscapes[slot] ?? "M0");
+    }
+    loadTeamPreset(presetId);
   }
 
   function addImportedBuildToTeam(build: SavedCharacterBuild, slot: number) {
@@ -5582,8 +5702,11 @@ const teamRotationContributions = [
     const specialty = customAgentSpecialty;
     const group: "DPS" | "Support" = ["Attack", "Anomaly", "Rupture", "Armorer"].includes(specialty) ? "DPS" : "Support";
 
+    const baseAgent = previous ?? createCustomAgent(name, specialty, customAgentHasAftershock, customAgentPortrait, customAgentRank);
+    const enteredBaseStats = Object.fromEntries(customAgentBaseStatFields.flatMap(([key]) => (customAgentBaseStats[key] ?? "").trim() === "" ? [] : [[key, Number(customAgentBaseStats[key]) || 0]]));
     const newAgent = {
-      ...(previous ?? createCustomAgent(name, specialty, customAgentHasAftershock, customAgentPortrait, customAgentRank)),
+      ...baseAgent,
+      baseStats: { ...baseAgent.baseStats, ...enteredBaseStats }, // blank fields keep the default
       name,
       element: customAgentElement,
       faction: customAgentFaction === "__custom__" ? customAgentFactionName.trim() || "Unknown" : customAgentFaction,
@@ -5596,6 +5719,7 @@ const teamRotationContributions = [
       etherVeilDescription: customAgentHasEtherVeil ? customAgentEtherVeilDescription.trim() : undefined,
       etherVeilBuffs: customAgentHasEtherVeil ? customAgentEtherVeilBuffs : undefined,
       isVoidHunter: customAgentIsVoidHunter,
+      baseBuffs: customAgentBaseBuffs.filter((buff) => buff.stat && buff.value.trim() !== "" && Number.isFinite(Number(buff.value))),
       specialElementName: customAgentIsVoidHunter ? customAgentSpecialElementName.trim() : undefined,
       additionalAbility: customAgentHasAdditionalAbility ? {
         requirement: customAgentAbilityTriggers.map(customAbilityTriggerLabel).join(" OR "),
@@ -5613,7 +5737,15 @@ const teamRotationContributions = [
       setCustomRotationMoveScalings((scalingsByAgent) => { const { [previous.name]: oldScalings, ...remaining } = scalingsByAgent; return oldScalings ? { ...remaining, [name]: oldScalings } : remaining; });
       setRotationDurationByAgent((durations) => { const { [previous.name]: oldDuration, ...remaining } = durations; return oldDuration ? { ...remaining, [name]: oldDuration } : remaining; });
     }
+    // Drop saved toggles so edited base buff values are not overridden by old ones.
+    if (previous) setTeamBuffSettings((saved) => Object.fromEntries(Object.entries(saved).filter(([key]) => !key.startsWith(`${previous.name}::Base buff:`))));
     setSelectedAgent(name);
+    setStats((previousStats) => ({
+      ...previousStats,
+      HP: newAgent.baseStats.hp ? String(newAgent.baseStats.hp) : "", ATK: newAgent.baseStats.atk ? String(newAgent.baseStats.atk) : "", DEF: newAgent.baseStats.def ? String(newAgent.baseStats.def) : "", Impact: newAgent.baseStats.impact ? String(newAgent.baseStats.impact) : "",
+      "Crit Rate": newAgent.baseStats.critRate ? String(newAgent.baseStats.critRate) : "", "Crit DMG": newAgent.baseStats.critDamage ? String(newAgent.baseStats.critDamage) : "",
+      "Anomaly Proficiency": newAgent.baseStats.anomalyProficiency ? String(newAgent.baseStats.anomalyProficiency) : "", "Anomaly Mastery": newAgent.baseStats.anomalyMastery ? String(newAgent.baseStats.anomalyMastery) : "",
+    }));
     setCharacterBuildName(`${name} Build`);
     setMainAgentGroup(newAgent.group);
     setMainAgentSpecialty(newAgent.specialty);
@@ -5652,6 +5784,8 @@ const teamRotationContributions = [
     setCustomAgentEtherVeilBuffs([]);
     setCustomAgentIsVoidHunter(false);
     setCustomAgentSpecialElementName("");
+    setCustomAgentBaseStats(blankCustomAgentBaseStats());
+    setCustomAgentBaseBuffs([]);
     setShowCustomAgent(false);
     setEditingCustomAgentId(null);
   }
@@ -5677,6 +5811,8 @@ const teamRotationContributions = [
     setCustomAgentAbilityEffectName(ability?.effectName ?? "");
     setCustomAgentAbilityBuffs(ability?.buffs ?? (ability?.stat ? [{ id: "legacy-additional-buff", name: "", stat: ability.stat, value: ability.value ?? "", ifThen: ability.ifThen }] : []));
     setCustomAgentAbilitySelfOnly(ability?.selfOnly ?? true);
+    setCustomAgentBaseStats(Object.fromEntries(customAgentBaseStatFields.map(([key]) => { const value = (agent.baseStats as Record<string, number | undefined> | undefined)?.[key]; return [key, value ? String(value) : ""]; })));
+    setCustomAgentBaseBuffs((agent as AgentWithBaseBuffs).baseBuffs ?? []);
     setShowCustomAgent(true);
   }
 
@@ -6732,13 +6868,14 @@ const teamRotationContributions = [
                     </div>
                   </div>
                   <div className="final-stats-grid">
-                    {statNames.map((stat) => {
+                    {statNames.filter((stat) => stat !== "Anomaly Mastery%" && stat !== "Impact%").map((stat) => {
                       const percentStat = percentageDriveSubstats.has(stat) || ["PEN Ratio", "Overcrit", "Laceration DMG", elementDamageStat].includes(stat);
                       return (
                         <div className="final-stat-card" key={stat}>
                           <span>{stat.toUpperCase()}</span>
                           <strong>{getFinalStatTotal(stat)}{percentStat ? "%" : ""}</strong>
                           <small>Pre-Combat: {getPreCombatTotal(stat)}{percentStat ? "%" : ""}</small>
+                          <div className="final-stat-bonus">{getStatBonusLines(stat).map((line) => <b key={line}>{line}</b>)}</div>
                         </div>
                       );
                     })}
@@ -7007,7 +7144,7 @@ const teamRotationContributions = [
               </div>
               <button
                 className="green-button"
-                onClick={() => { setShowCustomAgent(!showCustomAgent); setEditingCustomAgentId(null); setCustomAgent(""); setCustomAgentRank("S"); setCustomAgentSpecialty(selectedClass !== "All" ? selectedClass : agentDatabaseGroup === "Support" ? "Support" : "Attack"); setCustomAgentElement("Physical"); setCustomAgentFaction("Unknown"); setCustomAgentFactionName(""); setCustomAgentHasAdditionalAbility(false); setCustomAgentAbilityTriggers([{ condition: "anyTeammate" }]); setCustomAgentAbilityEffectName(""); setCustomAgentAbilityBuffs([newCustomAbilityBuff()]); setCustomAgentAbilitySelfOnly(true); setCustomAgentSpecialElementName(""); setCustomAgentPortrait(""); setCustomAgentHasAftershock(false); setCustomAgentHasEtherVeil(false); setCustomAgentEtherVeilDescription(""); setCustomAgentEtherVeilBuffs([]); setCustomAgentIsVoidHunter(false); }}
+                onClick={() => { setShowCustomAgent(!showCustomAgent); setEditingCustomAgentId(null); setCustomAgentBaseStats(blankCustomAgentBaseStats()); setCustomAgentBaseBuffs([]); setCustomAgent(""); setCustomAgentRank("S"); setCustomAgentSpecialty(selectedClass !== "All" ? selectedClass : agentDatabaseGroup === "Support" ? "Support" : "Attack"); setCustomAgentElement("Physical"); setCustomAgentFaction("Unknown"); setCustomAgentFactionName(""); setCustomAgentHasAdditionalAbility(false); setCustomAgentAbilityTriggers([{ condition: "anyTeammate" }]); setCustomAgentAbilityEffectName(""); setCustomAgentAbilityBuffs([newCustomAbilityBuff()]); setCustomAgentAbilitySelfOnly(true); setCustomAgentSpecialElementName(""); setCustomAgentPortrait(""); setCustomAgentHasAftershock(false); setCustomAgentHasEtherVeil(false); setCustomAgentEtherVeilDescription(""); setCustomAgentEtherVeilBuffs([]); setCustomAgentIsVoidHunter(false); setCustomAgentBaseStats(blankCustomAgentBaseStats()); }}
               >
                 + CUSTOM AGENT
               </button>
@@ -7077,38 +7214,39 @@ const teamRotationContributions = [
                 </div>
                 {customAgentFaction === "__custom__" && <label className="custom-agent-special-element">CUSTOM FACTION NAME<input value={customAgentFactionName} onChange={(event) => setCustomAgentFactionName(event.target.value)} placeholder="Enter faction name" /></label>}
                 <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentIsVoidHunter} onChange={(event) => setCustomAgentIsVoidHunter(event.target.checked)} /><span>IS THIS CHARACTER A VOID HUNTER?</span></label>
-                <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentHasEtherVeil} onChange={(event) => setCustomAgentHasEtherVeil(event.target.checked)} /><span>CAN THIS CHARACTER CREATE AN ETHER VEIL?</span></label>
-                {customAgentHasEtherVeil && <div className="custom-ether-veil-fields">
-                  <label>WHAT DOES THIS ETHER VEIL DO?<textarea value={customAgentEtherVeilDescription} onChange={(event) => setCustomAgentEtherVeilDescription(event.target.value)} placeholder="Describe the Veil's effect" rows={3} /></label>
-                  <div className="custom-veil-buffs">
-                    <strong>VEIL BUFFS</strong>
-                    {customAgentEtherVeilBuffs.map((buff, index) => <div className="custom-veil-buff" key={buff.id}>
-                      <strong>BUFF {index + 1}</strong>
-                      <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. Squad ATK bonus" /></label>
-                      <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
-                      {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
-                      <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => {
-                        if (item.id !== buff.id) return item;
-                        if (event.target.checked) return { ...item, ifThen: item.ifThen ?? { conditionStat: "HP", operator: ">", threshold: "12000", stepSize: "500", bonusPerStep: "4", maxBonus: "60" } };
-                        return { ...item, ifThen: undefined };
-                      }))} /><span>ADD AN IF / THEN CONDITION</span></label>
-                      {buff.ifThen && <div className="custom-ability-if-then">
-                        <strong>IF</strong>
-                        <label>STAT<Select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
-                        <label>IS<Select value={buff.ifThen.operator} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></Select></label>
-                        <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
-                        <strong>THEN</strong>
-                        <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
-                        <label>ADD TO {buff.stat}<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.bonusPerStep} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, bonusPerStep: event.target.value } } : item))} /></label>
-                        <label>MAXIMUM {buff.stat} BONUS<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.maxBonus} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, maxBonus: event.target.value } } : item))} /></label>
-                        <small>Uses the character’s pre-combat stat. The Veil buff is calculated from each completed step, up to the maximum, and updates in Team → Character Buffs.</small>
-                      </div>}
-                      <button type="button" className="custom-ability-remove" onClick={() => setCustomAgentEtherVeilBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button>
-                    </div>)}
-                    <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentEtherVeilBuffs((previous) => [...previous, newCustomAbilityBuff()])}>+ ADD VEIL BUFF</button>
-                  </div>
-                </div>}
                 {customAgentIsVoidHunter && <label className="custom-agent-special-element">CUSTOM ELEMENT NAME<input value={customAgentSpecialElementName} onChange={(event) => setCustomAgentSpecialElementName(event.target.value)} placeholder="e.g. Genesis Flare" /></label>}
+                <div className="custom-agent-class">
+                  <label>AGENT SPECIALTY</label>
+                  <Select value={customAgentSpecialty} onChange={(event) => setCustomAgentSpecialty(event.target.value as AgentClass)}>
+                    {["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
+                  </Select>
+                </div>
+                <div className="custom-agent-class">
+                  <label>AGENT RANK</label>
+                  <Select value={customAgentRank} onChange={(event) => setCustomAgentRank(event.target.value as "S" | "A")}>
+                    <option value="S">S-Rank</option>
+                    <option value="A">A-Rank</option>
+                  </Select>
+                </div>
+                <div className="custom-agent-base-stats custom-agent-section">
+                  <label>BASE STATS (OPTIONAL)</label>
+                  <p className="muted-note">These fill the Pre-Combat Stats whenever you choose this agent. Use the same units as that page. Leave a box empty to keep the default.</p>
+                  <div className="form-grid">
+                    {customAgentBaseStatFields.map(([key, label, step]) => <div key={key}><label>{label}</label><NumberStepper type="number" min="0" step={step} value={customAgentBaseStats[key] ?? ""} onChange={(event) => setCustomAgentBaseStats((previousStats) => ({ ...previousStats, [key]: event.target.value }))} /></div>)}
+                  </div>
+                </div>
+                <div className="custom-ability-buffs custom-agent-section">
+                  <label>BASE BUFFS (OPTIONAL)</label>
+                  <p className="muted-note">Always active, with no team requirement. They appear in Character Buffs and Combat Buffs.</p>
+                  {customAgentBaseBuffs.map((buff, index) => <div className="custom-ability-buff" key={buff.id}>
+                    <div className="custom-ability-buff-heading"><strong>BASE BUFF {index + 1}</strong><button type="button" className="custom-ability-remove" onClick={() => setCustomAgentBaseBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button></div>
+                    <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} /></label>
+                    <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                    <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>
+                    <label>APPLIES TO<Select value={buff.selfOnly ? "self" : "squad"} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, selfOnly: event.target.value === "self" } : item))}><option value="self">This character</option><option value="squad">Whole squad</option></Select></label>
+                  </div>)}
+                  <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentBaseBuffs((previous) => [...previous, { ...newCustomAbilityBuff(), selfOnly: true }])}>+ ADD BASE BUFF</button>
+                </div>
                 <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentHasAdditionalAbility} onChange={(event) => setCustomAgentHasAdditionalAbility(event.target.checked)} /><span>HAS AN ADDITIONAL ABILITY?</span></label>
                 {customAgentHasAdditionalAbility && <div className="custom-additional-ability-fields">
                   <div className="custom-ability-triggers">
@@ -7149,19 +7287,37 @@ const teamRotationContributions = [
                     <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentAbilityBuffs((previous) => [...previous, newCustomAbilityBuff()])}>+ ADD BUFF</button>
                   </div>
                 </div>}
-                <div className="custom-agent-class">
-                  <label>AGENT SPECIALTY</label>
-                  <Select value={customAgentSpecialty} onChange={(event) => setCustomAgentSpecialty(event.target.value as AgentClass)}>
-                    {["Attack", "Anomaly", "Rupture", "Armorer", "Support", "Defense", "Stun"].map((specialty) => <option key={specialty} value={specialty}>{specialty}</option>)}
-                  </Select>
-                </div>
-                <div className="custom-agent-class">
-                  <label>AGENT RANK</label>
-                  <Select value={customAgentRank} onChange={(event) => setCustomAgentRank(event.target.value as "S" | "A")}>
-                    <option value="S">S-Rank</option>
-                    <option value="A">A-Rank</option>
-                  </Select>
-                </div>
+                <label className="custom-agent-void-hunter"><input type="checkbox" checked={customAgentHasEtherVeil} onChange={(event) => setCustomAgentHasEtherVeil(event.target.checked)} /><span>CAN THIS CHARACTER CREATE AN ETHER VEIL?</span></label>
+                {customAgentHasEtherVeil && <div className="custom-ether-veil-fields">
+                  <label>WHAT DOES THIS ETHER VEIL DO?<textarea value={customAgentEtherVeilDescription} onChange={(event) => setCustomAgentEtherVeilDescription(event.target.value)} placeholder="Describe the Veil's effect" rows={3} /></label>
+                  <div className="custom-veil-buffs">
+                    <strong>VEIL BUFFS</strong>
+                    {customAgentEtherVeilBuffs.map((buff, index) => <div className="custom-veil-buff" key={buff.id}>
+                      <strong>BUFF {index + 1}</strong>
+                      <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} placeholder="e.g. Squad ATK bonus" /></label>
+                      <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                      {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
+                      <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => {
+                        if (item.id !== buff.id) return item;
+                        if (event.target.checked) return { ...item, ifThen: item.ifThen ?? { conditionStat: "HP", operator: ">", threshold: "12000", stepSize: "500", bonusPerStep: "4", maxBonus: "60" } };
+                        return { ...item, ifThen: undefined };
+                      }))} /><span>ADD AN IF / THEN CONDITION</span></label>
+                      {buff.ifThen && <div className="custom-ability-if-then">
+                        <strong>IF</strong>
+                        <label>STAT<Select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                        <label>IS<Select value={buff.ifThen.operator} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></Select></label>
+                        <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
+                        <strong>THEN</strong>
+                        <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
+                        <label>ADD TO {buff.stat}<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.bonusPerStep} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, bonusPerStep: event.target.value } } : item))} /></label>
+                        <label>MAXIMUM {buff.stat} BONUS<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.maxBonus} onChange={(event) => setCustomAgentEtherVeilBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, maxBonus: event.target.value } } : item))} /></label>
+                        <small>Uses the character’s pre-combat stat. The Veil buff is calculated from each completed step, up to the maximum, and updates in Team → Character Buffs.</small>
+                      </div>}
+                      <button type="button" className="custom-ability-remove" onClick={() => setCustomAgentEtherVeilBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button>
+                    </div>)}
+                    <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentEtherVeilBuffs((previous) => [...previous, newCustomAbilityBuff()])}>+ ADD VEIL BUFF</button>
+                  </div>
+                </div>}
                 <div className="custom-agent-aftershock">
                   <label>DOES THIS CHARACTER HAVE AN AFTERSHOCK?</label>
                   <div>
@@ -7198,6 +7354,8 @@ const teamRotationContributions = [
                       setCustomAgentEtherVeilDescription("");
                       setCustomAgentEtherVeilBuffs([]);
                       setCustomAgentIsVoidHunter(false);
+                      setCustomAgentBaseStats(blankCustomAgentBaseStats());
+                      setCustomAgentBaseBuffs([]);
                       setEditingCustomAgentId(null);
                     }}
                   >
@@ -7412,7 +7570,7 @@ const teamRotationContributions = [
         ) : activePage === "Enemies" ? (
           <EnemiesPage
             current={{ level: enemyLevel, element: enemyElement, defense: enemyDefense, resistance: enemyResistance }}
-            onUse={(enemy, element) => { setEnemyLevel(String(enemy.level)); setEnemyElement(element); setEnemyDefense(String(enemy.defense)); setEnemyResistance(String(enemy.resistances[element] ?? 0)); if (enemy.stunMultiplier !== undefined) setStunDamageMultiplier(String(enemy.stunMultiplier)); setActivePage("Damage Calculator"); }}
+            onUse={(enemy, element) => { applyEnemy(enemy, element); setActivePage("Damage Calculator"); }}
           />
         ) : activePage === "Rotations" ? (
           <div className="rotation-page">
@@ -7950,7 +8108,7 @@ const teamRotationContributions = [
             </section>
           </div>
         ) : activePage === "Fight Simulator" && teamRotationSummary ? (
-          <FightSimulator rows={teamRotationSummary.rows} loopSeconds={teamRotationDuration} onLoopSecondsChange={setTeamRotationDuration} defaultName={`${currentAgent.name} ${mindscape}, ${teamRotationSummary.rows.length} ${teamRotationSummary.rows.length === 1 ? "agent" : "agents"}`} />
+          <FightSimulator teams={savedTeamPresets} teamId={savedTeamPresets.find((item) => item.name === rotationTeamName && item.team.filter(Boolean).slice().sort().join("|") === rotationTeamMembersKey)?.id ?? ""} onTeamChange={(id) => { setFightRotation(null); chooseFightTeam(id); }} activeRotationId={fightRotation?.id ?? ""} onUseRun={(run) => { setFightRotation(run); if (!run?.rotation) return; setTeamRotationDuration(String(run.loopSeconds)); if (run.teamId && Object.keys(run.rotation).some((member) => !team.includes(member))) chooseFightTeam(run.teamId); }} target={{ bossName: builtinEnemyPresets.find((item) => item.id === fightBoss?.id)?.name ?? (fightBoss ? "a custom boss" : "the calculator target"), defense: Number(enemyDefense) || 0, resistance: Number(enemyResistance) || 0, element: baseElementForAttribute(currentAgent.element) }} ruptureMembers={allAgents.filter((agent) => agent.specialty === "Rupture").map((agent) => agent.name)} fightBoss={fightBoss} onBossChange={setFightBoss} rows={teamRotationSummary.rows} loopSeconds={teamRotationDuration} onLoopSecondsChange={setTeamRotationDuration} defaultName={`${rotationTeamName && rotationTeamName !== "Unsaved team" ? `${rotationTeamName}: ` : ""}${currentAgent.name} ${mindscape}, ${teamRotationSummary.rows.length} ${teamRotationSummary.rows.length === 1 ? "agent" : "agents"}`} />
         ) : activePage === "Build Comparison" ? (
           <div className="comparison-page">
             <section className="comparison-hero">
@@ -8337,8 +8495,21 @@ const teamRotationContributions = [
         .utility-page { margin-top: 25px; }
         .buff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .buff-input { display: grid; gap: 6px; }
+        .fight-boss-row { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 14px 0 26px; margin-bottom: 22px; border-bottom: 1px solid var(--user-border, #294b32); }
+        .fight-boss-row .enemy-portrait { width: 180px; height: 180px; }
+        .fight-boss-row .enemy-portrait img { width: 100%; height: 100%; object-fit: contain; }
+        .fight-boss-row .fight-boss-picker { width: 100%; }
+        .fight-boss-heading { display: flex; align-items: center; gap: 16px; margin: 0 0 24px; color: var(--user-text, #dce9df); font-size:calc(18px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .5px; }
+        .fight-boss-heading::before, .fight-boss-heading::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, transparent, var(--user-accent, #39ed70)); }
+        .fight-boss-heading::after { transform: scaleX(-1); }
+        .fight-boss-stats { gap: 18px; }
+        .fight-boss-stats label { display: grid; gap: 6px; }
+        .fight-team-picker { display: grid; gap: 6px; max-width: 420px; margin-bottom: 12px; }
+        .fight-boss-picker { display: grid; min-width: 0; gap: 6px; max-width: 420px; }
         .final-stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
-        .final-stat-card { display: grid; gap: 7px; min-height: 85px; padding: 13px; border: 1px solid var(--user-border, #244a2e); border-radius: 7px; background: var(--user-card, #101811); }
+        .final-stat-card { display: grid; gap: 7px; min-height: 85px; padding: 13px; border: 1px solid var(--user-border, #244a2e); border-radius: 7px; background: var(--user-card, #101811); grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+        .final-stat-card > span, .final-stat-card > strong, .final-stat-card > small { grid-column: 1; }
+        .final-stat-bonus { grid-column: 2; grid-row: 1 / span 3; align-self: center; justify-self: end; display: grid; gap: 4px; text-align: right; color: var(--user-muted-text, #8eaa94); font-size:calc(11px + var(--user-font-size-delta, 0px)); }
         .final-stat-card span { color: var(--user-muted-text, #8eaa94); font-size:calc(9px + var(--user-font-size-delta, 0px)); letter-spacing: .7px; }
         .final-stat-card strong { color: var(--user-accent, #4af17a); font-size:calc(20px + var(--user-font-size-delta, 0px)); }
         .final-stat-card small { color: var(--user-muted-text, #718a76); font-size:calc(9px + var(--user-font-size-delta, 0px)); }
@@ -9024,6 +9195,8 @@ const teamRotationContributions = [
         @media (max-width: 600px) { .custom-ability-trigger-row { grid-template-columns: 1fr; } }
         .custom-agent-special-element { display: grid; max-width: 420px; gap: 6px; margin-top: 12px; color: var(--user-muted-text, #91a997); font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-special-element input { width: 100%; padding: 9px; border: 1px solid var(--user-border, #294b32); border-radius: 5px; color: var(--user-text, #dce9df); background: color-mix(in srgb, var(--user-card, #0b100c) 55%, #000000); }
+        .custom-agent-section { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid var(--user-border, #294b32); border-radius: 7px; }
+        .custom-agent-section > p { margin: 0; }
         .custom-agent-aftershock { margin-top: 13px; }
         .custom-agent-aftershock > label { display: block; margin-bottom: 7px; color: var(--user-muted-text, #91a997); font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-aftershock > div { display: flex; gap: 7px; }
