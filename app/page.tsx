@@ -478,8 +478,8 @@ type AppFontStyle = typeof appFontStyleOptions[number]["id"];
 type GradientStyle = "linear" | "circle";
 type GradientControlSettings = { enabled: boolean; colors: string[]; style: GradientStyle; angle: number; radius: number; x: number; y: number };
 const gradientControl = (color: string): GradientControlSettings => ({ enabled: false, colors: [color, color], style: "linear", angle: 135, radius: 75, x: 50, y: 50 });
-type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; sidebarIcon: string; sidebarActiveBorder: string; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string; mutedText: string; sidebarText: string; card: string; outlineButtonText: string; dangerButton: string; primaryButtonText: string; slotCenter: string; slotEdge: string; fontFamily: string; fontStyle: AppFontStyle };
-const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), sidebarIcon: "#39ed70", sidebarActiveBorder: "#216a38", background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "", mutedText: "#91a997", sidebarText: "#9eafa1", card: "#101811", outlineButtonText: "#b9cbbd", dangerButton: "#8f202b", primaryButtonText: "#061009", slotCenter: "#1b3824", slotEdge: "#101811", fontFamily: "Quicksand", fontStyle: "bold" };
+type AppearanceSettings = { accent: string; panel: string; panelGradient: GradientControlSettings; control: string; border: string; fontScale: number; sidebarFontScale: number; labelAccent: string; labelAccentGradient: GradientControlSettings; sidebarActiveBackground: string; sidebarActiveBackgroundGradient: GradientControlSettings; sidebarActiveText: string; sidebarActiveTextGradient: GradientControlSettings; sidebarIcon: string; sidebarActiveBorder: string; background: string; gradientEnd: string; gradient: boolean; gradientColors: string[]; gradientStyle: GradientStyle; gradientAngle: number; gradientRadius: number; gradientX: number; gradientY: number; sidebar: string; sidebarGradient: boolean; sidebarGradientEnd: string; sidebarGradientColors: string[]; sidebarGradientStyle: GradientStyle; sidebarGradientAngle: number; sidebarGradientRadius: number; sidebarGradientX: number; sidebarGradientY: number; text: string; textOutline: boolean; textOutlineColor: string; textOutlineWidth: number; fontDataUrl: string; fontFormat: string; fontName: string; mutedText: string; sidebarText: string; card: string; outlineButtonText: string; dangerButton: string; primaryButtonText: string; slotCenter: string; slotEdge: string; fontFamily: string; fontStyle: AppFontStyle; snow: boolean; holiday: string };
+const defaultAppearance: AppearanceSettings = { accent: "#39ed70", panel: "#0d140f", panelGradient: gradientControl("#0d140f"), control: "#101a13", border: "#1e3825", fontScale: 1, sidebarFontScale: 1.4, labelAccent: "#6c9275", labelAccentGradient: gradientControl("#6c9275"), sidebarActiveBackground: "#14231a", sidebarActiveBackgroundGradient: gradientControl("#14231a"), sidebarActiveText: "#39ed70", sidebarActiveTextGradient: gradientControl("#39ed70"), sidebarIcon: "#39ed70", sidebarActiveBorder: "#216a38", background: "#080b09", gradientEnd: "#14251a", gradient: false, gradientColors: ["#080b09", "#14251a"], gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50, sidebar: "#0c110d", sidebarGradient: false, sidebarGradientEnd: "#111b14", sidebarGradientColors: ["#0c110d", "#111b14"], sidebarGradientStyle: "linear", sidebarGradientAngle: 135, sidebarGradientRadius: 75, sidebarGradientX: 50, sidebarGradientY: 50, text: "#e8eee9", textOutline: false, textOutlineColor: "#000000", textOutlineWidth: 1, fontDataUrl: "", fontFormat: "", fontName: "", mutedText: "#91a997", sidebarText: "#9eafa1", card: "#101811", outlineButtonText: "#b9cbbd", dangerButton: "#8f202b", primaryButtonText: "#061009", slotCenter: "#1b3824", slotEdge: "#101811", fontFamily: "Quicksand", fontStyle: "bold", snow: false, holiday: "" };
 // One-click gradient themes: a bright accent pair on a black base. They only change colors, so fonts, text sizes and outlines stay as the person set them.
 const hexToRgb = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
 const mixHex = (from: string, to: string, amount: number) => { const a = hexToRgb(from); const b = hexToRgb(to); return "#" + a.map((value, index) => Math.round(value + (b[index] - value) * amount).toString(16).padStart(2, "0")).join(""); };
@@ -494,15 +494,18 @@ const colorPresets = [
   { id: "pink", label: "Pink on Black", a: "#ff4fa3", b: "#ffa3d7" },
   { id: "cyan", label: "Cyan on Black", a: "#22e6d6", b: "#4d8dff" },
   { id: "white", label: "White on Black", a: "#f2f2f2", b: "#8f8f8f" },
+  { id: "winter", label: "Winter Snowfall", a: "#8fd8ff", b: "#eaf8ff", snow: true },
+  { id: "christmas", label: "Christmas", a: "#ff3b4e", b: "#2fbf71", snow: true, holiday: "christmas" },
+  { id: "hanukkah", label: "Hanukkah", a: "#4a7dff", b: "#f4f7ff", snow: true, holiday: "hanukkah" },
 ];
-const applyColorPreset = (previous: AppearanceSettings, preset: { a: string; b: string }): AppearanceSettings => {
+const applyColorPreset = (previous: AppearanceSettings, preset: { a: string; b: string; snow?: boolean; holiday?: string }): AppearanceSettings => {
   const { a, b } = preset;
   const black = "#000000";
   const bgEnd = mixHex(black, a, 0.2);
   const sideEnd = mixHex(black, b, 0.16);
   const panel = mixHex("#050505", a, 0.07);
   return {
-    ...previous,
+    ...previous, snow: Boolean(preset.snow), holiday: preset.holiday ?? "",
     accent: a,
     text: mixHex("#ffffff", a, 0.08),
     background: black, gradient: true, gradientColors: [black, bgEnd], gradientEnd: bgEnd, gradientStyle: "linear", gradientAngle: 135, gradientRadius: 75, gradientX: 50, gradientY: 50,
@@ -2568,7 +2571,7 @@ export default function Home() {
           fontDataUrl: typeof parsed.fontDataUrl === "string" && parsed.fontDataUrl.startsWith("data:") ? parsed.fontDataUrl : "",
           fontFormat: typeof parsed.fontFormat === "string" ? parsed.fontFormat : "",
           fontName: typeof parsed.fontName === "string" ? parsed.fontName : "",
-          fontStyle: appFontStyleOptions.some((option) => option.id === parsed.fontStyle) ? parsed.fontStyle as AppFontStyle : defaultAppearance.fontStyle,
+          snow: parsed.snow === true, holiday: typeof parsed.holiday === "string" ? parsed.holiday : "", fontStyle: appFontStyleOptions.some((option) => option.id === parsed.fontStyle) ? parsed.fontStyle as AppFontStyle : defaultAppearance.fontStyle,
           fontFamily: typeof parsed.fontFamily === "string" && appFontOptions.includes(parsed.fontFamily) ? parsed.fontFamily : defaultAppearance.fontFamily,
         });
       }
@@ -5994,6 +5997,7 @@ const teamRotationContributions = [
       "--user-font-style": appFontStyleOptions.find((option) => option.id === appearance.fontStyle)?.italic ? "italic" : "normal",
       "--user-text-outline-width": appearance.textOutline ? `${appearance.textOutlineWidth}px` : "0px",
     } as CSSProperties}>
+      {appearance.snow && <div className="snowfall" aria-hidden="true">{Array.from({ length: 60 }, (_, index) => <span key={index} style={{ left: `${(index * 37) % 100}%`, fontSize: appearance.holiday ? 16 + (index * 7) % 13 : 8 + (index * 7) % 15, opacity: 0.35 + ((index * 13) % 50) / 100, animationDuration: `${9 + (index * 11) % 12}s`, animationDelay: `-${(index * 1.7) % 20}s`, color: appearance.holiday === "christmas" ? ["#ff3b4e", "#2fbf71", "#ffd166", "#ffffff"][index % 4] : appearance.holiday === "hanukkah" ? ["#4a7dff", "#f4f7ff", "#ffd166"][index % 3] : undefined }}>{appearance.holiday === "christmas" ? ["🎁", "🎄", "❄", "🔔", "🍬", "⭐", "⛄", "🦌"][index % 8] : appearance.holiday === "hanukkah" ? [<svg key="dreidel" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="#4a7dff" stroke="#f4f7ff" strokeWidth="1"><path d="M10.5 1h3v5h-3z" /><path d="M5 6h14v10l-7 7-7-7z" /><text x="12" y="15" textAnchor="middle" fontSize="9" fill="#f4f7ff" stroke="none">נ</text></svg>, "🕎", "✡", "🕯️", "🍩", "🪙"][index % 6] : "❄"}</span>)}</div>}
       {workspaceMenuOpen && <button type="button" className="workspace-menu-backdrop" aria-label="Close workspace menu" onClick={() => setWorkspaceMenuOpen(false)} />}
       {sidebarHidden && <button type="button" className="sidebar-show-button" aria-label="Show sidebar" title="Show sidebar" onClick={() => toggleSidebarHidden(false)}>☰</button>}
       <aside className={`sidebar ${workspaceMenuOpen ? "mobile-open" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""}`} aria-label="Workspace navigation" style={{ background: appearance.sidebarGradient ? appearanceGradient(appearance.sidebarGradientColors, appearance.sidebarGradientStyle, appearance.sidebarGradientAngle, appearance.sidebarGradientRadius, appearance.sidebarGradientX, appearance.sidebarGradientY) : appearance.sidebar, color: appearance.text }}>
@@ -8264,7 +8268,7 @@ const teamRotationContributions = [
               <div className="appearance-presets">
                 <div className="section-kicker">COLOR PRESETS</div>
                 <div className="appearance-preset-grid">
-                  {colorPresets.map((preset) => {
+                  {colorPresets.filter((preset) => !preset.snow).map((preset) => {
                     const selected = appearance.accent === preset.a && appearance.background === "#000000" && appearance.gradient;
                     return (
                       <button key={preset.id} type="button" className={`appearance-preset${selected ? " selected" : ""}`} aria-pressed={selected} onClick={() => setAppearance((previous) => applyColorPreset(previous, preset))} style={{ background: `linear-gradient(135deg, #000000, ${mixHex("#000000", preset.a, 0.28)})`, borderColor: selected ? preset.a : mixHex("#000000", preset.a, 0.5) }}>
@@ -8273,7 +8277,18 @@ const teamRotationContributions = [
                     );
                   })}
                 </div>
-                <p className="muted-note">Presets change colors and gradients only. You can still fine-tune anything below, or press Reset defaults to go back.</p>
+                <div className="limited-presets"><span className="tag">LIMITED</span><div className="appearance-preset-grid">
+                  {colorPresets.filter((preset) => preset.snow).map((preset) => {
+                    const selected = appearance.accent === preset.a && appearance.background === "#000000" && appearance.gradient;
+                    return (
+                      <button key={preset.id} type="button" className={`appearance-preset${selected ? " selected" : ""}`} aria-pressed={selected} onClick={() => setAppearance((previous) => applyColorPreset(previous, preset))} style={{ background: `linear-gradient(135deg, #000000, ${mixHex("#000000", preset.a, 0.28)})`, borderColor: selected ? preset.a : mixHex("#000000", preset.a, 0.5) }}>
+                        <span style={{ backgroundImage: `linear-gradient(90deg, ${preset.a}, ${preset.b})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextFillColor: "transparent" }}>{preset.label.toUpperCase()}</span>
+                      </button>
+                    );
+                  })}
+                </div></div>
+                <label className="custom-agent-void-hunter"><input type="checkbox" checked={appearance.snow} onChange={(event) => setAppearance((previous) => ({ ...previous, snow: event.target.checked }))} /><span>FALLING EFFECT</span></label>
+                <p className="muted-note">Presets change colors, gradients and falling effects only. You can still fine-tune anything below, or press Reset defaults to go back.</p>
               </div>
               <div className="appearance-grid">
                 <label className="appearance-color-control">ACCENT COLOR<div><DraggableColorPicker value={appearance.accent} label="accent" onChange={(value) => setAppearance((previous) => ({ ...previous, accent: value }))} /><code>{appearance.accent.toUpperCase()}</code></div></label>
@@ -9549,6 +9564,14 @@ const teamRotationContributions = [
         .action-toast { position: fixed; z-index: 4000; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 32px)); padding: 10px 15px; border: 1px solid var(--user-accent, #39ed70); border-radius: 7px; color: var(--user-text, #e8eee9); background: var(--user-control, #101811); box-shadow: 0 8px 28px #000a; font-size:calc(12px + var(--user-font-size-delta, 0px)); font-weight: 700; animation: action-toast-in .18s ease-out; pointer-events: none; }
         @keyframes action-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 650px) { .comparison-preview-backdrop { padding: 8px; } .comparison-preview-dialog { max-height: 96vh; padding: 12px; } .comparison-preview-actions { grid-template-columns: 1fr; } }
+        .app-shell { isolation: isolate; }
+        .snowfall { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+        .snowfall span { position: absolute; top: -30px; line-height: 1; color: #eaf8ff; animation: snow-fall linear infinite; }
+        .limited-presets { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+        .limited-presets > .tag { flex: none; }
+        .limited-presets > .appearance-preset-grid { flex: 1; min-width: 0; margin: 0; }
+        @keyframes snow-fall { to { transform: translate3d(40px, calc(100vh + 60px), 0) rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .snowfall { display: none; } }
         /* Update popup (top of screen) */
         .site-update-popup { position: fixed; z-index: 4100; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; width: max-content; max-width: min(520px, calc(100vw - 24px)); padding: 8px 10px 8px 14px; border: 1px solid var(--user-accent, #39ed70); border-radius: 8px; color: var(--user-text, #dce9df); background: var(--user-panel, #0d140f); box-shadow: 0 10px 30px rgb(0 0 0 / 50%); font-size: 12px; font-weight: 700; animation: site-update-in .22s ease; }
         .site-update-popup span { flex: 1 1 auto; min-width: 0; }
