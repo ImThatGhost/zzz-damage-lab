@@ -3086,7 +3086,10 @@ export default function Home() {
         conditionMet: computed.conditionMet,
       };
     });
-    base.push(...((owner as AgentWithBaseBuffs | undefined)?.baseBuffs ?? []).map((buff, index) => ({ label: `Base buff: ${buff.name || buff.stat} (${index + 1})`, stat: buff.stat, value: buff.value, source: "", selfOnly: buff.selfOnly })));
+    base.push(...((owner as AgentWithBaseBuffs | undefined)?.baseBuffs ?? []).map((buff, index) => {
+      const computed = getCustomIfThenValue(agentName, buff);
+      return { label: `Base buff: ${buff.name || buff.stat} (${index + 1})`, stat: buff.stat, value: computed.value, source: "", selfOnly: buff.selfOnly, dynamicValue: Boolean(buff.ifThen), conditionMet: computed.conditionMet };
+    }));
     if (!custom) return [...base, ...veilBuffs];
     const customBuffs = custom.buffs ?? (custom.stat ? [{ id: "legacy-additional-buff", name: "", stat: custom.stat, value: custom.value ?? "", ifThen: custom.ifThen }] : []);
     return [...base, ...veilBuffs, ...customBuffs.map((buff, index) => {
@@ -5719,7 +5722,7 @@ const teamRotationContributions = [
       etherVeilDescription: customAgentHasEtherVeil ? customAgentEtherVeilDescription.trim() : undefined,
       etherVeilBuffs: customAgentHasEtherVeil ? customAgentEtherVeilBuffs : undefined,
       isVoidHunter: customAgentIsVoidHunter,
-      baseBuffs: customAgentBaseBuffs.filter((buff) => buff.stat && buff.value.trim() !== "" && Number.isFinite(Number(buff.value))),
+      baseBuffs: customAgentBaseBuffs.filter((buff) => buff.stat && (buff.ifThen || (buff.value.trim() !== "" && Number.isFinite(Number(buff.value))))),
       specialElementName: customAgentIsVoidHunter ? customAgentSpecialElementName.trim() : undefined,
       additionalAbility: customAgentHasAdditionalAbility ? {
         requirement: customAgentAbilityTriggers.map(customAbilityTriggerLabel).join(" OR "),
@@ -7231,19 +7234,35 @@ const teamRotationContributions = [
                 <div className="custom-agent-base-stats custom-agent-section">
                   <label>BASE STATS (OPTIONAL)</label>
                   <p className="muted-note">These fill the Pre-Combat Stats whenever you choose this agent. Use the same units as that page. Leave a box empty to keep the default.</p>
-                  <div className="form-grid">
-                    {customAgentBaseStatFields.map(([key, label, step]) => <div key={key}><label>{label}</label><NumberStepper type="number" min="0" step={step} value={customAgentBaseStats[key] ?? ""} onChange={(event) => setCustomAgentBaseStats((previousStats) => ({ ...previousStats, [key]: event.target.value }))} /></div>)}
+                  <div className="custom-ability-buff">
+                    {customAgentBaseStatFields.map(([key, label, step]) => <label key={key}>{label}<NumberStepper type="number" min="0" step={step} value={customAgentBaseStats[key] ?? ""} onChange={(event) => setCustomAgentBaseStats((previousStats) => ({ ...previousStats, [key]: event.target.value }))} /></label>)}
                   </div>
                 </div>
                 <div className="custom-ability-buffs custom-agent-section">
                   <label>BASE BUFFS (OPTIONAL)</label>
-                  <p className="muted-note">Always active, with no team requirement. They appear in Character Buffs and Combat Buffs.</p>
+                  <p className="muted-note">No team requirement. Add an IF / THEN condition to make a buff depend on a stat. They appear in Character Buffs and Combat Buffs.</p>
                   {customAgentBaseBuffs.map((buff, index) => <div className="custom-ability-buff" key={buff.id}>
                     <div className="custom-ability-buff-heading"><strong>BASE BUFF {index + 1}</strong><button type="button" className="custom-ability-remove" onClick={() => setCustomAgentBaseBuffs((previous) => previous.filter((item) => item.id !== buff.id))}>REMOVE BUFF</button></div>
                     <label>BUFF NAME<input value={buff.name} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, name: event.target.value } : item))} /></label>
                     <label>BUFF STAT<Select value={buff.stat} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, stat: event.target.value } : item))}>{teamBuffStatOptions.map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
-                    <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>
+                      {!buff.ifThen && <label>BUFF VALUE<NumberStepper type="number" step="0.1" value={buff.value} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, value: event.target.value } : item))} /></label>}
                     <label>APPLIES TO<Select value={buff.selfOnly ? "self" : "squad"} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id ? { ...item, selfOnly: event.target.value === "self" } : item))}><option value="self">This character</option><option value="squad">Whole squad</option></Select></label>
+                      <label className="custom-agent-void-hunter"><input type="checkbox" checked={Boolean(buff.ifThen)} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => {
+                        if (item.id !== buff.id) return item;
+                        if (event.target.checked) return { ...item, ifThen: item.ifThen ?? { conditionStat: "HP", operator: ">", threshold: "12000", stepSize: "500", bonusPerStep: "4", maxBonus: "60" } };
+                        return { ...item, ifThen: undefined };
+                      }))} /><span>ADD AN IF / THEN CONDITION</span></label>
+                      {buff.ifThen && <div className="custom-ability-if-then">
+                        <strong>IF</strong>
+                        <label>STAT<Select value={buff.ifThen.conditionStat} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, conditionStat: event.target.value } } : item))}>{["HP", "ATK", "DEF", "Impact", "Crit Rate", "Crit DMG", "Anomaly Proficiency", "Anomaly Mastery"].map((stat) => <option key={stat} value={stat}>{stat}</option>)}</Select></label>
+                        <label>IS<Select value={buff.ifThen.operator} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, operator: event.target.value as CustomAbilityIfThen["operator"] } } : item))}><option value=">">Greater than</option><option value=">=">At least</option><option value="<">Less than</option><option value="<=">At most</option><option value="=">Exactly</option></Select></label>
+                        <label>THRESHOLD<NumberStepper type="number" step="1" value={buff.ifThen.threshold} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, threshold: event.target.value } } : item))} /></label>
+                        <strong>THEN</strong>
+                        <label>EVERY THIS MUCH BEYOND THRESHOLD<NumberStepper type="number" min="0" step="1" value={buff.ifThen.stepSize} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, stepSize: event.target.value } } : item))} /></label>
+                        <label>ADD TO {buff.stat}<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.bonusPerStep} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, bonusPerStep: event.target.value } } : item))} /></label>
+                        <label>MAXIMUM {buff.stat} BONUS<NumberStepper type="number" min="0" step="0.1" value={buff.ifThen.maxBonus} onChange={(event) => setCustomAgentBaseBuffs((previous) => previous.map((item) => item.id === buff.id && item.ifThen ? { ...item, ifThen: { ...item.ifThen, maxBonus: event.target.value } } : item))} /></label>
+                        <small>Uses the character’s pre-combat stat. The buff value is calculated from each completed step, up to the maximum, and updates in Team → Character Buffs.</small>
+                      </div>}
                   </div>)}
                   <button type="button" className="outline-button custom-ability-add" onClick={() => setCustomAgentBaseBuffs((previous) => [...previous, { ...newCustomAbilityBuff(), selfOnly: true }])}>+ ADD BASE BUFF</button>
                 </div>
@@ -9197,6 +9216,7 @@ const teamRotationContributions = [
         .custom-agent-special-element input { width: 100%; padding: 9px; border: 1px solid var(--user-border, #294b32); border-radius: 5px; color: var(--user-text, #dce9df); background: color-mix(in srgb, var(--user-card, #0b100c) 55%, #000000); }
         .custom-agent-section { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid var(--user-border, #294b32); border-radius: 7px; }
         .custom-agent-section > p { margin: 0; }
+        .custom-agent-base-stats { grid-column: 1 / -1; }
         .custom-agent-aftershock { margin-top: 13px; }
         .custom-agent-aftershock > label { display: block; margin-bottom: 7px; color: var(--user-muted-text, #91a997); font-size:calc(9px + var(--user-font-size-delta, 0px)); font-weight: 800; letter-spacing: .7px; }
         .custom-agent-aftershock > div { display: flex; gap: 7px; }
