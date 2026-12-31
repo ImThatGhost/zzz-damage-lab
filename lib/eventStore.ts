@@ -43,7 +43,16 @@ export async function addEvent(input: Record<string, unknown>) {
   if (!name) throw new Error("A name is required.");
   if (!/^(https:\/\/|\/(?![\/\\]))/.test(href)) throw new Error("The link must start with https:// or /");
   if (!(end > start)) throw new Error("The end time must be after the start time.");
-  const event: SiteEvent = { id: randomUUID(), name, href, icon: text(input.icon, 8) || "📺", start: new Date(start).toISOString(), end: new Date(end).toISOString(), showDaysBefore: Math.min(60, Math.max(0, Number(input.showDaysBefore) || 0)) };
+  const channelIcon = text(input.channelIcon, 500);
+  if (channelIcon && !channelIcon.startsWith("https://")) throw new Error("The channel picture link must start with https://");
+  // Optional links to the same event on other sites.
+  const social = (value: unknown, label: string) => {
+    const link = text(value, 500);
+    if (link && !link.startsWith("https://")) throw new Error(`The ${label} link must start with https://`);
+    return link;
+  };
+  const links = { twitch: social(input.twitch, "Twitch"), youtube: social(input.youtube, "YouTube"), tiktok: social(input.tiktok, "TikTok") };
+  const event: SiteEvent = { ...links, channel: text(input.channel, 60), channelIcon, id: randomUUID(), name, href, icon: text(input.icon, 8) || "📺", start: new Date(start).toISOString(), end: new Date(end).toISOString(), showDaysBefore: Math.min(60, Math.max(0, Number(input.showDaysBefore) || 0)) };
   await writeEvents([...(await readEvents()), event].slice(-50));
 }
 

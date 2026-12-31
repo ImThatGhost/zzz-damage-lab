@@ -1,5 +1,7 @@
 export type SiteEvent = {
   id?: string;
+  channel?: string;     // who is streaming
+  channelIcon?: string; // https address of the channel picture
   name: string;
   icon: string;
   image?: string; // thumbnail address; YouTube links get one automatically
@@ -14,6 +16,7 @@ export const EVENTS: SiteEvent[] = [
     name: "New Year live event",
     icon: "🎆",
     href: "/events/new-year",
+    channel: "Times Square NYC",
     image: "https://i.ytimg.com/vi/ndBNcbSdlQk/hqdefault.jpg",
     start: "2026-12-31T00:00:00",
     end: "2027-01-02T00:00:00",

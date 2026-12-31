@@ -14,7 +14,10 @@ export default function NewYearPage() {
     <style>{styles}</style>
     <Sky />
     <div className="ny-wrap">
-      <Link href="/">Back to the damage calculator</Link>
+      <nav className="ny-nav">
+        <Link href="/events">Back to events</Link>
+        <Link href="/">Back to the damage calculator</Link>
+      </nav>
       <header>
         <h1>Ring in the New Year, Proxy</h1>
         <p>Count down with us, watch the ball drop in Times Square and see who has already reached 2027.</p>
@@ -45,6 +48,9 @@ const styles = `
 .ny { position: relative; isolation: isolate; min-height: 100vh; box-sizing: border-box; padding: 24px 16px 200px; background: radial-gradient(ellipse at top, #2a1850, #0e0918 70%); color: #fff; line-height: 1.6; overflow: hidden; }
 .ny-wrap { max-width: 1180px; margin: 0 auto; }
 .ny a { color: #ffc83d; }
+.ny-nav { display: flex; flex-wrap: wrap; gap: 12px; }
+.ny-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #ffc83d; border-radius: 10px; background: #171006; font-weight: 800; text-decoration: none; box-shadow: 0 0 14px #ffc83d44; }
+.ny-nav a:hover, .ny-nav a:focus-visible { background: #ffc83d; color: #171006; }
 .ny header { text-align: center; margin: 20px 0 28px; }
 .ny h1 { margin: 0; font-size: clamp(34px, 7vw, 76px); line-height: 1.05; color: #ffe3a3; text-wrap: balance; }
 .ny h2 { margin: 32px 0 12px; font-size: 22px; }
