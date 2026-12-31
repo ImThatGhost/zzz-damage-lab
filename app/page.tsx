@@ -3085,7 +3085,7 @@ export default function Home() {
     ...(elementDamageStat ? [{ stat: elementDamageStat, label: `${damageElement} DMG`, unit: "%" }] : []),
     ...(currentAgent.specialty === "Armorer" ? [{ stat: "Laceration DMG", label: "Laceration DMG", unit: "%" }] : []),
   ];
-  const teamBuffStatOptions = [...buffInputDefinitions.map((item) => item.stat), ...driveElementNames.map((element) => `${element} DMG`), "Laceration DMG", "Elemental DMG", "DMG%", "Basic DMG%", "DMG Taken%", "Other Attribute DMG Taken%", "Stun DMG Multiplier%", "Stunned Chain Attack DMG%", "Target DEF Reduction%", "Target RES Reduction%", "Fire RES Reduction%", "Ice RES Reduction%", "Physical RES Reduction%", "Electric RES Reduction%", "Ether RES Reduction%", "Wind RES Reduction%"];
+  const teamBuffStatOptions = [...buffInputDefinitions.map((item) => item.stat), ...driveElementNames.map((element) => `${element} DMG`), "Laceration DMG", "Elemental DMG", "DMG%", "Anomaly DMG%", "Disorder DMG%", "Basic DMG%", "DMG Taken%", "Other Attribute DMG Taken%", "Stun DMG Multiplier%", "Stunned Chain Attack DMG%", "Target DEF Reduction%", "Target RES Reduction%", "Fire RES Reduction%", "Ice RES Reduction%", "Physical RES Reduction%", "Electric RES Reduction%", "Ether RES Reduction%", "Wind RES Reduction%"];
   const getAdditionalAbilityRule = (agentName: string): AdditionalAbilityRule | undefined => {
     // Without Potential, Lycaon, Nekomata and Koleda lose a specialty trigger (Anomaly, Support and Armorer).
     const existing = (agentName === "Lycaon" || agentName === "Nekomata" || agentName === "Koleda") && !((potentialLevels[agentName] ?? 0) > 0)
@@ -3400,7 +3400,9 @@ export default function Home() {
       1 + (damageBonusPercent - cloudcleaveVeilDamageBonus + veilBonus + actionBuffBonus) / 100
     );
   };
-  const anomalyDamageBonusMultiplier = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100);
+  // Typed-in Anomaly DMG bonus plus team buffs. Disorder buffs only count for Disorder damage.
+  const anomalyBonusFor = (totals: Record<string, number>, type?: string) => (Number(anomalyDamageBonus) || 0) + (totals["Anomaly DMG%"] ?? 0) + (type?.includes("Disorder") ? totals["Disorder DMG%"] ?? 0 : 0);
+  const anomalyDamageBonusMultiplier = Math.max(0, 1 + anomalyBonusFor(enabledTeamBuffTotals) / 100);
   const sharpDamageMultiplier = Math.max(0, 1 + (Number(sharpDamageBonus) || 0) / 100);
   const rawCritRate = Math.max(0, Number(getFinalStatTotal("Crit Rate")) || 0);
   const critRate = Math.min(100, rawCritRate) / 100;
@@ -3443,7 +3445,7 @@ export default function Home() {
       { label: "Anomaly Proficiency (AP ÷ 100)", value: anomalyProficiencyMultiplier, display: anomalyProficiencyMultiplier.toFixed(3) + "×" },
       { label: "Anomaly level multiplier", value: anomalyLevelFactor, display: anomalyLevelFactor.toFixed(3) + "×" },
       { label: "Elemental / general DMG bonus", value: damageBonusMultiplier, display: damageBonusMultiplier.toFixed(3) + "× (" + damageBonusPercent.toFixed(1) + "%)" },
-      { label: "Anomaly DMG bonus", value: anomalyDamageBonusMultiplier, display: anomalyDamageBonusMultiplier.toFixed(3) + "× (" + (Number(anomalyDamageBonus) || 0).toFixed(1) + "%)" },
+      { label: "Anomaly DMG bonus", value: anomalyDamageBonusMultiplier, display: anomalyDamageBonusMultiplier.toFixed(3) + "× (" + anomalyBonusFor(enabledTeamBuffTotals).toFixed(1) + "%)" },
       { label: "Crit factor", value: effectiveCritMultiplier, display: anomalyCanCrit ? effectiveCritMultiplier.toFixed(3) + "×" : "1.000× (standard Anomaly cannot crit)" },
     ] : isSharpDamage ? [
       { label: "Skill multiplier of DEF", value: skillScale, display: skillScale.toFixed(2) + "× (" + skillMultiplier + "% DEF)" },
@@ -3729,7 +3731,7 @@ const actionCritMultiplier =
     if (step.anomalyProc) {
       const anomalyCritMultiplier = (step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : actionCritRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : actionCritDamage) : actionCritMultiplier) : 1;
       const attack = actionAttack;
-      const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+      const procFactors = hits * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * Math.max(0, 1 + anomalyBonusFor(enabledTeamBuffTotals, step.anomalyType) / 100) * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
       if (step.anomalyType === "Polarity Disorder") {
         const originalDisorderShare = Math.max(0, Number(step.originalDisorderShare) || 0) / 100;
         const apMultiplier = Math.max(0, Number(step.apMultiplier) || 0) / 100;
@@ -3740,7 +3742,7 @@ const actionCritMultiplier =
         const apRate = abloomApRates[step.sourceAnomalyElement ?? "Physical"] ?? 0;
         return attack * multiplier * sourceAp * apRate * procFactors * (currentAgent.name === "Vivian" ? vivianAbloomMultiplier(potentialLevels.Vivian ?? 0) : 1);
       }
-      return attack * multiplier * hits * stepApMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * anomalyDamageBonusMultiplier * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
+      return attack * multiplier * hits * stepApMultiplier * anomalyLevelFactor * rotationDamageBonusMultiplier(step) * Math.max(0, 1 + anomalyBonusFor(enabledTeamBuffTotals, step.anomalyType) / 100) * anomalyCritMultiplier * stepDefenseMultiplier * stepResistanceMultiplier * targetDamageMultiplierForRotationStep(step);
     }
     const moveBase = isSharpDamage ? baseDamageStat : actionAttack;
    const moveCrit = isSharpDamage ? armorerLacerationMultiplier : actionCritMultiplier;
@@ -3833,7 +3835,7 @@ const actionCritMultiplier =
         const anomalyBuffs = getActionBuffTotals(step, agentName);
         const stepAp = step.apOverride?.trim() ? Number(step.apOverride) || 0 : stat("Anomaly Proficiency") + anomalyBuffs.anomalyProficiency;
         const anomalyAtk = (atk + anomalyBuffs.flatAtk) * (1 + anomalyBuffs.atkPercent / 100);
-        const anomalyExtras = Math.max(0, 1 + (Number(anomalyDamageBonus) || 0) / 100) * ((step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : stat("Crit Rate") + anomalyBuffs.critRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : stat("Crit DMG") + anomalyBuffs.critDamage) : critFor(step)) : 1);
+        const anomalyExtras = Math.max(0, 1 + anomalyBonusFor(ownTeamTotals, step.anomalyType) / 100) * ((step.anomalyCanCrit ?? anomalyCanCrit) ? (step.anomalyCritRate?.trim() || step.anomalyCritDamage?.trim() ? critMultiplierFor(critMode, step.anomalyCritRate?.trim() ? Number(step.anomalyCritRate) || 0 : stat("Crit Rate") + anomalyBuffs.critRate, step.anomalyCritDamage?.trim() ? Number(step.anomalyCritDamage) || 0 : stat("Crit DMG") + anomalyBuffs.critDamage) : critFor(step)) : 1);
         if (step.anomalyType === "Abloom") return sum + anomalyAtk * multiplier * (step.sourceAnomalyAp?.trim() ? ap : stepAp) * (abloomApRates[step.sourceAnomalyElement ?? agent.element] ?? 0) * hits * common(step) * anomalyLevelFactor * anomalyExtras * (agent.name === "Vivian" ? vivianAbloomMultiplier(potentialLevels.Vivian ?? 0) : 1);
         if (step.anomalyType === "Polarity Disorder") return sum + (anomalyAtk * multiplier * (Number(step.originalDisorderShare) || 0) / 100 + stepAp * (Number(step.apMultiplier) || 0) / 100) * hits * common(step) * anomalyLevelFactor * anomalyExtras;
         return sum + anomalyAtk * multiplier * hits * (stepAp / 100) * anomalyLevelFactor * common(step) * anomalyExtras;

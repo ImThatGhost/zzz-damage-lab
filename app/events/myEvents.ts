@@ -2,6 +2,9 @@ export type SiteEvent = {
   id?: string;
   channel?: string;     // who is streaming
   channelIcon?: string; // https address of the channel picture
+  twitch?: string;      // optional extra links, each a full https:// address
+  youtube?: string;
+  tiktok?: string;
   name: string;
   icon: string;
   image?: string; // thumbnail address; YouTube links get one automatically

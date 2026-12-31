@@ -251,6 +251,8 @@ export const kitBuffPresets: Record<string, KitBuffPreset[]> = {
     b("M4 Tea Party Tribunal: ATK +15%", "ATK%", 15, M(4, true)),
   ],
   Vivian: [
+    b("M1 Walking Into the Orchard: Anomaly DMG +16% on Prophecy targets", "Anomaly DMG%", 16, M(1)),
+    b("M1 Walking Into the Orchard: Disorder DMG +16% on Prophecy targets", "Disorder DMG%", 16, M(1)),
     b("M2 Stormy Night, Stormy Night: ignores 15% All-Attribute RES", "Target RES Reduction%", 15, M(2, true)),
     b("M4 The Wind Between the Reeds: ATK +12%", "ATK%", 12, M(4, true)),
     b("M6 Vivian: Ether DMG +40%", "Ether DMG", 40, M(6, true)),

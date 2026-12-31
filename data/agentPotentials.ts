@@ -245,6 +245,7 @@ export function potentialBuffs(agent: string, level: number, getStat: (stat: str
     case "Vivian":
       return [
         buff("squad DMG (3 Featherbloom stacks)", "DMG%", 21),
+        buff("squad Disorder DMG", "Disorder DMG%", 15),
         // Only Potential VI states the Anomaly Mastery per stack.
         ...(level === 6 ? [buff("Anomaly Mastery (3 Featherbloom stacks)", "Anomaly Mastery", 18, self)] : []),
       ];
